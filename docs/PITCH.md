@@ -1,18 +1,20 @@
 # Wildmade: pitch (repo pocket-fight)
 
-**One line:** Say what monster you want, watch it hatch, then see what it can do.
+**One line:** Blend two or three animals into one new animal, then take on the whole world with it.
 
 Status: **one-week side test**, started Nov 23, 2026. Lethemoor stays Duff's active game. Verdict
 due **Nov 30, 2026**. The test answers one question: *is making a monster fun enough to do twice?*
 
 ## Three pillars (every feature must serve one, or it's cut)
 1. **You made it.** The monster on screen is yours: words, taps or a roll, and every part stays editable.
-2. **Looks are free.** No look changes a fight. Only the move you pick does. Nobody is punished for taste.
+2. **The blend is the fight.** Each animal you put in gives one move, shaped by the body it lands in. Colours and
+   markings stay free. Nobody is punished for taste.
 3. **It does something.** A monster you made gets to act right away: it hops, uses its move, fights.
 
 ## Core loop
 - Every 30 seconds: change a part, or type a few words, and see the monster change.
-- Every 5 minutes: finish a monster, name it, take it into a short fight, come back and tweak or start another.
+- Every 5 minutes: walk your one pet into the next region, beat what rules there, and it grows. You make it and
+  name it once.
 - Every session: leave with a monster you'd show someone.
 
 ## Like these, but
@@ -25,11 +27,15 @@ apps or online grinders. "Type it and it hatches" is the part none of them lead 
 ## Platform and price
 Android APK first (dev release + in-app updates). Price is undecided until the test passes.
 
-## Not in this game (for the test week)
-- The Flooded Mill, exploring, a story. (From the first plan: docs/GAME_DESIGN_PLAN.md. Parked, not deleted.)
+## In this game since Dec 22, 2026
+- Exploring: you take your pet out into the world, region by region.
+- Evolution: the choices you make turn the pet into a myth. It is still one pet: never swapped, never a team.
+
+## Not in this game
+- The Flooded Mill and its story. (From the first plan: docs/GAME_DESIGN_PLAN.md. Parked, not deleted.)
 - The player-character creator. One creator has to be fun first.
 - Photo or sketch to monster. It needs a paid image service: Duff decides after the test (QUEUE NEXT).
-- PvP, online, evolution, levels, shops, more than one monster slot.
+- PvP, online, levels, shops, more than one monster slot.
 
 ## Kill criteria (written up front)
 - By Nov 30, Duff hasn't made at least 5 monsters on his phone because he wanted to.
@@ -41,8 +47,7 @@ Hit one: say so, then pivot a pillar, shrink, or park.
 ## Scope count (v1 if it passes, already halved)
 | Thing | Slice now | v1 |
 |---|---|---|
-| Bodies | 4 | 6 |
-| Pick-one part slots | 9 (40 choices) | 10 |
+| Animals to blend (backbones only) | 0 (the build still has 4 bodies and 9 part slots) | 12, pick 2 or 3 |
 | Colours | 10 | 12 |
 | Words understood | about 220 | 400 |
 | Moves | 2 | 4 |

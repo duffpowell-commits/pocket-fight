@@ -5,8 +5,8 @@ for another ai to build where you stop". Update this file in every PR. Rules and
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
 ## Current state (checked 2026-11-26, main `66342e5`)
-- **Parked.** Nothing is being built. A one-week side test with a verdict due Nov 30, 2026; keep or
-  kill is Duff's call (kill rules in docs/PITCH.md). Don't start work here without Duff saying so.
+- **Active again since Dec 22, 2026** (Duff): one blended pet as a phone test. Nothing else is being built. The Nov 30
+  verdict date passed; new kill dates are Duff's call.
 - The game: say what monster you want, watch it hatch, see what it can do. "The creator is the heart"
   (Duff, Nov 23). Godot 4.7.2 (4.7.x only), GDScript, built on godot-game-starter.
 - On main: M0 foundation, M1 creator slice (#4), M1.1 test polish (#5), Godot 4.7.2 (#6), rule lock (#7).
@@ -40,4 +40,6 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, add the `duff-ok` label, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-22 Claude: scope changed on Duff's go-ahead: blend animals into one pet, then take on the world (docs/PITCH.md,
+  docs/DECISIONS.md). No game code changed. Next: one blended pet as a phone test, on its own PR.
 - 2026-11-26 Claude: wrote this file (handoff refresh across every project). No code changed.
