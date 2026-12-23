@@ -462,3 +462,170 @@ func test_duel_rules() -> void:
 	g.play("Attack")
 	g.play("Attack")
 	check(g.player_hp == g.max_hp, "god mode takes no damage")
+
+
+const Pet = preload("res://scripts/pet_3d.gd")
+
+
+## Middle of every vertex in one named surface (nth = which one, when two share a name).
+func _middle(m: ArrayMesh, nm: String, nth: int) -> Vector3:
+	var seen := 0
+	for i in m.get_surface_count():
+		if m.surface_get_name(i) == nm:
+			if seen == nth:
+				var v: PackedVector3Array = m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				var c := Vector3.ZERO
+				for p in v:
+					c += p
+				return c / v.size()
+			seen += 1
+	return Vector3.INF
+
+
+## Duff, Dec 22 2026: "They look a little lopsided". Both eyes sit level, the same way out from the middle.
+func test_pet_eyes_level() -> void:
+	var p := Pet.new()
+	root.add_child(p)
+	var a := _middle(p.body.mesh, "eye", 0)
+	var b := _middle(p.body.mesh, "eye", 1)
+	check(a.is_finite() and b.is_finite(), "the pet has two eyes")
+	check(absf(a.y - b.y) < 0.002 and absf(a.z - b.z) < 0.002, "eyes level: %s %s" % [a, b])
+	check(absf(a.x + b.x) < 0.002 and absf(a.x) > 0.02, "eyes the same way out: %s %s" % [a, b])
+	p.free()
+
+
+## It gets where it is sent, and a planted foot stays where it was put.
+func test_pet_walks_without_sliding() -> void:
+	var p := Pet.new()
+	root.add_child(p)
+	p.go_to(Vector3(0, 0, -3))
+	var sk: Skeleton3D = p.skeleton
+	var foot := sk.find_bone("FL3")
+	var put: Variant = null
+	var slip := 0.0
+	var planted := 0
+	for i in 400:
+		p._process(0.02)
+		var u := fposmod(p._phase + Pet.LEGS["FL"], 1.0)
+		if p._pace > 0.99 and u > 0.04 and u < Pet.DUTY - 0.04:
+			var at: Vector3 = p.global_transform * sk.get_bone_global_pose(foot).origin
+			if put != null:
+				slip = maxf(slip, absf(at.z - (put as Vector3).z))
+				planted += 1
+			else:
+				put = at
+		else:
+			put = null
+	check(planted > 20, "the foot was planted for a while (%d frames)" % planted)
+	check(slip < 0.02, "a planted foot slid %.3f m" % slip)
+	check(not p.walking() and p.global_position.distance_to(Vector3(0, 0, -3)) < 0.2, "arrived, at %s" % p.global_position)
+	p.free()
+
+
+# ---------------------------------------------------------------- widescreen (Duff, Dec 22 2026: "Lock it, widescreen")
+
+## The project opens sideways on the studio's engine. A later copy from the starter must not undo this silently.
+func test_opens_widescreen_on_4_8() -> void:
+	var g := func(k: String): return ProjectSettings.get_setting(k)
+	check(int(g.call("display/window/size/viewport_width")) == 1280 and int(g.call("display/window/size/viewport_height")) == 720, "base canvas 1280x720")
+	check(int(g.call("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+		"sensor landscape: sideways with auto-rotate off, both ways round")
+	check(g.call("display/window/stretch/aspect") == "expand", "expand aspect")
+	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "the UI canvas's short side stays 540 (touch rule)")
+	check("4.8" in PackedStringArray(g.call("application/config/features")), "project is on 4.8")
+	var v := Engine.get_version_info()
+	check(int(v.major) == 4 and int(v.minor) == 8, "running on 4.8, not %s" % v.string)
+
+
+## Every screen in tests/wide_screens.gd fits a wide phone: each button is thumb-sized, on screen or whole after
+## scrolling to it, and no two overlap. 16:9 is the tightest; 1170x540 is Duff's phone (19.5:9) and iPhone 11.
+func test_wide_screens_fit() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_wide.json"
+	var screens := Screens.all()
+	for m: Array in [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, true], [Vector2i(1170, 540), 1, true]]:
+		s.values["text_size"] = m[1]
+		s.values["left_handed"] = m[2]
+		for name: String in screens:
+			save.clear()
+			var v := SubViewport.new()
+			v.size = m[0]
+			root.add_child(v)
+			screens[name].call(v)
+			for i in 5:
+				await process_frame
+			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
+			v.free()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	root.get_node("Subs").clear()
+
+
+func _check_fits(v: SubViewport, where: String) -> void:
+	var screen := Rect2(Vector2.ZERO, v.size)
+	var sheets := v.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
+	var covers := v.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("cover"))
+	var top: Node = sheets[-1] if sheets.size() > 0 else (covers[-1] if covers.size() > 0 else v)   # it covers what's under it
+	var seen: Array = []
+	for b: Button in top.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree():
+			continue
+		check(b.size.y >= UI.MIN_TOUCH, "%s: %s is thumb-sized (%d tall)" % [where, b.text, b.size.y])
+		# Reachable: scroll every list that holds it, inside out, then it's whole and on screen.
+		var lists: Array = []
+		var p := b.get_parent()
+		while p != null and p != v:
+			if p is ScrollContainer:
+				lists.append(p)
+			p = p.get_parent()
+		for l: ScrollContainer in lists:
+			l.ensure_control_visible(b)
+			await process_frame                # a list inside a list: the inner one settles first
+		var r := b.get_global_rect()
+		check(screen.encloses(r), "%s: %s can be brought on screen %s" % [where, b.text, r])
+		for l: ScrollContainer in lists:
+			check(screen.encloses(l.get_global_rect()), "%s: the list holding %s is on screen %s" % [where, b.text, l.get_global_rect()])
+			check(l.get_global_rect().grow(1).encloses(r), "%s: %s isn't cut off by its list %s" % [where, b.text, r])
+		# Overlaps, measured where scrolling can't fool it: against the innermost list's own content.
+		var home: Vector2 = (lists[0] as Control).get_child(0).global_position if lists.size() > 0 else Vector2.ZERO
+		var at := Rect2(r.position - home, r.size)
+		for o: Array in seen:
+			if o[2] == (lists[0] if lists.size() > 0 else null):
+				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
+		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+	check(seen.size() > 0, where + " has buttons")
+
+
+## The speed test's numbers: average over the whole run, and the slowest twentieth on its own.
+func test_speed_test_numbers() -> void:
+	const Speed = preload("res://scripts/speed_test.gd")
+	var t := PackedFloat32Array()
+	for i in 95:
+		t.append(0.01)
+	for i in 5:
+		t.append(0.05)
+	var r := Speed.summary(t)
+	check(r == [83, 20], "95 quick frames and 5 slow ones read as 83 FPS, slowest 20, got %s" % [r])
+	check(Speed.summary(PackedFloat32Array()) == [0, 0], "no frames, no crash")
+
+
+## Three amounts of fur really are three amounts of work, on both animals, and the 60 cap is off while measuring.
+func test_speed_test_levels() -> void:
+	const Speed = preload("res://scripts/speed_test.gd")
+	var s := Speed.new()
+	root.add_child(s)
+	var seen := []
+	for i in 3:
+		s.pick(i)
+		check(s.pets[0].shell_count() == s.pets[1].shell_count(), "same fur on both")
+		seen.append(s.pets[0].shell_count())
+	check(seen == [6, 10, 16], "LIGHT, MEDIUM, FULL = 6, 10, 16 layers, got %s" % [seen])
+	check(s.measure_fps, "asks for the uncapped frame rate")
+	var before: Vector3 = s.pets[0].position
+	for i in 30:
+		s.pets[0]._process(0.03)
+	check(s.pets[0].position == before and s.pets[0]._pace > 0.9, "walks on the spot")
+	s.free()

@@ -18,6 +18,7 @@ const Fight = preload("res://scripts/fight.gd")
 ## The strip of tabs under the monster, in order. "shape" is the four sliders. MOVE sits second
 ## because it is the one choice a fight reads.
 const FIELDS := ["body", "move", "color", "accent", "eyes", "ears", "snout", "mouth", "tail", "top", "back", "marks", "shape", "mood"]
+const SPLIT := 0.45              # wide screen: the monster takes this much of the width
 const EXAMPLES := ["a fat blue cat with horns", "grumpy red dragon named Gus", "tiny shy pink bunny with spots",
 	"long green lizard, one eye, no tail", "goofy yellow duck", "black wolf with white stripes"]
 
@@ -99,15 +100,17 @@ func _build() -> void:
 	view.design = design
 	view.animate = not _settings.get_value("low_graphics")
 	view.fit = 1.25
-	view.anchor_right = 1.0
+	view.anchor_right = SPLIT             # wide: the monster on the left, its parts on the right
+	view.anchor_bottom = 1.0
 	view.offset_top = 104
-	view.offset_bottom = 430
+	view.offset_bottom = -112
 	add_child(view)
 	var poke := Control.new()              # tap the monster: it hops
-	poke.anchor_left = 0.2
-	poke.anchor_right = 0.8
-	poke.offset_top = 150
-	poke.offset_bottom = 420
+	poke.anchor_left = SPLIT * 0.2
+	poke.anchor_right = SPLIT * 0.8
+	poke.anchor_bottom = 1.0
+	poke.offset_top = 120
+	poke.offset_bottom = -120
 	poke.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed:
 			view.act("hop")
@@ -124,9 +127,9 @@ func _build() -> void:
 	pause_btn.offset_bottom = 30 + UI.MIN_TOUCH
 	add_child(pause_btn)
 	name_btn = UI.button("", _name_sheet)
-	name_btn.anchor_right = 1.0
+	name_btn.anchor_right = SPLIT
 	name_btn.offset_left = 190 if left else 24
-	name_btn.offset_right = -24 if left else -190
+	name_btn.offset_right = -12
 	name_btn.offset_top = 30
 	name_btn.offset_bottom = 30 + UI.MIN_TOUCH
 	name_btn.clip_text = true
@@ -134,29 +137,35 @@ func _build() -> void:
 
 	# status line + UNDO
 	status = UI.label("", 20)
-	status.anchor_right = 1.0
-	status.offset_left = 20
+	status.anchor_right = SPLIT
+	status.anchor_top = 1.0
+	status.anchor_bottom = 1.0
+	status.offset_left = 24
 	status.offset_right = -150
-	status.offset_top = 432
-	status.offset_bottom = 504
+	status.offset_top = -102
+	status.offset_bottom = -30
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(status)
 	undo_btn = UI.button("UNDO", undo)
-	undo_btn.anchor_left = 1.0
-	undo_btn.anchor_right = 1.0
+	undo_btn.anchor_left = SPLIT
+	undo_btn.anchor_right = SPLIT
+	undo_btn.anchor_top = 1.0
+	undo_btn.anchor_bottom = 1.0
 	undo_btn.offset_left = -140
 	undo_btn.offset_right = -20
-	undo_btn.offset_top = 432
-	undo_btn.offset_bottom = 504
+	undo_btn.offset_top = -102
+	undo_btn.offset_bottom = -30
 	add_child(undo_btn)
 
 	# strip of part tabs (swipe sideways)
 	var strip_scroll := ScrollContainer.new()
 	strip_scroll.name = "Strip"
+	strip_scroll.anchor_left = SPLIT
 	strip_scroll.anchor_right = 1.0
-	strip_scroll.offset_top = 512
-	strip_scroll.offset_bottom = 512 + UI.MIN_TOUCH + 14
+	strip_scroll.offset_right = -16
+	strip_scroll.offset_top = 116
+	strip_scroll.offset_bottom = 116 + UI.MIN_TOUCH + 14
 	strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	add_child(strip_scroll)
@@ -173,12 +182,13 @@ func _build() -> void:
 	# options for the picked tab
 	var opt_scroll := ScrollContainer.new()
 	opt_scroll.name = "Options"
+	opt_scroll.anchor_left = SPLIT
 	opt_scroll.anchor_right = 1.0
 	opt_scroll.anchor_bottom = 1.0
-	opt_scroll.offset_left = 16
+	opt_scroll.offset_left = 0
 	opt_scroll.offset_right = -16
-	opt_scroll.offset_top = 512 + UI.MIN_TOUCH + 26
-	opt_scroll.offset_bottom = -132
+	opt_scroll.offset_top = 116 + UI.MIN_TOUCH + 22
+	opt_scroll.offset_bottom = -124
 	opt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(opt_scroll)
 	options = VBoxContainer.new()
@@ -188,10 +198,11 @@ func _build() -> void:
 
 	# bottom bar: the three big verbs
 	var bar := HBoxContainer.new()
+	bar.anchor_left = SPLIT
 	bar.anchor_right = 1.0
 	bar.anchor_top = 1.0
 	bar.anchor_bottom = 1.0
-	bar.offset_left = 16
+	bar.offset_left = 0
 	bar.offset_right = -16
 	bar.offset_top = -118
 	bar.offset_bottom = -30
@@ -203,6 +214,9 @@ func _build() -> void:
 	for v in verbs:
 		var b2 := UI.button(v[0], v[1], 88)
 		b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b2.autowrap_mode = TextServer.AUTOWRAP_OFF
+		b2.clip_text = true                 # equal thirds, whatever the text size
+		b2.add_theme_font_size_override("font_size", mini(UI.font_size(24), 26))
 		bar.add_child(b2)
 
 	if is_instance_valid(fight):

@@ -1,5 +1,6 @@
 extends Control
-## Title: CONTINUE (when a run is saved), NEW GAME, SETTINGS, REPORT A BUG, version number.
+## Title: FIGHT THE BOAR, SPEED TEST, BLENDED PET, the old monster maker (CONTINUE / NEW MONSTER), SETTINGS,
+## REPORT A BUG, version number.
 ## Tap the version number 5 times for the dev menu (dev builds only).
 
 const UI = preload("res://scripts/ui.gd")
@@ -24,6 +25,7 @@ func _on_setting(key: String) -> void:
 func _build() -> void:
 	for c in get_children():
 		if not c.is_in_group("sheet"):
+			remove_child(c)                # now, so the rebuilt parts keep their names
 			c.queue_free()
 	theme = UI.theme()
 	var bg := ColorRect.new()
@@ -31,30 +33,50 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	move_child(bg, 0)
+	# Wide (Dec 22 2026): the name on the left, everything you can press on the right, two to a row.
+	var logo := VBoxContainer.new()
+	logo.name = "Logo"
+	logo.anchor_right = 0.42
+	logo.anchor_bottom = 1.0
+	logo.offset_left = 32
+	logo.alignment = BoxContainer.ALIGNMENT_CENTER
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(logo)
+	logo.add_child(UI.label(Config.game_title(), 52, UI.ACCENT))
+	logo.add_child(UI.label("One pet. Everything else out there.", 19, UI.DIM))
 	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_CENTER)
-	col.custom_minimum_size = Vector2(380, 0)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.name = "Menu"
+	col.anchor_left = 0.42
+	col.anchor_right = 1.0
+	col.anchor_bottom = 1.0
+	col.offset_left = 24
+	col.offset_right = -40
+	col.offset_top = 12
+	col.offset_bottom = -56
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", UI.GAP)
 	add_child(col)
-	col.add_child(UI.label(Config.game_title(), 44, UI.ACCENT))
-	col.add_child(Control.new())
+	if ResourceLoader.exists("res://scenes/brawl.tscn"):
+		col.add_child(UI.button("FIGHT THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn"), 88))
+	var grid := UI.columns()
+	col.add_child(grid)
+	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))
+	grid.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
 	var save: Node = get_node("/root/Save")
 	if save.exists():
 		var d: Dictionary = save.read()
 		var who := str((d.get("monster", {}) as Dictionary).get("name", "your monster")) if d.get("monster") is Dictionary else "your monster"
-		col.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true), 88))
-	col.add_child(UI.button("NEW MONSTER", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
-	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
-	col.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+		grid.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true)))
+	grid.add_child(UI.button("NEW MONSTER", func(): _play(false)))
+	grid.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
+	grid.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
 	ver.name = "Version"
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
 	ver.anchor_right = 1.0
-	ver.offset_top = -64
-	ver.offset_bottom = -16
+	ver.offset_top = -52
+	ver.offset_bottom = -12
 	ver.mouse_filter = Control.MOUSE_FILTER_STOP
 	ver.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed:

@@ -10,7 +10,7 @@ const BACKGROUND_FPS := 5
 var idle_secs := 45.0                   # the autoplay bot steers without input events, so it turns this off
 const MENU_SCENES := ["Boot", "Intro", "Title"]
 
-var state := "play"                     # play / saver / background (the bot checks this)
+var state := "play"                     # play / measure / saver / background (the bot checks this)
 var _idle := 0.0
 var _full_fps := 60
 var _background := false
@@ -43,6 +43,8 @@ func _process(dt: float) -> void:
 	var on: bool = s == null or bool(s.get_value("battery_saver"))
 	if _background:
 		want = "background"
+	elif _measuring():
+		want = "measure"
 	elif on and (get_tree().paused or _scene_paused() or _on_menu() or _idle > idle_secs):
 		want = "saver"
 	if want != state:
@@ -52,7 +54,13 @@ func _process(dt: float) -> void:
 func set_state(st: String) -> void:
 	state = st
 	OS.low_processor_usage_mode = st == "background"
-	Engine.max_fps = {"play": _full_fps, "saver": SAVER_FPS, "background": BACKGROUND_FPS}[st]
+	Engine.max_fps = {"play": _full_fps, "measure": 0, "saver": SAVER_FPS, "background": BACKGROUND_FPS}[st]
+
+
+## The speed test (a scene with `measure_fps`) lifts the 60 cap: a 120 Hz phone should be able to say 120.
+func _measuring() -> bool:
+	var sc := get_tree().current_scene
+	return sc != null and sc.get("measure_fps") == true
 
 
 ## Scenes that pause themselves (a `paused` flag, like game.gd) count as paused too.

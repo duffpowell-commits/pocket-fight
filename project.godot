@@ -1,6 +1,8 @@
 ; Engine configuration file.
 ; Wildmade (repo pocket-fight). Everything else (package name, APK
 ; name, updater URL) is filled in by CI from the GitHub repo name.
+; Widescreen (Duff, Dec 22 2026: "Lock it, widescreen"): 1280x720 base, UI canvas 960x540 (scale 1.3333),
+; orientation 4 = sensor landscape, sideways either way round, also with auto-rotate off.
 
 config_version=5
 
@@ -8,7 +10,7 @@ config_version=5
 
 config/name="Wildmade"
 run/main_scene="res://scenes/boot.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60
 config/icon="res://icon.svg"
 
@@ -35,13 +37,14 @@ Autoplay="*res://scripts/autoplay.gd"
 
 [display]
 
-window/size/viewport_width=540
-window/size/viewport_height=960
-window/size/window_width_override=405
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
+window/stretch/scale=1.3333
+window/handheld/orientation=4
 
 [input_devices]
 
