@@ -465,7 +465,7 @@ func _movement_checks(ct: Node) -> void:
 	await _physics(60)
 	var start_pos: Vector3 = hero.global_position
 	var to_d: Vector3 = (dummy.global_position - hero.global_position).normalized()
-	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot)")
+	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot: %.2f rad, drifted %.2f m)" % [hero.turned - turned0, start_pos.distance_to(Vector3(0, 0, 2))])
 	var head_fwd: Vector3 = await _bone(hero, "head_fwd")
 	_check(Vector2(head_fwd.x, head_fwd.z).normalized().dot(Vector2(to_d.x, to_d.z)) > 0.85, "LOOKAT PASS (head on target)")
 	ct.bot_stick = Vector2(1, 0)
