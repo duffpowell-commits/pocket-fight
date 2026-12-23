@@ -1,0 +1,57 @@
+name: web test build
+
+# A browser build of one frozen version, for the reviewer to play. It only makes an artifact: nothing is
+# published, and the game's own files are the ones at PIN. The version under review has no Web preset, so
+# tools/web_test/preset.cfg is added at export time.
+on:
+  push:
+    branches: [duff/project-thread-1ev84r]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+  PIN: e594212a5c9e50d9767210ab3b6294d76e956c39
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PIN }}
+          path: game
+      - name: Install Godot + web export templates
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip $B/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz $B/Godot_v${GODOT_VERSION}_export_templates.tpz
+          D=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p $D && unzip -qoj tpl.tpz 'templates/web*' templates/version.txt -d $D
+      - name: Export Web from the pinned version
+        working-directory: game
+        run: |
+          set -o pipefail
+          test "$(git rev-parse HEAD)" = "$PIN"
+          cat ../kit/tools/web_test/preset.cfg >> export_presets.cfg
+          test "$(git status --porcelain)" = " M export_presets.cfg"
+          echo "${PIN::7} $(date -u +%Y-%m-%d) web test" > build.txt
+          echo 16 > build_code.txt
+          echo "$GITHUB_REPOSITORY" > repo.txt
+          timeout 300 godot --headless --path . --import || true
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html 2>&1 | tee web.log
+          ! grep -q "SCRIPT ERROR" web.log
+          test -f build/web/index.html && test -f build/web/index.pck && test -f build/web/index.wasm
+          (cd build/web && sha256sum *)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ env.PIN }}
+          path: game/build/web
+          retention-days: 30
