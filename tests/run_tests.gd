@@ -1014,6 +1014,102 @@ func test_brawl_survives_being_killed() -> void:
 	G.save_path = "user://boar_fight.json"
 
 
+## A save that dies on the way must leave the last good one alone: a full disk, a write cut short, a swap that fails.
+class DyingSave extends "res://scripts/save_game.gd":
+	var die := ""
+	var good_during_swap := false
+
+	func _put(f: FileAccess, text: String) -> bool:
+		if die == "full":                    # part of it fits, and the phone says so
+			f.store_string(text.left(5))
+			return false
+		if die == "half":                    # the phone stops mid-write and says nothing about it
+			f.store_string(text.left(text.length() / 2))
+			return true
+		return super(f, text)
+
+	func _swap(from: String, to: String) -> Error:
+		good_during_swap = int(read().get("n", 0)) == 1       # killed right here, the old save is still there
+		return FAILED if die == "swap" else super(from, to)
+
+
+func test_save_never_loses_the_last_good_one() -> void:
+	var s := DyingSave.new()
+	s.path = "user://test_dying.json"
+	s.clear()
+	check(s.write({"n": 1}) and int(s.read().n) == 1, "a first save")
+	for how: String in ["full", "half", "swap"]:
+		s.die = how
+		check(not s.write({"n": 2}), how + ": it says the save failed")
+		check(int(s.read().get("n", 0)) == 1, how + ": the last good save is still there")
+		check(not FileAccess.file_exists(s.path + ".tmp"), how + ": nothing half-written left behind")
+	check(s.good_during_swap, "the old save stays until the new one takes its place")
+	s.die = ""
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(s.path + ".tmp"))
+	check(not s.write({"n": 2}) and int(s.read().get("n", 0)) == 1, "something in the way: it says so and keeps the last good save")
+	check(s.write({"n": 3}) and int(s.read().n) == 3, "and the next save works again")
+	s.clear()
+	check(not s.exists(), "cleared")
+	s.free()
+
+
+## The same in the fight: it tells you, it goes on, and a kill brings back the last good save.
+func test_brawl_says_when_it_cannot_save() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	G.save_path = "user://test_boar_full.json"
+	G.forget_fight()
+	var scene: PackedScene = load("res://scenes/brawl.tscn")
+	var g: Node = scene.instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g.sim.step(TICK)
+	g.sim.pet.f.hp = 40.0
+	check(g.checkpoint() and not g.save_failed, "a good save")
+	g.sim.pet.f.hp = 30.0
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(G.save_path + ".tmp/in_the_way"))      # nothing can be written there
+	check(not g.checkpoint() and g.save_failed, "it knows the save failed")
+	g.pause()
+	var said := false
+	for l: Node in g._sheet.find_children("*", "Label", true, false):
+		said = said or l.text == G.CANT_SAVE
+	check(said, "the pause card says so")
+	g.free()
+	for d: String in [".tmp/in_the_way", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(G.save_path + d))
+	var h: Node = scene.instantiate()
+	root.add_child(h)
+	check(h.paused and is_equal_approx(h.sim.pet.f.hp, 40.0), "killed then: back to the last good save, at %.1f" % h.sim.pet.f.hp)
+	check(not h.save_failed, "and it saves again")
+	h.free()
+	G.forget_fight()
+	G.save_path = "user://boar_fight.json"
+
+
+## Hanging on by a thread stays a thread: a restart gives nobody health.
+func test_brawl_low_health_comes_back_exact() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	G.save_path = "user://test_boar_low.json"
+	var scene: PackedScene = load("res://scenes/brawl.tscn")
+	for hp: float in [0.99, 0.4, 0.01]:
+		G.forget_fight()
+		var g: Node = scene.instantiate()
+		root.add_child(g)
+		g.set_process(false)
+		g.sim.step(TICK)
+		g.sim.pet.f.hp = hp
+		g.sim.boar.f.hp = hp * 0.5
+		g.sim.pet.f.parts["legs"] = hp
+		g.notification(NOTIFICATION_APPLICATION_PAUSED)
+		g.free()
+		var h: Node = scene.instantiate()
+		root.add_child(h)
+		check(is_equal_approx(h.sim.pet.f.hp, hp) and is_equal_approx(h.sim.boar.f.hp, hp * 0.5) and is_equal_approx(h.sim.pet.f.parts["legs"], hp),
+			"%.2f comes back as %.3f, boar %.3f" % [hp, h.sim.pet.f.hp, h.sim.boar.f.hp])
+		h.free()
+	G.forget_fight()
+	G.save_path = "user://boar_fight.json"
+
+
 ## A real finger on the glass does real damage: the touch goes in through the pad and comes out on the boar.
 func test_brawl_touch_does_damage() -> void:
 	const G = preload("res://scripts/brawl.gd")

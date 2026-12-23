@@ -12,6 +12,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
+const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
@@ -32,6 +33,7 @@ var pad: Pad
 var cam: Camera3D
 var paused := false
 var _since_save := 0.0
+var save_failed := false           # the last try to save didn't work
 var no_finger_dev_menu := true   # three fingers down is normal in a fight (debug_menu.gd)
 var seed_ := 0
 var _yaw := 0.7
@@ -112,16 +114,22 @@ static func forget_fight() -> void:
 	s.free()
 
 
-## Save the fight as it stands. Nothing to save once it's over.
-func checkpoint() -> void:
+## Save the fight as it stands. Nothing to save once it's over. False if it couldn't be saved: the last good save
+## stays, the pause card says so, and the next try comes in three seconds.
+func checkpoint() -> bool:
 	_since_save = 0.0
 	if sim.over != "":
+		save_failed = false
 		forget_fight()
-		return
+		return true
 	var s := Store.new()
 	s.path = save_path
-	s.write({"fight": sim.to_dict()})
+	var ok := s.write({"fight": sim.to_dict()})
 	s.free()
+	if not ok and not save_failed:
+		get_node("/root/Telemetry").event("save_failed", {"where": "boar_fight"})
+	save_failed = not ok
+	return ok
 
 
 func _begin(from: Dictionary = {}) -> void:
@@ -683,6 +691,8 @@ func pause(title: String = "PAUSED") -> void:
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 640)
 	_sheet.add_child(UI.label(title, 30, UI.ACCENT))
+	if save_failed:
+		_sheet.add_child(UI.label(CANT_SAVE, 20))
 	_sheet.add_child(UI.button("RESUME", resume, 88))
 	var g := UI.columns()
 	g.add_child(UI.button("START OVER", func():
@@ -739,5 +749,5 @@ func debug_skip_level() -> void:
 
 
 func bug_state() -> String:
-	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
 		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

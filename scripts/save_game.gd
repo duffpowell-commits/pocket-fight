@@ -4,8 +4,8 @@ extends Node
 ## the background (a call, a notification, the home button). Title shows CONTINUE when
 ## Save.exists(). GAME OVER calls Save.clear().
 ##
-## Writes go to a temp file first, then replace the real one, so a kill mid-write can't leave
-## a half-written save.
+## Writes go to a temp file first, are read back, and only then take the real one's place in one step.
+## So a kill, a full disk or a failed write leaves the last good save as it was, and write() says false.
 
 const VERSION := 1
 var path := "user://run.json"
@@ -15,22 +15,45 @@ func exists() -> bool:
 	return FileAccess.file_exists(path)
 
 
+## Returns false, and leaves the last good save alone, if anything goes wrong on the way.
 func write(state: Dictionary) -> bool:
 	var data := state.duplicate(true)
 	data["_version"] = VERSION
 	data["_saved_at"] = Time.get_unix_time_from_system()
+	var text := JSON.stringify(data)
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_warning("save failed: %s" % FileAccess.get_open_error())
+		push_warning("save failed: %s" % error_string(FileAccess.get_open_error()))
+		_drop(tmp)                  # whatever is in the way, so the next try can work
 		return false
-	f.store_string(JSON.stringify(data))
+	var ok := _put(f, text)
 	f.close()
-	var abs_tmp := ProjectSettings.globalize_path(tmp)
-	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(abs_path)
-	return DirAccess.rename_absolute(abs_tmp, abs_path) == OK
+	if not ok or FileAccess.get_file_as_string(tmp) != text:      # read it back: a cut-short file never replaces a whole one
+		push_warning("save failed: the new file didn't come out whole")
+		_drop(tmp)
+		return false
+	var err := _swap(tmp, path)
+	if err != OK:
+		push_warning("save failed: %s" % error_string(err))
+		_drop(tmp)
+	return err == OK
+
+
+func _put(f: FileAccess, text: String) -> bool:
+	if not f.store_string(text):
+		return false
+	f.flush()                       # a full disk only shows here
+	return f.get_error() == OK
+
+
+## The rename takes the old file's place in one step. Never remove the old save first: a kill in between loses both.
+func _swap(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
+
+
+func _drop(tmp: String) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 
 
 ## The saved state, or {} if there's none (or it's unreadable).

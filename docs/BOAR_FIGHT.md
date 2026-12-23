@@ -15,6 +15,7 @@ five more fights without being asked and can say which part broke and what that 
 
 - The fight saves itself: when you pause, when a call comes in, when a part breaks and every three seconds. If the phone
   kills the app, the title says BACK TO THE BOAR and you come back to the same wounds, standing still.
+  If a save fails (a full phone), the last good one stays, the pause card says so, and it tries again.
 
 ## Where things are
 | File | What |
