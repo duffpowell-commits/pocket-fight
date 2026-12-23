@@ -4,18 +4,17 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (checked 2026-11-26, main `66342e5`)
-- **Parked.** Nothing is being built. A one-week side test with a verdict due Nov 30, 2026; keep or
-  kill is Duff's call (kill rules in docs/PITCH.md). Don't start work here without Duff saying so.
-- The game: say what monster you want, watch it hatch, see what it can do. "The creator is the heart"
-  (Duff, Nov 23). Godot 4.7.2 (4.7.x only), GDScript, built on godot-game-starter.
-- On main: M0 foundation, M1 creator slice (#4), M1.1 test polish (#5), Godot 4.7.2 (#6), rule lock (#7).
-- Live: APK on Releases -> `dev` -> `pocket-fight.apk`. No browser build (no Pages site).
-- Open PRs: #2 (Nov 23, another AI's first prototype, draft). Superseded by the rebuild on the starter
-  (its files are kept in docs/prototype/). Don't merge; leave it for Duff to close.
+## Current state (2026-12-23, branch `duff/project-thread-cjb131`)
+- **Active again.** Duff locked the full game scope on Dec 22, 2026, in widescreen. This branch is the fight test: your pet
+  against one boar. Read docs/BOAR_FIGHT.md. Nothing merges to main without Duff's own yes: a merge puts out a public build.
+- Godot 4.8, widescreen (1280x720 base, UI canvas 960x540), GDScript, Compatibility renderer.
+- Title: FIGHT THE BOAR, SPEED TEST (two furred animals, FPS), BLENDED PET (look at the pet), the old monster maker.
+- The pet is `assets/pets/fso_owl` (fox, snake and owl), set in one place: `folder` in `scripts/pet_3d.gd`.
+- Next: Duff plays the test app. If the fight is fun, the Forest (scope doc, section 6). If not, only the fight gets worked on.
+- PR #11 (scope words in PITCH.md) is separate and frozen for Codex. Its branch is not this one's to push.
 
 ## Waiting on Duff
-- The Nov 30 keep/kill verdict, after he plays the APK.
+- His FPS number from SPEED TEST, and whether the boar fight is fun.
 - The `KEYSTONE_PASS` repo secret (docs/SIGNING.md). Until then CI signs with a throwaway key and a
   properly signed build later needs an uninstall first.
 
@@ -28,7 +27,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 4. Copy the web export job from godot-game-starter (#26) for an iPhone browser build.
 
 ## Build and test (cloud sandbox)
-- Godot 4.7.2-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
+- Godot 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Once per clone: `git config core.hooksPath .githooks`.
 - Before every push: `tools/test.sh` -> `TESTS PASS`, then `tools/autoplay.sh` -> `AUTOPLAY PASS`.
 - Monster contact sheet: `tools/monster_sheet.gd` -> docs/renders/monster_sheet.png.
@@ -40,4 +39,5 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, add the `duff-ok` label, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
 - 2026-11-26 Claude: wrote this file (handoff refresh across every project). No code changed.

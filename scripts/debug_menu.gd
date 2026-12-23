@@ -77,7 +77,8 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenTouch:
 		if e.pressed:
 			_touches[e.index] = true
-			if _touches.size() >= 3:
+			var sc := get_tree().current_scene
+			if _touches.size() >= 3 and not (sc != null and sc.get("no_finger_dev_menu") == true):
 				_touches.clear()
 				toggle()
 		else:

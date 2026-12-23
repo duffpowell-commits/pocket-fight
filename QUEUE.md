@@ -3,9 +3,8 @@ Work only on NOW. New asks go under IDEAS with a date until Duff swaps them into
 This repo is a **one-week side test** (verdict Nov 30, 2026). Lethemoor is the active game.
 
 ## NOW
-- **Playtest week (Duff, on his phone).** Install the dev APK, make monsters, hand it to one other
-  person. Nothing gets built here until the verdict, except fixes for things that block the test.
-  Pass / kill rules: docs/PITCH.md.
+- **The boar fight test (Duff, on his phone).** docs/BOAR_FIGHT.md. Passes if he starts five more fights without being asked and
+  can say which part broke and what that changed. The Forest waits for it.
 
 ## NEXT (only if the test passes; order is Duff's call)
 1. **Photo or sketch to monster.** The other half of the hook. Needs an image-reading service, which

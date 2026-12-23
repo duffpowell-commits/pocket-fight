@@ -18,7 +18,7 @@ static func build(parent: Node3D, low: bool) -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("d8d6cc")
-	e.ambient_light_energy = 0.70
+	e.ambient_light_energy = 0.95 if low else 0.70
 	e.fog_enabled = true
 	e.fog_light_color = Color("e6d6b6")
 	e.fog_density = 0.010
@@ -29,7 +29,8 @@ static func build(parent: Node3D, low: bool) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.72, -0.75, 0)
 	sun.light_color = Color("fff0d2")
-	sun.light_energy = 1.35
+	# Without shadows this renderer adds the sun up differently and everything goes dim: the same look needs more sun.
+	sun.light_energy = 2.5 if low else 1.35
 	sun.shadow_enabled = not low
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 14.0
@@ -58,6 +59,7 @@ static func build(parent: Node3D, low: bool) -> void:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color("2c4526").lerp(Color("46603a"), rng.randf())
 		m.roughness = 1.0
+		m.metallic_specular = 0.0
 		h.material_override = m
 		parent.add_child(h)
 	_grass(parent, rng, low)

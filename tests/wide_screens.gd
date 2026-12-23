@@ -35,6 +35,14 @@ static func all() -> Dictionary:
 			var s := _scene(v, "res://scenes/speed_test.tscn")
 			s.results = [["LIGHT", 120, 98], ["MEDIUM", 90, 60], ["FULL", 61, 44]]
 			s._done(),
+		"boar fight": func(v): _scene(v, "res://scenes/brawl.tscn"),
+		"boar fight pause": func(v): _scene(v, "res://scenes/brawl.tscn").pause(),
+		"boar fight card": func(v):
+			var s := _scene(v, "res://scenes/brawl.tscn")
+			for f: Variant in [s.sim.pet.f, s.sim.boar.f]:
+				for part: String in f.parts:
+					f.parts[part] = 0.0                  # everything broke: the longest card there is
+			s._card(true, [12, 7]),
 		"settings": func(v): Sheet.open(v),
 		"settings credits": func(v): Sheet._open_credits(v),
 		"controls": func(v): Sheet.open_controls(v),

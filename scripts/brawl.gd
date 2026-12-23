@@ -1,0 +1,695 @@
+extends Node3D
+## The boar fight you play: draws brawl_sim.gd, feeds it two thumbs, and gives every blow its weight (freeze,
+## shake, sound, dirt, words). The rules live in brawl_rules.gd, the numbers in brawl_tuning.gd.
+## Scope doc, section 6: this is the fight test. Duff should be able to say which part broke and what it changed.
+
+const UI = preload("res://scripts/ui.gd")
+const Sim = preload("res://scripts/brawl_sim.gd")
+const Rules = preload("res://scripts/brawl_rules.gd")
+const Pad = preload("res://scripts/fight_pad.gd")
+const Meadow = preload("res://scripts/meadow.gd")
+const SettingsSheet = preload("res://scripts/settings_sheet.gd")
+const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
+const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
+const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
+	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
+const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
+
+var cam_high := 0.40
+var cam_near := 4.0
+var cam_gap := 0.62
+var cam_side := 0.85             # how far round from straight behind the pet, radians
+var cam_fov := 40.0
+var cam_turn := 1.5
+var shake := 0.10
+
+var sim: Sim
+var pad: Pad
+var cam: Camera3D
+var paused := false
+var no_finger_dev_menu := true   # three fingers down is normal in a fight (debug_menu.gd)
+var seed_ := 0
+var _yaw := 0.7
+var _focus := Vector3.ZERO
+var _dist := 6.0
+var _trauma := 0.0
+var _t := 0.0
+var _hud: Control
+var _bars: Control
+var _banner: Label
+var _sub: Label
+var _banner_left := 0.0
+var _tell: Label
+var _floats: Array = []          # [label, world point, seconds left]
+var _mark: MeshInstance3D        # telegraph on the ground
+var _pause_btn: Button
+var _sheet: VBoxContainer
+var _bits: Array = []            # bits of tusk in the air: [node, velocity, spin, seconds]
+var _step_l := false
+var _slow_t := -2.0              # seconds watched so far; below 0 = the first frames, which don't count
+var _slow_n := 0
+var _last_us := 0
+var fps := 0                     # what this phone really managed, shown on the card
+var _bot_stick := Vector2.INF    # the autoplay bot steers without fingers
+
+
+func _ready() -> void:
+	add_to_group("tunable")
+	add_to_group("camera_rig")
+	var low: bool = get_node("/root/Settings").get_value("low_graphics")
+	Meadow.build(self, low)
+	_ring()
+	sim = Sim.new()
+	add_child(sim)
+	if seed_ != 0:
+		sim.rng.seed = seed_
+	cam = Camera3D.new()
+	cam.near = 0.05
+	cam.far = 140.0
+	add_child(cam)
+	_mark = MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(20, 20)
+	_mark.mesh = pl
+	var mm := ShaderMaterial.new()
+	mm.shader = TELEGRAPH
+	_mark.material_override = mm
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.visible = false
+	add_child(_mark)
+	_build_hud()
+	get_node("/root/Settings").changed.connect(func(k: String):
+		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
+			_build_hud())
+	var dm := get_node_or_null("/root/DebugMenu")
+	if dm != null:
+		dm.apply_tune(self)
+	get_node("/root/Audio").music_layers("music_loop", "music_combat")
+	_begin()
+
+
+func _begin() -> void:
+	_close_sheet()
+	sim.reset()
+	for b in _bits:
+		b[0].queue_free()
+	_bits.clear()
+	_last_us = 0
+	_slow_t = -1.5
+	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
+	_trauma = 0.0
+	_camera(1.0, 0.0)
+	var c := ConfigFile.new()
+	c.load(TALLY)
+	var new_here := int(c.get_value("fights", "all", 0)) < 2        # said twice, then never again
+	_banner.add_theme_color_override("font_color", UI.ink())
+	_say("WILD BOAR", "Red ground? DODGE." if new_here else "", 3.0 if new_here else 1.4)
+	_sfx("beast_roar")
+	get_node("/root/Audio").set_intensity(1.0)
+
+
+## The edge of the ground: a ring of darker, taller tufts and stones, so you can see where it ends.
+func _ring() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var rock := SphereMesh.new()
+	rock.radial_segments = 7
+	rock.rings = 4
+	mm.mesh = rock
+	mm.instance_count = 70
+	for i in mm.instance_count:
+		var a := TAU * i / mm.instance_count + rng.randf_range(-0.03, 0.03)
+		var r := rng.randf_range(10.0, 11.2)
+		var s := rng.randf_range(0.18, 0.62)
+		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(cos(a) * r, s * 0.12, sin(a) * r)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("4d4a40")
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
+	mi.material_override = m
+	add_child(mi)
+
+
+# ---------------------------------------------------------------- the screen
+
+func _build_hud() -> void:
+	if _hud != null:
+		_hud.get_parent().remove_child(_hud)
+		_hud.queue_free()
+	else:
+		var layer := CanvasLayer.new()
+		layer.name = "Screen"
+		add_child(layer)
+	_hud = Control.new()
+	_hud.name = "Hud"
+	_hud.theme = UI.theme()
+	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_node("Screen").add_child(_hud)
+	var left: bool = get_node("/root/Settings").get_value("left_handed")
+	pad = Pad.new()
+	pad.left = left
+	pad.sim = sim
+	pad.pressed.connect(press)
+	_hud.add_child(pad)
+	_bars = Control.new()
+	_bars.name = "Bars"
+	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars.draw.connect(_draw_bars)
+	_hud.add_child(_bars)
+	_banner = _line(38, 100)
+	_sub = _line(24, 148)
+	_tell = _line(30, 0)
+	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_tell.size = Vector2(260, 40)
+	_tell.add_theme_color_override("font_color", UI.key("warn"))
+	_pause_btn = UI.button("PAUSE", pause)
+	_pause_btn.anchor_left = 0.0 if left else 1.0
+	_pause_btn.anchor_right = _pause_btn.anchor_left
+	_pause_btn.offset_left = 20 if left else -150
+	_pause_btn.offset_right = _pause_btn.offset_left + 130
+	_pause_btn.offset_top = 16
+	_pause_btn.offset_bottom = 16 + UI.MIN_TOUCH
+	_pause_btn.add_theme_font_size_override("font_size", mini(UI.font_size(22), 26))
+	_hud.add_child(_pause_btn)
+	_floats.clear()
+	get_node("/root/Subs").between(310.0 if left else 250.0, 250.0 if left else 310.0, self)      # captions stay clear of both thumbs
+
+
+func _line(size: int, top: float) -> Label:
+	var l := UI.label("", size)
+	l.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	l.offset_top = top
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_constant_override("outline_size", 12)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_hud.add_child(l)
+	return l
+
+
+func _draw_bars() -> void:
+	var w := _bars.size.x
+	var left: bool = pad.left
+	# the boar: middle of the top edge, its three parts under it
+	var bw := minf(420.0, w * 0.42)
+	var x := (w - bw) * 0.5
+	_bar(Rect2(x, 36, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
+	var cw := (bw - 16.0) / 3.0
+	var i := 0
+	for m: String in ["charge", "hook", "fling"]:
+		var part: String = Rules.BOAR[m]
+		var r := Rect2(x + i * (cw + 8.0), 62, cw, 32)
+		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
+		var gone: bool = sim.boar.f.broken(part)
+		_bars.draw_rect(r, Color(0.08, 0.09, 0.13, 0.82))
+		if not gone:
+			_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
+		_bars.draw_rect(r, UI.key("bad") if gone else Color(1, 1, 1, 0.35), false, 2.0)
+		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(1, 1, 1, 0.55) if gone else Color.WHITE, cw)
+		if gone:
+			_bars.draw_line(r.position + Vector2(6, 15), r.position + Vector2(cw - 6, 15), Color(UI.key("bad"), 0.55), 3.0)
+		i += 1
+	# you: the top corner over the stick
+	var pw := minf(230.0, w * 0.22)
+	_bar(Rect2(w - 20 - pw if left else 20.0, 36, pw, 18), sim.pet.f.hp / sim.pet.f.max_hp, UI.key("good"), "YOUR PET")
+
+
+func _bar(r: Rect2, k: float, c: Color, title: String) -> void:
+	_bars.draw_rect(r.grow(3), Color(0.05, 0.06, 0.09, 0.85))
+	_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), c)
+	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 20, Color.WHITE, r.size.x)
+
+
+func _word(on: Control, text: String, at: Vector2, base: int, c: Color, room: float) -> void:
+	var font := ThemeDB.fallback_font
+	var s := UI.fit_size(text, mini(UI.font_size(base), base + 5), Vector2(room - 4.0, 40))
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+	on.draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(0, 0, 0, 0.8))
+	on.draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, c)
+
+
+func _say(big: String, small: String, secs: float) -> void:
+	_banner.text = big
+	_sub.text = small
+	_banner_left = secs
+
+
+func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
+	var l := _line(size, 0)
+	l.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	l.size = Vector2(300, 40)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.text = text
+	l.add_theme_color_override("font_color", c)
+	_floats.append([l, at, 0.8])
+
+
+# ---------------------------------------------------------------- one frame
+
+func press(move: String) -> void:
+	if not paused:
+		sim.press(move)
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if paused:
+		pad.let_go()
+		return
+	_t += dt
+	_keep_up()
+	var v := pad.vec if _bot_stick == Vector2.INF else _bot_stick
+	if v == Vector2.ZERO and _bot_stick == Vector2.INF:
+		v = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	sim.stick = v.rotated(-_yaw)                  # "up" is away from you, whatever way the camera faces
+	sim.near_side = Vector3(sin(_yaw), 0, cos(_yaw))
+	sim.god = get_node("/root/DebugMenu").god_mode
+	var left := dt
+	while left > 0.0:                             # small even steps, so a slow frame can't jump past a blow
+		sim.step(minf(left, 1.0 / 60.0))
+		left -= 1.0 / 60.0
+	for e in sim.events:
+		_react(e)
+	sim.events.clear()
+	_steps(dt)
+	_telegraph()
+	_camera(1.0 - exp(-7.0 * dt), dt)
+	_words(dt)
+	_fly(dt)
+	_bars.queue_redraw()
+
+
+## Too slow for a fight? Thin the fur out, one step at a time, until it keeps up. Never back up mid-fight.
+func _keep_up() -> void:
+	var now := Time.get_ticks_usec()
+	var real := (now - _last_us) / 1000000.0 if _last_us > 0 else 0.0
+	_last_us = now
+	_slow_t += minf(real, 0.5)
+	if _slow_t <= 0.0:
+		return
+	_slow_n += 1
+	if _slow_t < 1.5:
+		return
+	fps = roundi(_slow_n / _slow_t)
+	_slow_t = 0.0
+	_slow_n = 0
+	var n: int = sim.pet.b.shell_count()
+	var less := thinner(n, fps)
+	if less != n:
+		for b in [sim.pet.b, sim.boar.b]:
+			b.set_shells(less)
+		_slow_t = -0.7
+
+
+## How many layers of fur to draw next, after seeing this frame rate with `n` of them.
+static func thinner(n: int, at_fps: int) -> int:
+	if at_fps >= 45:
+		return n
+	for k: int in [10, 6, 4, 2]:
+		if k < n:
+			return k
+	return n
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e.pressed or e.is_echo():
+		return
+	for a: Array in [["attack", "bite"], ["dodge", "dodge"], ["jump", "pounce"], ["aim", "strike"], ["crouch", "dive"]]:
+		if e.is_action(a[0]):
+			press(a[1])
+
+
+func add_trauma(a: float) -> void:
+	_trauma = clampf(_trauma + a, 0.0, 1.0)
+
+
+## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
+func _camera(k: float, dt: float) -> void:
+	var gap: Vector3 = sim.boar.at - sim.pet.at
+	var d := gap.length()
+	if d > 0.4:
+		var line := atan2(-gap.x, -gap.z)                       # looking from the pet to the boar
+		var a := wrapf(_yaw - line, -PI, PI)
+		var want := line + (cam_side if a >= 0.0 else -cam_side)
+		var off := wrapf(want - _yaw, -PI, PI)
+		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * dt, -PI, PI)
+	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.62 * sim.pet.air, 0)
+	_focus = _focus.lerp(mid, k)
+	_dist = lerpf(_dist, cam_near + d * cam_gap + sim.pet.air * 0.9, k * 0.7)
+	cam.v_offset = -0.06 * _dist * 0.5          # both animals sit above the thumbs
+	_trauma = maxf(0.0, _trauma - dt * 2.2)
+	var s := _trauma * _trauma * shake
+	var jig := Vector3(sin(_t * 71.0), sin(_t * 83.0 + 1.0), sin(_t * 67.0 + 2.0)) * s * 1.6
+	cam.fov = cam_fov
+	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * _dist + jig
+	cam.look_at(_focus + jig * 0.4, Vector3.UP)
+
+
+func _telegraph() -> void:
+	var b: Variant = sim.boar
+	var on: bool = sim.over == "" and b.phase == "tell" and b.move in TELL_WORDS
+	var m := _mark.material_override as ShaderMaterial
+	_mark.visible = on or (b.phase == "live" and b.move == "charge" and sim.over == "")
+	_tell.visible = on
+	if not _mark.visible:
+		return
+	var size: float = sim.t.boar_size
+	if on:
+		_mark.position = b.at + Vector3(0, 0.03, 0)
+		_mark.rotation.y = b.face
+		var k: float = 1.0 - b.left / b.full
+		var reach: float = sim.t.n("boar", b.move, "reach")
+		m.set_shader_parameter("tint", UI.key("bad"))
+		m.set_shader_parameter("full", k)
+		m.set_shader_parameter("fan", b.move != "charge")
+		m.set_shader_parameter("start", 0.55 * size)
+		m.set_shader_parameter("len", reach + (1.0 * size if b.move != "fling" else 0.0))
+		m.set_shader_parameter("wide", {"charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6}[b.move])
+		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
+		if not cam.is_position_behind(p):
+			_tell.text = TELL_WORDS[b.move]
+			_tell.position = cam.unproject_position(p) - _tell.size * 0.5
+			_tell.position.y = maxf(_tell.position.y, 104.0 if _banner_left <= 0.0 else 184.0)       # never over the boar's health
+			_tell.scale = Vector2.ONE * (1.0 + 0.12 * sin(k * 22.0))
+			_tell.pivot_offset = _tell.size * 0.5
+	else:
+		m.set_shader_parameter("full", 1.0)
+
+
+func _words(dt: float) -> void:
+	_banner_left -= dt
+	_banner.modulate.a = clampf(_banner_left * 3.0, 0.0, 1.0)
+	_sub.modulate.a = _banner.modulate.a
+	for f: Array in _floats.duplicate():
+		f[2] -= dt
+		f[1] += Vector3(0, dt * 0.7, 0)
+		var l: Label = f[0]
+		if f[2] <= 0.0:
+			_floats.erase(f)
+			l.queue_free()
+			continue
+		l.visible = not cam.is_position_behind(f[1])
+		l.position = cam.unproject_position(f[1]) - l.size * 0.5
+		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
+
+
+func _steps(_dt: float) -> void:
+	var b: Variant = sim.boar
+	var l: bool = b.b._phase < 0.5
+	if l != _step_l and b.b._pace > 0.3 and sim.over == "":
+		_step_l = l
+		_sfx("beast_thud", 1.5 if b.move != "charge" else 1.1, -16.0 if b.move != "charge" else -5.0)
+		if b.move == "charge":
+			_dust(b.at, 5, 0.8)
+			add_trauma(0.10)
+
+
+# ---------------------------------------------------------------- what a blow feels like
+
+func _sfx(name: String, pitch: float = 1.0, db: float = 0.0) -> void:
+	get_node("/root/Audio").sfx(name, pitch * randf_range(0.95, 1.06), db)
+
+
+func _cue(text: String) -> void:
+	get_node("/root/Subs").cue(text)
+
+
+func _react(e: Dictionary) -> void:
+	match e.kind:
+		"tell":
+			if e.who == "boar":
+				_sfx({"charge": "beast_squeal", "hook": "beast_grunt", "fling": "beast_scrape", "shove": "beast_grunt"}[e.move], {"shove": 1.25}.get(e.move, 1.0))
+				if e.move in ["charge", "fling"]:
+					_dust(e.at, 8, 0.6)
+			elif e.move == "strike":
+				_sfx("beast_hiss", 1.0, -3.0)
+			elif e.move == "dive":
+				_sfx("beast_whoosh", 0.8, -6.0)
+		"live":
+			if e.who == "pet":
+				_sfx("beast_whoosh", {"bite": 1.6, "strike": 1.3}.get(e.move, 1.0), -6.0)
+				if e.move == "pounce":
+					_sfx("beast_yip", 1.0, -6.0)
+			elif e.move == "fling":
+				_fling()
+			else:
+				_sfx("beast_whoosh", 0.75, -4.0)
+		"dodge":
+			_sfx("beast_whoosh", 1.2, -8.0)
+			_dust(e.at, 5, 0.5)
+		"close_call":
+			_sfx("beast_close")
+			_float("CLOSE!", e.at + Vector3(0, 1.1, 0), UI.key("info"), 26)
+			_dust(e.at, 7, 0.6)
+			get_node("/root/Feel").buzz(15)
+		"hit":
+			_hit(e)
+		"broke":
+			_broke(e)
+		"stopped":
+			_float("STOPPED IT", e.at + Vector3(0, 0.6, 0), UI.key("info"), 26)
+		"land":
+			_sfx("beast_thud", 1.2, -6.0)
+			_dust(e.at, 9 if e.move == "dive" else 5, 0.8)
+			add_trauma(0.18 if e.move == "dive" else 0.08)
+		"skid":
+			_sfx("beast_scrape")
+			_dust(e.at, 14, 1.0)
+		"cant":
+			_sfx("bad", 1.0, -8.0)
+		"over":
+			_over.call_deferred(e.won)
+
+
+func _hit(e: Dictionary) -> void:
+	var on_pet: bool = e.who == "boar"
+	var heavy: bool = e.power > 0.5
+	_sfx({"bite": "beast_snap", "strike": "beast_snap"}.get(e.move, "beast_hit"), 1.0 if not heavy else 0.85)
+	if heavy:
+		_sfx("beast_thud", 0.95, -2.0)
+	_sfx("beast_pet_hurt" if on_pet else "beast_boar_hurt", 1.0 if on_pet else lerpf(1.25, 0.9, e.power), -5.0)
+	add_trauma((0.30 + e.power * 0.45) if on_pet else (0.12 + e.power * 0.40))
+	var feel := get_node("/root/Feel")
+	feel.buzz(int((14 + 34 * e.power) * (1.4 if on_pet else 1.0)))
+	_puff(e.at, 6 + int(7 * e.power), Color("fff1cf"), 0.05 + 0.05 * e.power, 4.5, 0.22, 2.0, 180.0)      # a quick white star
+	_tufts(e.at, Color("4a382b") if not on_pet else Color("cfa577"), 5 + int(8 * e.power))
+	if not on_pet and e.part != "" and e.worked:
+		_float(Rules.WORDS[e.part], e.at + Vector3(0, 0.25, 0), Color.WHITE, 20)
+
+
+func _broke(e: Dictionary) -> void:
+	var words: PackedStringArray = str(e.words).split(": ")
+	_say(words[0], "N" + words[1].trim_prefix("n"), 2.4)
+	_banner.add_theme_color_override("font_color", UI.key("good") if e.who == "boar" else UI.key("bad"))
+	_sfx("beast_crack")
+	_sfx("beast_squeal" if e.who == "boar" else "beast_pet_hurt", 1.15, -3.0)
+	_cue("[crack]")
+	add_trauma(0.9)
+	get_node("/root/Feel").buzz(110)
+	if e.part == "tusks":
+		_tusk_bits(e.at)
+
+
+func _over(won: bool) -> void:
+	get_node("/root/Audio").set_intensity(0.0)
+	_sfx("beast_roar" if not won else "beast_boar_hurt", 0.8)
+	var n := _tally(won)
+	await get_tree().create_timer(1.5).timeout
+	if not is_inside_tree() or sim.over == "":
+		return
+	_card(won, n)
+
+
+## What happened, in words: the parts are the point (scope doc: "say which part broke and what that changed").
+func _card(won: bool, n: Array) -> void:
+	_close_sheet()
+	_sheet = UI.sheet(_over_layer(), 660)
+	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	for line in Rules.story(sim.pet.f, sim.boar.f):
+		_sheet.add_child(UI.label(line, 22))
+	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, fur %d." % [roundi(sim.time), n[0], n[1], fps, sim.pet.b.shell_count()], 18, UI.DIM))
+	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
+	_sheet.add_child(UI.button("TITLE", leave))
+	if won:
+		get_node("/root/Audio").sfx("level")
+
+
+func _over_layer() -> CanvasLayer:
+	var l := get_node_or_null("Sheets") as CanvasLayer
+	if l == null:
+		l = CanvasLayer.new()
+		l.name = "Sheets"
+		l.layer = 5
+		add_child(l)
+	return l
+
+
+func _close_sheet() -> void:
+	UI.close_sheet(_sheet)
+	_sheet = null
+
+
+static func _tally(won: bool) -> Array:
+	var c := ConfigFile.new()
+	c.load(TALLY)
+	var n := int(c.get_value("fights", "all", 0)) + 1
+	var w := int(c.get_value("fights", "won", 0)) + (1 if won else 0)
+	c.set_value("fights", "all", n)
+	c.set_value("fights", "won", w)
+	c.save(TALLY)
+	return [n, w]
+
+
+# ---------------------------------------------------------------- dirt, fur, tusk
+
+func _puff(at: Vector3, n: int, c: Color, size: float, speed: float, life: float, down: float, spread: float = 70.0, way: Vector3 = Vector3.UP) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = maxi(1, n)
+	p.lifetime = life
+	p.direction = way
+	p.spread = spread
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -down, 0)
+	p.damping_min = 1.0
+	p.damping_max = 3.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1))
+	fade.add_point(Vector2(1, 0))
+	p.scale_amount_curve = fade
+	var q := SphereMesh.new()
+	q.radial_segments = 6
+	q.rings = 3
+	q.radius = size * 0.5
+	q.height = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	q.material = m
+	p.mesh = q
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(life + 0.4).timeout.connect(p.queue_free)
+
+
+func _dust(at: Vector3, n: int, big: float) -> void:
+	_puff(at + Vector3(0, 0.06, 0), n, Color("8c7a55"), 0.16 * big, 1.9 * big, 0.55, 1.0)
+
+
+func _tufts(at: Vector3, c: Color, n: int) -> void:
+	_puff(at, n, c, 0.055, 3.0, 0.5, 7.0, 90.0)
+
+
+func _fling() -> void:
+	_sfx("beast_dirt")
+	var b: Variant = sim.boar
+	var way: Vector3 = b.fwd() + Vector3(0, 0.42, 0)
+	_puff(b.at + b.fwd() * 0.9 * sim.t.boar_size + Vector3(0, 0.15, 0), 34, Color("4b3a25"), 0.14, 8.0, 0.65, 9.0, 17.0, way.normalized())
+	add_trauma(0.15)
+
+
+func _tusk_bits(at: Vector3) -> void:
+	for i in 2:
+		var n := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.005
+		c.bottom_radius = 0.035
+		c.height = 0.22
+		n.mesh = c
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("efe4c6")
+		n.material_override = m
+		add_child(n)
+		n.global_position = at
+		_bits.append([n, Vector3(randf_range(-2.0, 2.0), 4.2 + i, randf_range(-2.0, 2.0)), Vector3(randf_range(-14, 14), randf_range(-9, 9), 8.0)])
+
+
+## Broken tusks fall and stay where they land until the fight is over.
+func _fly(dt: float) -> void:
+	for b: Array in _bits:
+		if b[1] == Vector3.ZERO:
+			continue
+		b[1] += Vector3(0, -12.0 * dt, 0)
+		b[0].position += b[1] * dt
+		b[0].rotation += b[2] * dt
+		if b[0].position.y < 0.05:
+			b[0].position.y = 0.05
+			b[1] = Vector3.ZERO if b[1].y > -2.0 else Vector3(b[1].x * 0.5, -b[1].y * 0.35, b[1].z * 0.5)
+			b[2] *= 0.4
+
+
+# ---------------------------------------------------------------- pause, calls, back
+
+func pause() -> void:
+	if paused or sim.over != "":
+		return
+	paused = true
+	pad.let_go()
+	_close_sheet()
+	_sheet = UI.sheet(_over_layer(), 640)
+	_sheet.add_child(UI.label("PAUSED", 30, UI.ACCENT))
+	_sheet.add_child(UI.button("RESUME", resume, 88))
+	var g := UI.columns()
+	g.add_child(UI.button("START OVER", func():
+		paused = false
+		_begin()))
+	g.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_over_layer())))
+	var dm := get_node("/root/DebugMenu")
+	if dm.enabled:
+		g.add_child(UI.button("TUNE THE FIGHT", func():
+			resume()
+			dm.open_tune()))
+	g.add_child(UI.button("TITLE", leave))
+	_sheet.add_child(g)
+
+
+func resume() -> void:
+	_close_sheet()
+	_last_us = 0                       # the wait doesn't count as a slow frame
+	_slow_t = -0.7
+	paused = false
+
+
+func leave() -> void:
+	get_node("/root/Audio").set_intensity(0.0)
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			pause.call_deferred()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_back.call_deferred()
+
+
+func _back() -> void:
+	var sheets := get_tree().get_nodes_in_group("sheet")
+	if paused and (sheets.size() <= 1):
+		resume()
+	elif sheets.size() > 1:
+		sheets[-1].queue_free()
+	elif sim.over != "":
+		leave()
+	else:
+		pause()
+
+
+## Dev menu SKIP LEVEL: the next hit wins.
+func debug_skip_level() -> void:
+	sim.boar.f.hp = 1.0
+
+
+func bug_state() -> String:
+	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

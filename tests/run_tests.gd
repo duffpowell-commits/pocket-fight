@@ -632,3 +632,255 @@ func test_speed_test_levels() -> void:
 	var card := s.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
 	check(card.size() == 1 and (card[0].get_parent() as CanvasLayer).layer > 1, "the results card is drawn over the buttons")
 	s.free()
+
+
+# ---------------------------------------------------------------- the boar fight (scope doc, sections 2, 4 and 6)
+
+const Brawl = preload("res://scripts/brawl_sim.gd")
+const BrawlRules = preload("res://scripts/brawl_rules.gd")
+const BrawlBot = preload("res://scripts/brawl_bot.gd")
+const FightPad = preload("res://scripts/fight_pad.gd")
+const TICK := 1.0 / 60.0
+
+
+func _brawl() -> Node:
+	var s := Brawl.new()
+	root.add_child(s)
+	s.rng.seed = 7
+	s.reset()
+	return s
+
+
+## The boar standing still at the middle, looking at -z, and the pet `d` away at this angle from its nose.
+func _pose_fight(s: Node, d: float, angle: float) -> void:
+	s.reset()
+	s._pause = 99.0
+	s.boar.at = Vector3.ZERO
+	s.boar.face = 0.0
+	s.t.boar_turn = 0.0
+	s.t.boar_speed = 0.0
+	s.pet.at = Vector3(-sin(angle), 0, -cos(angle)) * d
+	s.pet.face = angle + PI
+	for i in 12:
+		s.step(TICK)
+
+
+func _first_hit(s: Node, secs: float = 1.6) -> Dictionary:
+	for i in int(secs / TICK):
+		s.step(TICK)
+		for e: Dictionary in s.events:
+			if e.kind == "hit":
+				s.events.clear()
+				return e
+		s.events.clear()
+	return {}
+
+
+## "Break a part and its move stops, on either side."
+func test_brawl_broken_part_stops_its_move() -> void:
+	var s := _brawl()
+	for side: Array in [[s.pet, BrawlRules.PET, "bite"], [s.boar, BrawlRules.BOAR, "shove"]]:
+		for m: String in side[1]:
+			s.reset()
+			var f: BrawlRules.Fighter = side[0].f
+			var part: String = side[1][m]
+			check(f.ready(m), "%s can %s at the start" % [f.who, m])
+			if part == "":
+				check(m == side[2], "only the bite and the shove need no part, not %s" % m)
+				continue
+			check(f.take(1.0, part, 999.0) == part, "%s breaks once" % part)
+			check(f.take(1.0, part, 999.0) == "", "%s can't break twice" % part)
+			check(not f.ready(m) and not f.has_move(m), "%s has no %s with broken %s" % [f.who, m, part])
+			for other: String in side[1]:
+				check(other == m or f.has_move(other), "%s keeps %s" % [f.who, other])
+			check(BrawlRules.said(f, part).contains(BrawlRules.MOVE_WORDS[m]), "the words name the move that stopped")
+	# and in the fight itself: the tap does nothing, and says so
+	s.reset()
+	s.pet.f.take(0.0, "neck", 999.0)
+	s.press("strike")
+	for i in 20:
+		s.step(TICK)
+	check(s.pet.move != "strike" and s.events.any(func(e): return e.kind == "cant"), "a broken STRIKE doesn't start")
+	s.free()
+
+
+func test_brawl_boar_never_tries_a_broken_move() -> void:
+	var s := _brawl()
+	var seen := {}
+	for d: float in [1.8, 2.3, 3.0, 4.0, 6.0]:
+		for i in 40:
+			seen[BrawlRules.boar_choice(s.boar.f, d, 1.0, i / 40.0)] = true
+	for m: String in BrawlRules.BOAR:
+		check(seen.has(m), "unhurt, it uses " + m)
+	for m: String in ["hook", "charge", "fling"]:
+		s.reset()
+		s.boar.f.take(0.0, BrawlRules.BOAR[m], 999.0)
+		for d: float in [1.8, 2.3, 3.0, 4.0, 6.0]:
+			for i in 40:
+				check(BrawlRules.boar_choice(s.boar.f, d, 1.0, i / 40.0) != m, "no %s once its part is broken" % m)
+	s.free()
+
+
+## Each move lands, on the part it's meant for, and the blow is where that part really is.
+func test_brawl_moves_land_where_they_look() -> void:
+	var s := _brawl()
+	for want: Array in [["pounce", "legs"], ["strike", "tusks"], ["dive", "snout"], ["bite", "snout"]]:
+		for angle: float in [0.0, 0.5]:
+			_pose_fight(s, 2.3, angle)
+			s.press(want[0])
+			var e := _first_hit(s)
+			check(e.get("part", "miss") == want[1], "%s from %.1f hits the %s, got %s" % [want[0], angle, want[1], e.get("part", "a miss")])
+			if not e.is_empty():
+				var near := INF
+				for b: Array in s.boar.b.parts()[want[1]]:
+					near = minf(near, s.boar.b.ball(b).distance_to(e.at))
+				check(near < 0.30, "%s: the blow shows %.2f m from the %s" % [want[0], near, want[1]])
+	for m: String in ["pounce", "strike", "dive", "bite"]:
+		_pose_fight(s, 2.2, PI)
+		s.press(m)
+		check(_first_hit(s).get("part", "miss") == "", "%s from behind only reaches its body" % m)
+	_pose_fight(s, 6.0, 0.0)
+	s.press("bite")
+	check(_first_hit(s).is_empty(), "a bite from six metres hits nothing")
+	s.free()
+
+
+## The boar always shows it first, long enough to do something about it, and a dodge really gets you out.
+func test_brawl_boar_warns_and_dodge_works() -> void:
+	var s := _brawl()
+	for m: String in BrawlRules.BOAR:
+		check(s.t.n("boar", m, "tell") >= 0.35, "%s shows for %.2f s" % [m, s.t.n("boar", m, "tell")])
+		for dodge: bool in [false, true]:
+			s.reset()
+			s._pause = 99.0
+			s.boar.at = Vector3(0, 0, -1.2)
+			s.pet.at = Vector3(0, 0, 1.2)
+			for i in 12:
+				s.step(TICK)
+			s.begin(s.boar, m)
+			var warned := false
+			var hit := false
+			for i in 200:
+				if dodge and s.boar.phase == "tell" and s.boar.left < 0.10:
+					s.stick = Vector2(1, 0)
+					s.press("dodge")
+				s.step(TICK)
+				for e: Dictionary in s.events:
+					warned = warned or (e.kind == "tell" and e.who == "boar")
+					hit = hit or (e.kind == "hit" and e.who == "boar")
+				s.events.clear()
+			s.stick = Vector2.ZERO
+			check(warned, m + " is announced")
+			check(hit == not dodge, "%s %s when you %s" % [m, "hit" if hit else "missed", "dodge" if dodge else "stand there"])
+	s.free()
+
+
+## The fight can be won by playing it, and not by mashing one button. Seeded, so it's the same every run.
+func test_brawl_skill_wins_and_mashing_loses() -> void:
+	var s := _brawl()
+	var won := {"good": 0, "ok": 0, "masher": 0}
+	var secs := 0.0
+	for who: String in won:
+		for i in 6:
+			s.rng.seed = 100 + i
+			s.reset()
+			var r := BrawlBot.play(s, who, 100 + i)
+			won[who] += 1 if r.won else 0
+			if who == "good":
+				secs += r.secs / 6.0
+				check(r.broke.filter(func(b): return b.begins_with("boar")).size() >= 2, "a good fight breaks at least two parts, %s" % [r.broke])
+	check(won.good == 6, "reading the tells wins, %d of 6" % won.good)
+	check(won.masher <= 1, "mashing BITE loses, won %d of 6" % won.masher)
+	check(secs > 20.0 and secs < 90.0, "a good fight takes %.0f s" % secs)
+	s.free()
+
+
+## Every number of the fight has a slider, and starts inside it.
+func test_brawl_every_number_has_a_slider() -> void:
+	const T = preload("res://scripts/brawl_tuning.gd")
+	var t := T.new()
+	for p in t.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			check(T.TUNE.has(p.name), "slider for " + p.name)
+	for k: String in T.TUNE:
+		var v: Variant = t.get(k)
+		check(v != null and v >= T.TUNE[k][0] and v <= T.TUNE[k][1], "%s = %s sits on its slider" % [k, v])
+	t.free()
+
+
+## What the result card says: which part broke, and what that changed.
+func test_brawl_story_names_part_and_move() -> void:
+	var s := _brawl()
+	s.boar.f.take(0.0, "tusks", 999.0)
+	s.pet.f.take(0.0, "legs", 999.0)
+	var story := BrawlRules.story(s.pet.f, s.boar.f)
+	check(story == ["You broke its tusks, so no more HOOK.", "It broke your legs, so no more POUNCE."], "story %s" % [story])
+	s.free()
+
+
+## Two thumbs at once, thumb-sized buttons that don't overlap, on screen, both hands, two phone shapes.
+func test_fight_pad() -> void:
+	for wide: int in [960, 1170]:
+		for left: bool in [false, true]:
+			var v := SubViewport.new()
+			v.size = Vector2i(wide, 540)
+			root.add_child(v)
+			var p := FightPad.new()
+			p.left = left
+			v.add_child(p)
+			await process_frame
+			var taps: Array[String] = []
+			p.pressed.connect(func(m): taps.append(m))
+			var spots: Array = FightPad.SPOTS.keys()
+			for m: String in spots:
+				var r: float = FightPad.SPOTS[m][2]
+				check(r * 2.0 >= UI.MIN_TOUCH, "%s is thumb-sized" % m)
+				check(Rect2(0, 0, wide, 540).grow(-r).has_point(p.spot(m)), "%s is on screen at %d" % [m, wide])
+				check(p.spot(m).distance_to(p.home()) > r + FightPad.RADIUS + 60, "%s is clear of the stick" % m)
+				for o: String in spots:
+					check(o == m or p.spot(m).distance_to(p.spot(o)) >= r + FightPad.SPOTS[o][2] + 6, "%s and %s don't touch" % [m, o])
+			p.finger(0, p.home(), true)
+			p.drag(0, p.home() + Vector2(0, -FightPad.RADIUS))
+			p.finger(1, p.spot("bite"), true)
+			check(p.vec.is_equal_approx(Vector2(0, -1)) and taps == ["bite"], "moving and biting at once: %s %s" % [p.vec, taps])
+			p.finger(1, p.spot("bite"), false)
+			check(p.vec.length() > 0.9, "letting go of BITE keeps you moving")
+			p.finger(0, p.home(), false)
+			check(p.vec == Vector2.ZERO, "letting go of the stick stops you")
+			v.free()
+
+
+## A broken part shows on the body: tusks gone, a leg dragging, raw skin.
+func test_brawl_breaks_show() -> void:
+	var s := _brawl()
+	var b: Node = s.boar.b
+	var tusk := -1
+	for i in b.body.mesh.get_surface_count():
+		if b.body.mesh.surface_get_name(i) == "tusks":
+			tusk = i
+	check(tusk >= 0, "the boar has tusks of their own")
+	b.show_break("tusks")
+	check((b.body.get_surface_override_material(tusk) as StandardMaterial3D).albedo_color.a == 0.0, "broken tusks are gone")
+	b.show_break("legs")
+	check(b.limp.size() > 0 and b.raw.x == 1.0, "broken legs limp and look raw")
+	s.reset()
+	check(b.limp.is_empty() and b.raw == Vector3.ZERO and (b.body.get_surface_override_material(tusk) as StandardMaterial3D).albedo_color.a == 1.0, "a new fight starts whole")
+	s.free()
+
+
+## A phone that can't keep up gets thinner fur, step by step, and one that can keeps all of it.
+func test_brawl_fur_thins_when_slow() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	check(G.thinner(16, 60) == 16 and G.thinner(16, 45) == 16, "fast enough: nothing changes")
+	check(G.thinner(16, 30) == 10 and G.thinner(10, 30) == 6 and G.thinner(6, 30) == 4 and G.thinner(4, 20) == 2, "slow: one step down")
+	check(G.thinner(2, 5) == 2, "never bald")
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	var had: int = g.sim.pet.b.shell_count()
+	g._slow_t = 0.01
+	g._slow_n = 3
+	for i in 8:                                    # a handful of frames spread over seconds: about 5 FPS
+		g._last_us = Time.get_ticks_usec() - 400000
+		g._keep_up()
+	check(g.sim.pet.b.shell_count() < had and g.sim.boar.b.shell_count() == g.sim.pet.b.shell_count(), "both animals got thinner fur, from %d to %d" % [had, g.sim.pet.b.shell_count()])
+	g.free()

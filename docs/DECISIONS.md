@@ -1,5 +1,17 @@
 # Decisions (newest first)
 
+## 2026-12-23: widescreen, Godot 4.8 and the boar fight
+- **Duff, Dec 22, 11:53 PM CT:** "Lock it, widescreen" (the full game scope doc). The project is 1280x720, sensor
+  landscape, on Godot 4.8. `test_opens_widescreen_on_4_8` and `test_wide_screens_fit` keep it that way.
+- **The fight test comes before the Forest.** docs/BOAR_FIGHT.md says how it plays and what it needs from a pet.
+- **Builder's picks, easy to change:** POUNCE goes for legs, STRIKE for tusks, DIVE for the snout, so each of your moves
+  has a job; the boar's moves are CHARGE (legs), HOOK (tusks), MUD (snout) and SHOVE (nothing stops it); your own parts
+  are legs, neck and claws; breaking a part also costs the boar 26 health; from behind you only reach its body.
+- **The old monster maker** still opens from the title and fits a wide screen. The scope doc says typing words goes
+  away; that waits for the quiz that replaces it.
+- **Sounds are synthesized:** the free sound sites can't be reached from the build machine.
+- **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
+
 ## 2026-11-23 (later): polish so the test is fair
 - Duff said "continue" after the slice shipped. Read as: fix what would make the week's test
   unfair, not new features. QUEUE NEXT is untouched.

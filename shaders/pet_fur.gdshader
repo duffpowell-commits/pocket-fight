@@ -21,6 +21,14 @@ void vertex() {
 	VERTEX = p;
 }
 
+uniform vec3 raw = vec3(0.0);                   // legs, neck, claws or snout: 1 = broken, the skin there is raw
+uniform float flash = 0.0;                      // a blow just landed
+
+vec3 wound(vec3 c, vec2 at, float grain) {
+	float w = max(max(at.x, 0.0) * raw.x, max(max(-at.x, 0.0) * raw.y, at.y * raw.z));
+	return mix(c, vec3(0.115, 0.010, 0.008) * (0.5 + 1.0 * grain), smoothstep(0.30, 0.95, w + (grain - 0.5) * 0.7) * 0.8);
+}
+
 void fragment() {
 	vec4 k = texture(coat_tex, UV);
 	float long_fur = smoothstep(0.10, 0.45, COLOR.r);     // short coats stay calm, long ones get depth
@@ -28,8 +36,11 @@ void fragment() {
 	ALPHA = step(cut, k.r) * step(k.g, 0.55) * step(0.012, COLOR.r);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec3 c = texture(color_tex, UV).rgb;
+	c = wound(c, UV2, k.r);
 	ALBEDO = c * mix(1.0, mix(0.70, 1.15, layer) * (0.92 + 0.16 * k.r), 0.35 + 0.65 * long_fur);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.18;
 	EMISSION = c * rim_color * rim * layer * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	ALBEDO = mix(ALBEDO, vec3(1.0), flash * 0.45);
+	EMISSION += vec3(1.0, 0.92, 0.8) * flash * 0.30;
 }

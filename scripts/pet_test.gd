@@ -1,5 +1,5 @@
 extends Node3D
-## BLENDED PET: a look test (Duff, Dec 22 2026). One pet made from cat, snake and zebra, in a meadow.
+## BLENDED PET: a look test (Duff, Dec 22 2026). One pet made from fox, snake and owl, in a meadow.
 ## Drag to walk around it, pinch or mouse wheel to zoom, tap the grass and it goes there.
 ## No fights, no saves: nothing here changes the player's monster.
 

@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c21kae2qw8olh"
-path.bptc="res://.godot/imported/pet_1_color.png-be4872e8b8bf65b6827bdd23337dacc1.bptc.ctex"
-path.astc="res://.godot/imported/pet_1_color.png-be4872e8b8bf65b6827bdd23337dacc1.astc.ctex"
+uid="uid://d1altffvkbwq6"
+path.bptc="res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.bptc.ctex"
+path.astc="res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/pets/tabby/pet_1_color.png"
-dest_files=["res://.godot/imported/pet_1_color.png-be4872e8b8bf65b6827bdd23337dacc1.bptc.ctex", "res://.godot/imported/pet_1_color.png-be4872e8b8bf65b6827bdd23337dacc1.astc.ctex"]
+source_file="res://assets/pets/boar/pet_0_coat.png"
+dest_files=["res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.bptc.ctex", "res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.astc.ctex"]
 
 [params]
 

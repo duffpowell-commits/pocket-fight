@@ -1,7 +1,7 @@
 extends SceneTree
 ## Turns a baked pet (pet.bin + pet.json, made outside the game) into assets/pets/<name>/pet.res:
 ## one ArrayMesh with skin weights, plus the bone list the game builds its skeleton from.
-##   godot --headless --path . --script tools/build_pet.gd -- --src=/path/to/bake --out=res://assets/pets/tabby
+##   godot --headless --path . --script tools/build_pet.gd -- --src=/path/to/bake --out=res://assets/pets/name
 ## The bake uses z-up, nose at +x, left side at +y. Godot wants y-up and the pet walking toward -z.
 
 const Baked := preload("res://scripts/pet_data.gd")

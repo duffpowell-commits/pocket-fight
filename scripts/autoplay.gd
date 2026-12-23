@@ -28,7 +28,7 @@ func _ready() -> void:
 			clip = a.trim_prefix("--clip=")
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
-	get_tree().create_timer(240.0).timeout.connect(func(): _fail("timeout"))
+	get_tree().create_timer(400.0).timeout.connect(func(): _fail("timeout"))
 	_run.call_deferred()
 
 
@@ -71,6 +71,8 @@ func _run() -> void:
 	await _click("DONE")
 	await _click("DONE")
 	await _pet_checks()
+	await _speed_checks()
+	await _brawl_checks()
 	await _click("NEW MONSTER")
 	await _wait_scene("Game")
 	var game := get_tree().current_scene
@@ -863,6 +865,129 @@ func _pet_checks() -> void:
 	await _click("BACK")
 	await _wait_scene("Title")
 	Q.apply(get_tree(), 2)
+
+
+## SPEED TEST: all three amounts of fur get a number, and the card shows them.
+func _speed_checks() -> void:
+	await _click("SPEED TEST")
+	await _wait_scene("SpeedTest")
+	var s := get_tree().current_scene
+	await _frames(3)
+	await _shot("speed_test")
+	var uncapped: bool = get_node("/root/Battery").state == "measure" and Engine.max_fps == 0
+	s.run(0.2)
+	var t := Time.get_ticks_msec()
+	while s.running and Time.get_ticks_msec() - t < 60000:
+		await _frames(1)
+	await _frames(2)
+	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"],
+		"SPEED TEST PASS (uncapped; %s)" % [s.results])
+	await _click("CLOSE")
+	await _click("BACK")
+	await _wait_scene("Title")
+
+
+## A real finger: down, drag or up, at a canvas point.
+func _finger(id: int, at: Vector2, what: String) -> void:
+	var w := get_viewport().get_final_transform() * at
+	var e: InputEvent
+	if what == "drag":
+		e = InputEventScreenDrag.new()
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = what == "down"
+	e.index = id
+	e.position = w
+	Input.parse_input_event(e)
+
+
+## FIGHT THE BOAR, start to finish: two fingers at once, a call in the middle, a whole fight, the card, again.
+func _brawl_checks() -> void:
+	const Bot = preload("res://scripts/brawl_bot.gd")
+	const Rules = preload("res://scripts/brawl_rules.gd")
+	var Q = preload("res://scripts/quality.gd")
+	Q.apply(get_tree(), 0)
+	await _click("FIGHT THE BOAR")
+	await _wait_scene("Brawl")
+	var g := get_tree().current_scene
+	g.sim.rng.seed = 21
+	await _frames(4)
+	await _shot("boar_start")
+	# left thumb drags the stick away from you, right thumb bites, at the same time
+	var from: Vector3 = g.sim.pet.at
+	var gap: float = from.distance_to(g.sim.boar.at)
+	_finger(0, g.pad.home(), "down")
+	_finger(0, g.pad.home() + Vector2(30, -80), "drag")
+	await _frames(8)
+	_finger(1, g.pad.spot("bite"), "down")
+	await _frames(2)
+	var both: bool = g.pad.vec.length() > 0.8 and (g.sim.pet.move == "bite" or g.sim.pet.f.hp > 0 and g.pad._lit.has("bite"))
+	_finger(1, g.pad.spot("bite"), "up")
+	await _frames(4)
+	_finger(0, g.pad.home(), "up")
+	await _frames(3)
+	_check(both and g.sim.pet.at.distance_to(from) > 0.4 and g.pad.vec == Vector2.ZERO,
+		"TWO THUMBS PASS (moved %.1f m and bit at the same time, stopped on letting go)" % g.sim.pet.at.distance_to(from))
+	# a wind-up on screen: words and ground marks
+	g.sim.reset()
+	g.sim.begin(g.sim.boar, "charge")
+	for i in 60:
+		if g.sim.boar.phase == "tell" and g.sim.boar.left < 0.35:
+			break
+		await _frames(1)
+	await _shot("boar_charge")
+	_check(g._mark.visible and g._tell.visible and g._tell.text == "CHARGE!", "WARNING PASS (CHARGE! over the boar, its path on the ground)")
+	# a call mid-fight pauses it and nothing moves; back resumes
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _frames(5)
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	var t0: float = g.sim.time
+	await _frames(5)
+	var held: bool = g.paused and g.sim.time == t0 and _find("RESUME") != null
+	await _shot("boar_pause")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	_check(held and not g.paused and g.sim.time > t0, "BOAR PAUSE PASS (a call stops the fight, back carries on)")
+	# a whole fight by the bot (stepped without drawing), then the last blow on screen
+	g.sim.reset()
+	var bot := Bot.new("good", 5)
+	var broke: Array = []
+	g.set_process(false)
+	while g.sim.over == "" and g.sim.time < 200.0:
+		bot.think(g.sim, 1.0 / 60.0)
+		g.sim.step(1.0 / 60.0)
+		for e: Dictionary in g.sim.events.duplicate():
+			if e.kind == "broke":
+				broke.append(e.part)
+				if broke.size() == 1:
+					g._react(e)
+					g._camera(1.0, 0.0)
+					g._words(0.0)
+					await _shot("boar_broken")
+			if e.kind == "over":
+				g._react(e)
+		g.sim.events.clear()
+	var secs: float = g.sim.time
+	g.set_process(true)
+	await get_tree().create_timer(2.0).timeout
+	await _frames(3)
+	await _shot("boar_card")
+	var told := broke.filter(func(p): return Rules.BOAR.values().has(p)).all(func(p): return _has_words(Rules.WORDS[p].to_lower()))
+	_check(g.sim.over == "won" and broke.size() >= 2 and told and _find("FIGHT AGAIN") != null,
+		"BOAR FIGHT PASS (won in %.0f s, broke %s, and the card says so)" % [secs, broke])
+	await _click("FIGHT AGAIN")
+	await _frames(3)
+	_check(g.sim.over == "" and g.sim.boar.f.hp == g.sim.boar.f.max_hp and g.sim.boar.f.broken_parts().is_empty() and _find("FIGHT AGAIN") == null,
+		"AGAIN PASS (one tap and a whole new boar)")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	await _click("TITLE")
+	await _wait_scene("Title")
+	Q.apply(get_tree(), 2)
+
+
+func _has_words(text: String) -> bool:
+	return get_tree().root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains(text))
 
 
 func _check(ok: bool, line: String) -> void:
