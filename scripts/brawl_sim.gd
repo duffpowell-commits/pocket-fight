@@ -134,7 +134,7 @@ func from_dict(d: Dictionary) -> bool:
 		if not h is Dictionary or not h.get("parts") is Dictionary or not _num(h.get("hp")) or h["hp"] <= 0.0:
 			reset()
 			return false
-		s.f.hp = clampf(h["hp"], 1.0, s.f.max_hp)
+		s.f.hp = minf(h["hp"], s.f.max_hp)                 # exactly what was left, even under 1
 		for p: String in s.f.parts:
 			var left: Variant = h["parts"].get(p)
 			if _num(left):

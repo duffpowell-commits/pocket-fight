@@ -5,6 +5,9 @@ This repo is a **one-week side test** (verdict Nov 30, 2026). Lethemoor is the a
 ## NOW
 - **The boar fight test (Duff, on his phone).** docs/BOAR_FIGHT.md. Passes if he starts five more fights without being asked and
   can say which part broke and what that changed. The Forest waits for it.
+- **One blended pet on Duff's phone (Duff, Dec 22, 2026: "Yes, go ahead").** Cat + snake + zebra as one animal, based
+  on real photos, that you can turn around and walk. A look test on its own screen: no new fights, no regions yet.
+  Scope: docs/PITCH.md. Why: docs/DECISIONS.md.
 
 ## NEXT (only if the test passes; order is Duff's call)
 1. **Photo or sketch to monster.** The other half of the hook. Needs an image-reading service, which
