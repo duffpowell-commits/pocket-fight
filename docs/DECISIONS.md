@@ -21,6 +21,20 @@
   stays and the pause card says so. Under 1 health came back as 1; now it comes back exactly.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
+## 2026-12-22: blend animals into one pet
+- **Duff's direction:** "blend animals together into a new animal for the game, one pet, you make it and take on the
+  whole world after". Parts should not look like "cats taped to snakes glued to a zebra".
+- **Duff's go-ahead (12:49 PM CT):** "Yes, go ahead", to five scope changes and one blended pet as a phone test. All
+  five are in docs/PITCH.md: the one line, pillar 2, the loop, exploring + evolution in, animals instead of parts.
+- **Why:** the build doesn't mix. In `Monster.from_text` a later animal word overwrites the earlier one, so
+  "cat snake zebra" keeps nothing that only the cat had.
+- **Pillar 2 changed on purpose.** "Looks are free" clashed with Duff's Nov 23 pick that body parts give moves.
+- **Backbones only for now:** ant + horse failed in the look test. Insects need their own body plan.
+- **Also asked for:** straighter eyes, and blends based on real animal photos. Only CC0 or public domain photos, each
+  listed with its source and licence.
+- **Orientation:** stays upright. Duff said the widescreen change waits for Wildmade. (Changed the same night: widescreen, see above.)
+- **Open:** the kill rules ran out Nov 30 and need new dates (Duff's call). KEYSTONE_PASS is still not set.
+
 ## 2026-11-23 (later): polish so the test is fair
 - Duff said "continue" after the slice shipped. Read as: fix what would make the week's test
   unfair, not new features. QUEUE NEXT is untouched.

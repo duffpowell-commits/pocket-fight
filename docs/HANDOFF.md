@@ -11,7 +11,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Title: FIGHT THE BOAR, SPEED TEST (two furred animals, FPS), BLENDED PET (look at the pet), the old monster maker.
 - The pet is `assets/pets/fso_owl` (fox, snake and owl), set in one place: `folder` in `scripts/pet_3d.gd`.
 - Next: Duff plays the test app. If the fight is fun, the Forest (scope doc, section 6). If not, only the fight gets worked on.
-- PR #11 (scope words in PITCH.md) is separate and frozen for Codex. Its branch is not this one's to push.
+- PR #11 (scope words in PITCH.md) is joined into this branch, so its words and this fight land together.
+- Kill dates from November have passed; new ones are Duff's call. PR #2 is the first prototype, superseded: Duff closes it.
 
 ## Waiting on Duff
 - His FPS number from SPEED TEST, and whether the boar fight is fun.
@@ -40,4 +41,6 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 
 ## Log (newest first)
 - 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
+- 2026-12-22 Claude: scope changed on Duff's go-ahead: blend animals into one pet, then take on the world (docs/PITCH.md,
+  docs/DECISIONS.md). No game code changed. Next: one blended pet as a phone test, on its own PR.
 - 2026-11-26 Claude: wrote this file (handoff refresh across every project). No code changed.
