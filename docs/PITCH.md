@@ -6,13 +6,15 @@ Status: **one-week side test**, started Nov 23, 2026. Lethemoor stays Duff's act
 due **Nov 30, 2026**. The test answers one question: *is making a monster fun enough to do twice?*
 
 ## Three pillars (every feature must serve one, or it's cut)
-1. **You made it.** The monster on screen is yours: words, taps or a roll, and every part stays editable.
+1. **You made it.** The pet on screen is yours: you pick its two or three animals, who leads and who gives the face.
+   Once it's made, colours, markings and its name stay yours to change.
 2. **The blend is the fight.** Each animal you put in gives one move, shaped by the body it lands in. Colours and
    markings stay free. Nobody is punished for taste.
 3. **It does something.** A monster you made gets to act right away: it hops, uses its move, fights.
 
 ## Core loop
-- Every 30 seconds: change a part, or type a few words, and see the monster change.
+- Every 30 seconds, while you make it: swap an animal or change who leads, and see the whole pet change. After that,
+  only colours, markings and its name change by hand.
 - Every 5 minutes: walk your one pet into the next region, beat what rules there, and it grows. You make it and
   name it once.
 - Every session: leave with a monster you'd show someone.
