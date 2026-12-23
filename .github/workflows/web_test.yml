@@ -12,7 +12,7 @@ permissions:
 
 env:
   GODOT_VERSION: 4.8-stable
-  PIN: e594212a5c9e50d9767210ab3b6294d76e956c39
+  PIN: a992b95ec7af304a336a8236b1da10ee5d77a9d5
 
 jobs:
   web:
