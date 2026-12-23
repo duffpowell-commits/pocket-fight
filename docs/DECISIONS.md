@@ -10,6 +10,12 @@
 - **The old monster maker** still opens from the title and fits a wide screen. The scope doc says typing words goes
   away; that waits for the quiz that replaces it.
 - **Sounds are synthesized:** the free sound sites can't be reached from the build machine.
+- **Vig's review of 0753192:** broken tusks could come back when the fur was redrawn and could still be hit while hidden; a
+  killing blow that also broke a part left you 1 health; a fight was lost if Android killed the app. All three fixed, each with
+  a test that fails on the old code.
+- **Found while fixing those:** STRIKE missed about half the time against a boar that was walking or turning, because hits
+  were tested before the two bodies were pushed apart. Hits are now tested where both animals are drawn, a dive steers on the
+  way down and lands on top of the head, and every move goes for the nearer tusk or leg.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-11-23 (later): polish so the test is fair

@@ -8,6 +8,8 @@ const Config = preload("res://scripts/config.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 
+const Brawl = preload("res://scripts/brawl.gd")
+
 var _ver_taps := 0
 
 
@@ -57,7 +59,7 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", UI.GAP)
 	add_child(col)
 	if ResourceLoader.exists("res://scenes/brawl.tscn"):
-		col.add_child(UI.button("FIGHT THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn"), 88))
+		col.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn"), 88))
 	var grid := UI.columns()
 	col.add_child(grid)
 	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))

@@ -104,6 +104,16 @@ func duck(hold: float = 0.4) -> void:
 	_duck_hold = maxf(_duck_hold, hold)
 
 
+## Everything off at once.
+func hush() -> void:
+	stop_music()
+	for p in _players:
+		p.stop()
+	for p: AudioStreamPlayer in _players + [_music, _combat]:
+		p.stream = null
+	_cache.clear()
+
+
 func stop_music() -> void:
 	_music.stop()
 	_combat.stop()

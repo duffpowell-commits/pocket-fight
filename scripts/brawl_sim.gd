@@ -12,6 +12,7 @@ const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar"}
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
 const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3}
+const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
 const MOUTH_AHEAD := 0.72        # how far in front of its middle the pet's teeth are
 
 
@@ -35,6 +36,8 @@ class Half:
 	var safe := 0.0              # seconds nothing can touch it
 	var air := 0.0
 	var push := Vector3.ZERO     # knocked back
+	var high := 0.0              # how high a dive starts coming down from
+	var rest_on := 0.0           # and how high its paws land: on a head, not on the grass
 	var mark := Vector3.ZERO     # the spot in the world this blow is going for
 
 	func fwd() -> Vector3:
@@ -113,6 +116,46 @@ func reset() -> void:
 		s.b.set_shells(s.b.shell_count())
 		_show(s, 0.0)
 	events.clear()
+
+
+## The fight as plain numbers, for the save file. A move in mid-air isn't kept: both sides start again standing.
+func to_dict() -> Dictionary:
+	var out := {"time": time}
+	for s: Half in [pet, boar]:
+		out[s.who] = {"hp": s.f.hp, "parts": s.f.parts.duplicate(), "wait": s.f.wait.duplicate(), "x": s.at.x, "z": s.at.z, "face": s.face}
+	return out
+
+
+## Put a saved fight back. Returns false, and starts a new one, if the file makes no sense.
+func from_dict(d: Dictionary) -> bool:
+	reset()
+	for s: Half in [pet, boar]:
+		var h: Variant = d.get(s.who)
+		if not h is Dictionary or not h.get("parts") is Dictionary or not _num(h.get("hp")) or h["hp"] <= 0.0:
+			reset()
+			return false
+		s.f.hp = clampf(h["hp"], 1.0, s.f.max_hp)
+		for p: String in s.f.parts:
+			var left: Variant = h["parts"].get(p)
+			if _num(left):
+				s.f.parts[p] = clampf(left, 0.0, s.f.part_max)
+			if s.f.broken(p):
+				s.b.show_break(p)
+		if h.get("wait") is Dictionary:
+			for m: String in s.f.moves:
+				if _num(h["wait"].get(m)):
+					s.f.wait[m] = clampf(h["wait"][m], 0.0, 10.0)
+		if _num(h.get("x")) and _num(h.get("z")) and _num(h.get("face")):
+			s.at = Vector3(h["x"], 0, h["z"]).limit_length(t.ground)
+			s.face = wrapf(h["face"], -PI, PI)
+		_show(s, 0.0)
+	time = maxf(0.0, d["time"]) if _num(d.get("time")) else 0.0
+	events.clear()
+	return true
+
+
+static func _num(v: Variant) -> bool:
+	return typeof(v) in [TYPE_FLOAT, TYPE_INT] and is_finite(v)
 
 
 func say(kind: String, d: Dictionary = {}) -> void:
@@ -235,7 +278,7 @@ func _go_live(s: Half) -> void:
 	match m:
 		"pounce":
 			# In at its shoulder, from whichever side you're on: front feet on the leg, body clear of the tusks.
-			var leg := _flat(s.foe.b.part_at(s.aim)) if s.aim != "" else s.foe.at + s.foe.fwd() * 0.35
+			var leg := _flat(s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0))) if s.aim != "" else s.foe.at + s.foe.fwd() * 0.35
 			var out := Vector3(cos(s.foe.face), 0, -sin(s.foe.face))
 			var from := _flat(s.at - s.foe.at)
 			var which := signf(out.dot(from)) if absf(out.dot(from)) > 0.5 else signf(out.dot(near_side) + 0.001)
@@ -244,14 +287,12 @@ func _go_live(s: Half) -> void:
 			s.to = s.at + (spot - _flat(s.at)).limit_length(reach)
 			s.mark = leg if not behind else s.foe.at
 		"dive":
-			var head := _flat(s.foe.b.part_at(s.aim)) if s.aim != "" else s.foe.at + s.foe.fwd() * 0.5
-			var way := head - _flat(s.at)
-			s.to = s.at + (way - way.normalized() * 0.34).limit_length(reach)
-			s.mark = head
+			s.high = s.air
+			_dive_at(s, reach)
 		"bite", "strike":
-			s.mark = s.foe.b.part_at(s.aim) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
+			s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
 			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD
-			s.to = s.at + s.fwd() * clampf(need, -0.15, reach)
+			s.to = s.at + s.fwd() * clampf(need, -0.6, reach)
 		"charge", "shove", "hook":
 			s.to = s.at + s.fwd() * reach
 		_:
@@ -286,14 +327,16 @@ func _act(s: Half, dt: float) -> void:
 					s.air = t.pet_pounce_high * 4.0 * k * (1.0 - k)
 					s.face = lerp_angle(s.face, atan2(-(s.mark - s.at).x, -(s.mark - s.at).z), k * 0.5)
 				"dive":
-					s.air = t.pet_dive_high * (1.0 - k * k)
+					if k < 0.85:
+						_dive_at(s, t.pet_dive_reach)              # it steers on the way down
+					s.air = lerpf(s.high, s.rest_on, k * k)
 					s.safe = 0.02 if k < 0.7 else 0.0
 				"charge":
 					ease = k * k * (1.6 - 0.6 * k)
 				"bite", "strike", "hook", "shove":
 					ease = 1.0 - pow(1.0 - k, 3.0)
 					if s.aim != "" and s == pet:
-						s.mark = s.foe.b.part_at(s.aim)            # teeth follow the part, so a turning head can't slip them
+						s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0))            # teeth follow the part, so a turning head can't slip them
 			if s.move in ["hurt", "stun", "down", "win"]:
 				if s.left <= 0.0 and s.move in ["hurt", "stun"]:
 					_free(s)
@@ -301,31 +344,50 @@ func _act(s: Half, dt: float) -> void:
 			var was := s.at
 			s.at = _flat(s.from.lerp(s.to, ease))
 			s.vel = (s.at - was) / maxf(dt, 0.0001)
-			if s.move != "dodge" and not s.landed and k >= HURTS_FROM[s.move]:
-				_try_hit(s, k)
-			if s.left <= 0.0:
-				s.air = 0.0
-				if s.move == "dodge":
-					_free(s)
-				else:
-					if s.move in ["pounce", "dive"]:
-						say("land", {"who": s.who, "move": s.move, "at": s.at})
-					var rest: float = t.n(s.who, s.move, "rest")
-					if s.move == "charge" and not s.landed:
-						rest *= 1.35                          # it missed: a long skid, your turn
-						say("skid", {"at": s.at})
-					if s.move in ["pounce", "dive"]:                # and springs off again, clear of its head
-						s.from = s.at
-						s.to = s.at - s.fwd() * t.spring_off
-					_start(s, s.move, "rest", rest)
 		"rest":
 			s.air = 0.0
 			if s.move in ["pounce", "dive"]:
 				var hop := minf(1.0, k * 1.5)
 				s.at = _flat(s.from.lerp(s.to, 1.0 - pow(1.0 - hop, 2.0)))
-				s.air = 0.22 * 4.0 * hop * (1.0 - hop)
+				s.air = 0.22 * 4.0 * hop * (1.0 - hop) + (s.rest_on * (1.0 - hop) if s.move == "dive" else 0.0)
 			if s.left <= 0.0:
 				_free(s)
+
+
+## Where a dive comes down: front paws on the part it's meant for, on top of it.
+func _dive_at(s: Half, reach: float) -> void:
+	s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.75 * t.boar_size, 0)
+	var way := _flat(s.mark - s.from)
+	var line := way.normalized() if way.length() > 0.3 else s.fwd()
+	s.to = _flat(s.from) + (way - line * PAWS_AHEAD).limit_length(reach)
+	s.rest_on = clampf(s.mark.y - 0.05, 0.0, 1.0)
+
+
+## After both bodies are where they'll be drawn this frame: did a blow land, and is it over?
+func _blow(s: Half) -> void:
+	if s.idle() or s.phase != "live" or s.move in ["hurt", "stun", "down", "win"]:
+		return
+	if s.move != "dodge" and not s.landed:
+		var k := clampf(1.0 - s.left / s.full, 0.0, 1.0)
+		if k >= HURTS_FROM[s.move]:
+			_try_hit(s, k)
+	if s.phase != "live" or s.left > 0.0 or s.move in ["win", "down"]:
+		return
+	if s.move != "dive":
+		s.air = 0.0
+	if s.move == "dodge":
+		_free(s)
+		return
+	if s.move in ["pounce", "dive"]:
+		say("land", {"who": s.who, "move": s.move, "at": s.at})
+	var rest: float = t.n(s.who, s.move, "rest")
+	if s.move == "charge" and not s.landed:
+		rest *= 1.35                          # it missed: a long skid, your turn
+		say("skid", {"at": s.at})
+	if s.move in ["pounce", "dive"]:                # and springs off again, clear of its head
+		s.from = s.at
+		s.to = s.at - s.fwd() * t.spring_off
+	_start(s, s.move, "rest", rest)
 
 
 func _free(s: Half) -> void:
@@ -338,14 +400,12 @@ func _free(s: Half) -> void:
 func _try_hit(s: Half, k: float) -> void:
 	var foe := s.foe
 	var got := {}
-	_pose_now(s)
 	if s.move == "fling":
 		# Clods of dirt: a fan in front of it, a good few steps long.
 		var d := _flat(foe.at - s.at)
 		if d.length() < t.boar_fling_reach and s.fwd().dot(d.normalized()) > 0.86:
 			got = {"part": s.aim, "at": foe.b.part_at("claws" if foe.who == "pet" else "")}
 	else:
-		_pose_now(foe)
 		got = s.b.touches(foe.b, s.move, s.aim)
 	if got.is_empty() or (s == pet and got.part != s.aim and s.aim != "" and k < 0.96 and s.move != "charge"):
 		return                                                # still on its way to where it was aimed
@@ -373,7 +433,8 @@ func _land(s: Half, got: Dictionary) -> void:
 	say("hit", {"who": s.who, "move": s.move, "part": got.part, "at": got.at, "dmg": dmg, "power": clampf(dmg / 14.0, 0.2, 1.0),
 		"worked": was > 0.0})
 	if broke != "":
-		foe.f.hp = maxf(1.0 if foe == pet else 0.0, foe.f.hp - t.break_dmg * (1.0 if foe == boar else 0.0))
+		if foe == boar:
+			foe.f.hp = maxf(0.0, foe.f.hp - t.break_dmg)
 		freeze = t.freeze_break
 		foe.b.show_break(broke)
 		say("broke", {"who": foe.who, "part": broke, "at": got.at, "words": Rules.said(foe.f, broke)})
@@ -453,6 +514,8 @@ func step(dt: float) -> void:
 				s.left = 0.0
 	_show(pet, dt)
 	_show(boar, bdt)
+	_blow(pet)
+	_blow(boar)
 
 
 func _walk(dt: float) -> void:

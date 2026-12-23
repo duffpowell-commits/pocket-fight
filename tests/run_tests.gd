@@ -20,6 +20,9 @@ func _initialize() -> void:
 			var before := bad
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
+	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
+	for i in 4:
+		await process_frame
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
@@ -550,6 +553,7 @@ func test_wide_screens_fit() -> void:
 		s.values["left_handed"] = m[2]
 		for name: String in screens:
 			save.clear()
+			preload("res://scripts/brawl.gd").forget_fight()
 			var v := SubViewport.new()
 			v.size = m[0]
 			root.add_child(v)
@@ -560,6 +564,7 @@ func test_wide_screens_fit() -> void:
 			v.free()
 	save.clear()
 	save.path = "user://run.json"
+	preload("res://scripts/brawl.gd").forget_fight()
 	s.reset_for_tests()
 	root.get_node("Subs").clear()
 
@@ -860,11 +865,11 @@ func test_brawl_breaks_show() -> void:
 			tusk = i
 	check(tusk >= 0, "the boar has tusks of their own")
 	b.show_break("tusks")
-	check((b.body.get_surface_override_material(tusk) as StandardMaterial3D).albedo_color.a == 0.0, "broken tusks are gone")
+	check(not b.shows("tusks"), "broken tusks are gone")
 	b.show_break("legs")
 	check(b.limp.size() > 0 and b.raw.x == 1.0, "broken legs limp and look raw")
 	s.reset()
-	check(b.limp.is_empty() and b.raw == Vector3.ZERO and (b.body.get_surface_override_material(tusk) as StandardMaterial3D).albedo_color.a == 1.0, "a new fight starts whole")
+	check(b.limp.is_empty() and b.raw == Vector3.ZERO and b.shows("tusks"), "a new fight starts whole")
 	s.free()
 
 
@@ -884,3 +889,182 @@ func test_brawl_fur_thins_when_slow() -> void:
 		g._keep_up()
 	check(g.sim.pet.b.shell_count() < had and g.sim.boar.b.shell_count() == g.sim.pet.b.shell_count(), "both animals got thinner fur, from %d to %d" % [had, g.sim.pet.b.shell_count()])
 	g.free()
+
+
+## Vig's review, Dec 23: tusks that broke came back when the fur was redrawn, and could still be hit while hidden.
+## Break them, land a blow, let the fur thin out by itself: they stay gone, and nothing touches where they were.
+func test_brawl_broken_tusks_stay_gone() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var s: Node = g.sim
+	var b: Node = s.boar.b
+	_pose_fight(s, 2.3, 0.0)
+	check(_mouth_on_tusk(s) == "tusks", "teeth right on a whole tusk touch the tusk")
+	_pose_fight(s, 2.3, 0.0)
+	s.boar.f.parts["tusks"] = 1.0
+	s.press("strike")
+	check(_first_hit(s).get("part") == "tusks" and s.boar.f.broken("tusks") and not b.shows("tusks"), "a real strike breaks them off")
+	var had: int = b.shell_count()
+	g._slow_t = 0.01
+	g._slow_n = 3
+	for i in 8:
+		g._last_us = Time.get_ticks_usec() - 400000
+		g._keep_up()
+	check(b.shell_count() < had, "the fur thinned out")
+	check(not b.shows("tusks") and b.raw == Vector3.ZERO, "and the tusks are still gone")
+	check(_mouth_on_tusk(s) != "tusks", "teeth where a tusk used to be touch no tusk")
+	s.boar.f.take(0.0, "snout", 999.0)
+	b.show_break("snout")
+	b.set_shells(2)
+	check(b.raw.z == 1.0 and b._mats.all(func(m): return m.get_shader_parameter("raw") == b.raw), "a raw snout stays raw on new fur")
+	for m: String in ["strike", "bite", "dive"]:
+		for angle: float in [0.0, 0.5]:
+			s.boar.move = ""
+			s.boar.at = Vector3.ZERO
+			s.boar.face = 0.0
+			s.pet.move = ""
+			s.pet.f.wait = {}
+			s.pet.at = Vector3(-sin(angle), 0, -cos(angle)) * 2.2
+			s.pet.face = angle + PI
+			s.press(m)
+			check(_first_hit(s).get("part", "") != "tusks", "%s can't land on tusks that aren't there" % m)
+	g.free()
+
+
+## Put the pet's teeth exactly on one of the boar's tusk spots and ask what they touch.
+func _mouth_on_tusk(s: Node) -> String:
+	var p: Node = s.pet.b
+	p.position += s.boar.b.ball(s.boar.b.parts()["tusks"][0]) - p.ball(p.WEAPONS["strike"][0])
+	p.force_update_transform()
+	return p.touches(s.boar.b, "strike", "tusks").get("part", "")
+
+
+## Vig's review: a blow that took your last health and broke a part at the same time gave 1 health back.
+func test_brawl_last_blow_is_the_last() -> void:
+	var s := _brawl()
+	for part: String in ["neck", "legs", "claws"]:
+		s.reset()
+		s.pet.f.hp = 3.0
+		s.pet.f.parts[part] = 1.0
+		s.boar.move = "hook"
+		s._land(s.boar, {"part": part, "at": Vector3.ZERO})
+		check(s.pet.f.hp == 0.0 and s.over == "lost", "broken %s on the last blow: %.0f health, %s" % [part, s.pet.f.hp, s.over])
+	s.reset()
+	s.pet.f.hp = 40.0
+	s.pet.f.parts["neck"] = 1.0
+	s.boar.move = "hook"
+	s._land(s.boar, {"part": "neck", "at": Vector3.ZERO})
+	check(is_equal_approx(s.pet.f.hp, 40.0 - s.t.boar_hook_dmg) and s.over == "", "a break that doesn't finish you costs only the blow")
+	s.free()
+
+
+## Vig's review: a call, then Android kills the app. The fight is on disk the moment the call comes in, and a cold
+## start brings it back, wounds and all, standing still until you say go.
+func test_brawl_survives_being_killed() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	G.save_path = "user://test_boar.json"
+	G.forget_fight()
+	var scene: PackedScene = load("res://scenes/brawl.tscn")
+	var g: Node = scene.instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	check(not g.paused and G.saved_fight().is_empty(), "a first fight starts by itself")
+	for i in 60:
+		g.sim.step(TICK)
+	g.sim.boar.f.take(80.0, "tusks", 999.0)
+	g.sim.pet.f.take(21.0, "neck", 7.0)
+	g.sim.pet.f.take(0.0, "legs", 999.0)
+	g.sim.pet.f.wait["dive"] = 2.0
+	g.sim.pet.at = Vector3(1.5, 0, 2.0)
+	var was: Dictionary = g.sim.to_dict()
+	g.notification(NOTIFICATION_APPLICATION_PAUSED)      # no frame runs after this: the app is gone
+	g.free()
+	var h: Node = scene.instantiate()
+	root.add_child(h)
+	var now: Dictionary = h.sim.to_dict()
+	for who: String in ["pet", "boar"]:
+		check(is_equal_approx(now[who].hp, was[who].hp), "%s health %.0f, was %.0f" % [who, now[who].hp, was[who].hp])
+		for p: String in was[who].parts:
+			check(is_equal_approx(now[who].parts[p], was[who].parts[p]), "%s %s kept" % [who, p])
+		check(Vector2(now[who].x - was[who].x, now[who].z - was[who].z).length() < 0.05, who + " stands where it stood")
+	check(is_equal_approx(now.pet.wait.get("dive", 0.0), 2.0) and absf(now.time - was.time) < 0.01, "waits and the clock kept")
+	check(not h.sim.boar.b.shows("tusks") and h.sim.pet.b.limp.size() > 0 and not h.sim.pet.f.has_move("pounce"), "the breaks still show and still count")
+	check(h.paused, "it waits for you")
+	h.resume()
+	h.sim.boar.f.hp = 1.0
+	h.sim.pet.move = "bite"
+	h.sim._land(h.sim.pet, {"part": "", "at": Vector3.ZERO})
+	for e: Dictionary in h.sim.events:
+		if e.kind == "over":
+			G.forget_fight()
+	h.checkpoint()
+	check(h.sim.over == "won" and G.saved_fight().is_empty(), "a finished fight isn't kept")
+	h.free()
+	for junk: Variant in [{"pet": 3}, {"pet": {"hp": "x", "parts": {}}, "boar": {}}, {"pet": {"hp": -5, "parts": {}}, "boar": {"hp": 1, "parts": {}}}]:
+		var st: Node = load("res://scripts/save_game.gd").new()
+		st.path = G.save_path
+		st.write({"fight": junk})
+		st.free()
+		var j: Node = scene.instantiate()
+		root.add_child(j)
+		check(j.sim.pet.f.hp == j.sim.pet.f.max_hp and not j.paused, "a broken save starts a new fight")
+		j.free()
+	G.forget_fight()
+	G.save_path = "user://boar_fight.json"
+
+
+## A real finger on the glass does real damage: the touch goes in through the pad and comes out on the boar.
+func test_brawl_touch_does_damage() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	G.forget_fight()
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	for want: Array in [["strike", "tusks"], ["pounce", "legs"], ["dive", "snout"]]:
+		_pose_fight(g.sim, 2.3, 0.0)
+		g.sim.events.clear()
+		var hp: float = g.sim.boar.f.hp
+		var part: float = g.sim.boar.f.parts[want[1]]
+		for down: bool in [true, false]:
+			var e := InputEventScreenTouch.new()
+			e.index = 4
+			e.pressed = down
+			e.position = g.pad.get_global_transform_with_canvas() * g.pad.spot(want[0])
+			g.pad._input(e)
+		g.set_process(false)
+		for i in 80:
+			g.sim.step(TICK)
+		check(g.sim.boar.f.hp < hp and g.sim.boar.f.parts[want[1]] < part, "a tap on %s took %.0f health and %.0f off the %s" % [want[0], hp - g.sim.boar.f.hp, part - g.sim.boar.f.parts[want[1]], want[1]])
+	g.free()
+	G.forget_fight()
+
+
+## The same moves against a boar that's awake, walking and turning, at 120, 60 and 20 frames a second. STRIKE used to
+## miss half of these: hits were tested before the bodies were pushed apart, not where they ended up on screen.
+func test_brawl_moves_land_on_a_live_boar() -> void:
+	var s := _brawl()
+	for want: Array in [["strike", "tusks", [0.0, 0.6]], ["pounce", "legs", [0.0, 0.6, 1.2]], ["dive", "snout", [0.0, 0.6]]]:
+		var bad_ones: Array[String] = []
+		for dt: float in [1.0 / 120.0, 1.0 / 60.0, 1.0 / 20.0]:
+			for angle: float in want[2]:
+				for d: float in [2.0, 2.3, 2.6, 3.0]:
+					s.reset()
+					s._pause = 99.0
+					s.boar.at = Vector3.ZERO
+					s.boar.face = 0.0
+					s.pet.at = Vector3(-sin(angle), 0, -cos(angle)) * d
+					s.pet.face = angle + PI
+					s.press(want[0])
+					var part := "miss"
+					for i in int(1.4 / dt):
+						for sub in ceili(dt * 60.0 - 0.01):
+							s.step(minf(dt, TICK))
+						for e: Dictionary in s.events:
+							if e.kind == "hit" and part == "miss":
+								part = e.part
+						s.events.clear()
+					if part != want[1]:
+						bad_ones.append("%s from %.1f m at %.1f, %.0f fps" % ["miss" if part == "miss" else "the " + part, d, angle, 1.0 / dt])
+		check(bad_ones.size() <= 1, "%s lands on the %s: %s" % [want[0], want[1], bad_ones])
+	s.free()

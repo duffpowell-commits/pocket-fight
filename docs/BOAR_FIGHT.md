@@ -13,6 +13,9 @@ five more fights without being asked and can say which part broke and what that 
 - The boar always shows a move first: its body winds up, a word over its head, and the ground it will hit fills with red.
 - A dodge in the last moment before a blow is a close call: the boar slows down for a third of a second.
 
+- The fight saves itself: when you pause, when a call comes in, when a part breaks and every three seconds. If the phone
+  kills the app, the title says BACK TO THE BOAR and you come back to the same wounds, standing still.
+
 ## Where things are
 | File | What |
 |---|---|
@@ -39,6 +42,16 @@ These are a bot's numbers. No person has played it on a phone yet.
 - Its parts sit where the balls in `beast.gd` `PET_BALLS` say: check them again if the legs or neck change much.
 - Cost: two animals are on screen, so keep a pet at or under 45,000 triangles and two 2048 sheets. Fur is drawn 6, 10 or 16
   times over. The real budget is waiting for the first FPS number from Duff's phone.
+
+## Installing a build
+Until `KEYSTONE_PASS` is set, CI signs its APK with a new throwaway key every time, so it won't install over another build
+of Wildmade: uninstall the old one first, and that deletes its save. The phone test app has its own app id and sits beside
+the real game, so it never needs that.
+
+## Open rule question (Duff's call)
+AGENTS.md says 3D characters use real clips on the shared human skeleton. A blended animal has 32 bones of its own and no
+clips exist for it, so its moves are posed by code. Changing that line, and the Godot 4.7 lines, takes a rules pull request with
+Duff's label.
 
 ## The boar
 Sculpted by the same generator as the pets (`boar.py`, kept with the build notes), 37,000 triangles, two 1024 sheets.

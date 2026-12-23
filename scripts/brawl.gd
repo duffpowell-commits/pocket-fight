@@ -10,10 +10,14 @@ const Pad = preload("res://scripts/fight_pad.gd")
 const Meadow = preload("res://scripts/meadow.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
+const Store = preload("res://scripts/save_game.gd")
+const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
 const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
+
+static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
 
 var cam_high := 0.40
 var cam_near := 4.0
@@ -27,6 +31,7 @@ var sim: Sim
 var pad: Pad
 var cam: Camera3D
 var paused := false
+var _since_save := 0.0
 var no_finger_dev_menu := true   # three fingers down is normal in a fight (debug_menu.gd)
 var seed_ := 0
 var _yaw := 0.7
@@ -85,12 +90,45 @@ func _ready() -> void:
 	if dm != null:
 		dm.apply_tune(self)
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
-	_begin()
+	var had := saved_fight()
+	_begin(had)
+	if not had.is_empty() and sim.time > 0.0:
+		pause("STILL FIGHTING")        # you come back to it standing still, and go on when you're ready
 
 
-func _begin() -> void:
+## The fight that was going on when the app was closed or killed, or {}.
+static func saved_fight() -> Dictionary:
+	var s := Store.new()
+	s.path = save_path
+	var d := s.read()
+	s.free()
+	return d.get("fight") if d.get("fight") is Dictionary else {}
+
+
+static func forget_fight() -> void:
+	var s := Store.new()
+	s.path = save_path
+	s.clear()
+	s.free()
+
+
+## Save the fight as it stands. Nothing to save once it's over.
+func checkpoint() -> void:
+	_since_save = 0.0
+	if sim.over != "":
+		forget_fight()
+		return
+	var s := Store.new()
+	s.path = save_path
+	s.write({"fight": sim.to_dict()})
+	s.free()
+
+
+func _begin(from: Dictionary = {}) -> void:
 	_close_sheet()
-	sim.reset()
+	if from.is_empty() or not sim.from_dict(from):
+		sim.reset()
+		forget_fight()
 	for b in _bits:
 		b[0].queue_free()
 	_bits.clear()
@@ -168,7 +206,7 @@ func _build_hud() -> void:
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tell.size = Vector2(260, 40)
 	_tell.add_theme_color_override("font_color", UI.key("warn"))
-	_pause_btn = UI.button("PAUSE", pause)
+	_pause_btn = UI.button("PAUSE", func(): pause())
 	_pause_btn.anchor_left = 0.0 if left else 1.0
 	_pause_btn.anchor_right = _pause_btn.anchor_left
 	_pause_btn.offset_left = 20 if left else -150
@@ -276,6 +314,9 @@ func _process(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
+	_since_save += dt
+	if _since_save > SAVE_EVERY and sim.over == "":
+		checkpoint()
 	_steps(dt)
 	_telegraph()
 	_camera(1.0 - exp(-7.0 * dt), dt)
@@ -452,6 +493,7 @@ func _react(e: Dictionary) -> void:
 			_hit(e)
 		"broke":
 			_broke(e)
+			checkpoint()
 		"stopped":
 			_float("STOPPED IT", e.at + Vector3(0, 0.6, 0), UI.key("info"), 26)
 		"land":
@@ -464,6 +506,7 @@ func _react(e: Dictionary) -> void:
 		"cant":
 			_sfx("bad", 1.0, -8.0)
 		"over":
+			forget_fight()
 			_over.call_deferred(e.won)
 
 
@@ -631,14 +674,15 @@ func _fly(dt: float) -> void:
 
 # ---------------------------------------------------------------- pause, calls, back
 
-func pause() -> void:
+func pause(title: String = "PAUSED") -> void:
 	if paused or sim.over != "":
 		return
 	paused = true
+	checkpoint()
 	pad.let_go()
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 640)
-	_sheet.add_child(UI.label("PAUSED", 30, UI.ACCENT))
+	_sheet.add_child(UI.label(title, 30, UI.ACCENT))
 	_sheet.add_child(UI.button("RESUME", resume, 88))
 	var g := UI.columns()
 	g.add_child(UI.button("START OVER", func():
@@ -662,6 +706,7 @@ func resume() -> void:
 
 
 func leave() -> void:
+	checkpoint()
 	get_node("/root/Audio").set_intensity(0.0)
 	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
@@ -669,6 +714,8 @@ func leave() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if sim != null and sim.is_node_ready():
+				checkpoint()                    # right now, not next frame: Android may kill the app without another word
 			pause.call_deferred()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_back.call_deferred()

@@ -15,7 +15,7 @@ const SECS := 5.0                # seconds measured per level
 var measure_fps := true          # battery.gd lifts the 60 cap while this is up
 var pets: Array[Pet] = []
 var level := 1
-var results: Array = []          # [name, average fps, slow fps]
+var results: Array = []          # [name, average fps, slow fps, frames measured]
 var running := false
 var _secs := SECS
 var _times: PackedFloat32Array = []
@@ -137,8 +137,8 @@ func _process(dt: float) -> void:
 	if _clock > SETTLE:
 		_times.append(real)
 	_fps.text = "%d FPS" % roundi(Engine.get_frames_per_second())
-	if running and _clock > SETTLE + _secs:
-		results.append([LEVELS[level][0]] + summary(_times))
+	if running and _clock > SETTLE + _secs and _times.size() > 1:
+		results.append([LEVELS[level][0]] + summary(_times) + [_times.size()])
 		if level + 1 < LEVELS.size():
 			_set_level(level + 1)
 		else:
@@ -158,7 +158,7 @@ static func summary(times: PackedFloat32Array) -> Array:
 	var slow := 0.0
 	for i in n:
 		slow += t[t.size() - 1 - i]
-	return [roundi(t.size() / all), roundi(n / slow)]
+	return [maxi(1, roundi(t.size() / all)), maxi(1, roundi(n / slow))]      # under 1 FPS still reads as 1, never as nothing
 
 
 func _done() -> void:
@@ -170,7 +170,7 @@ func _done() -> void:
 	var box := UI.sheet(over, 640)
 	box.add_child(UI.label("SPEED TEST", 28, UI.ACCENT))
 	for r in results:
-		box.add_child(UI.label("%s fur:  %d FPS   (slowest moments %d)" % r, 26))
+		box.add_child(UI.label("%s fur:  %d FPS   (slowest moments %d)" % r.slice(0, 3), 26))
 	var s := DisplayServer.window_get_size()
 	box.add_child(UI.label("%s, %d x %d. Screenshot this card." % [OS.get_model_name(), s.x, s.y], 18, UI.DIM))
 	box.add_child(UI.button("CLOSE", func(): UI.close_sheet(box)))

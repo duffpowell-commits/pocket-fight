@@ -880,7 +880,7 @@ func _speed_checks() -> void:
 	while s.running and Time.get_ticks_msec() - t < 60000:
 		await _frames(1)
 	await _frames(2)
-	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"],
+	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
 		"SPEED TEST PASS (uncapped; %s)" % [s.results])
 	await _click("CLOSE")
 	await _click("BACK")
@@ -928,6 +928,22 @@ func _brawl_checks() -> void:
 	await _frames(3)
 	_check(both and g.sim.pet.at.distance_to(from) > 0.4 and g.pad.vec == Vector2.ZERO,
 		"TWO THUMBS PASS (moved %.1f m and bit at the same time, stopped on letting go)" % g.sim.pet.at.distance_to(from))
+	# a finger on STRIKE takes health off the boar and its tusks
+	g.sim.reset()
+	g.sim._pause = 99.0
+	g.sim.boar.at = Vector3(0, 0, -1.2)
+	g.sim.pet.at = Vector3(0, 0, 1.2)
+	await _frames(2)
+	var tusks: float = g.sim.boar.f.parts["tusks"]
+	_finger(1, g.pad.spot("strike"), "down")
+	await _frames(2)
+	_finger(1, g.pad.spot("strike"), "up")
+	for i in 40:
+		if g.sim.boar.f.parts["tusks"] < tusks:
+			break
+		await _frames(1)
+	_check(g.sim.boar.f.parts["tusks"] < tusks and g.sim.boar.f.hp < g.sim.boar.f.max_hp,
+		"TOUCH HITS PASS (STRIKE by finger: tusks %d to %d, boar %d of %d)" % [tusks, g.sim.boar.f.parts["tusks"], g.sim.boar.f.hp, g.sim.boar.f.max_hp])
 	# a wind-up on screen: words and ground marks
 	g.sim.reset()
 	g.sim.begin(g.sim.boar, "charge")
@@ -981,8 +997,24 @@ func _brawl_checks() -> void:
 		"AGAIN PASS (one tap and a whole new boar)")
 	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(3)
+	# leave in the middle, hurt: the title offers the same boar back, and it's still hurt
+	g.sim.boar.f.hp = 123.0
 	await _click("TITLE")
 	await _wait_scene("Title")
+	await _click("BACK TO THE BOAR")
+	await _wait_scene("Brawl")
+	g = get_tree().current_scene
+	await _frames(3)
+	await _shot("boar_back")
+	_check(g.paused and is_equal_approx(g.sim.boar.f.hp, 123.0) and _find("RESUME") != null, "BACK TO IT PASS (the same hurt boar, waiting)")
+	await _click("START OVER")
+	await _frames(2)
+	var whole: bool = g.sim.boar.f.hp == g.sim.boar.f.max_hp and not g.paused
+	g.forget_fight()
+	g.sim.over = "lost"
+	g.leave()
+	await _wait_scene("Title")
+	_check(whole and _find("FIGHT THE BOAR") != null, "START OVER PASS (a fresh boar, nothing left behind)")
 	Q.apply(get_tree(), 2)
 
 

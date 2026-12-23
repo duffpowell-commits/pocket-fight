@@ -45,6 +45,8 @@ const BOAR_BALLS := {
 	"legs": [["FL1", Vector3(0, -0.02, 0), 0.14], ["FR1", Vector3(0, -0.02, 0), 0.14], ["FL3", Vector3(0, 0.02, 0), 0.11], ["FR3", Vector3(0, 0.02, 0), 0.11]],
 	"": [["head", Vector3(0, 0.02, -0.08), 0.20], ["chest", Vector3(0, 0.02, 0), 0.32], ["mid", Vector3(0, 0.02, 0), 0.28], ["hips", Vector3(0, 0, 0.02), 0.25]],
 }
+## Parts that come clean off when they break: nothing left to see, and nothing left to hit.
+const COMES_OFF := ["tusks"]
 ## What does the hitting: move -> balls.
 const WEAPONS := {
 	"bite": [["head", Vector3(0, -0.02, -0.18), 0.17]],
@@ -96,6 +98,8 @@ func set_shells(n: int) -> void:
 			m = m.next_pass
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
+	for p: String in shown_broken:          # new fur, same wounds: what came off stays off
+		_take_off(p)
 
 
 ## One frame of body: `speed` is how fast it really travels over the ground.
@@ -157,6 +161,16 @@ func part_at(part: String) -> Vector3:
 	return ball(parts()[part][0])
 
 
+## The spot of a part closest to `from`: the near tusk, the near leg.
+func part_near(part: String, from: Vector3) -> Vector3:
+	var best := part_at(part)
+	for b: Array in parts()[part]:
+		var p := ball(b)
+		if p.distance_squared_to(from) < best.distance_squared_to(from):
+			best = p
+	return best
+
+
 ## Did this move's teeth, claws or tusks touch `other`? Returns {} or {"part", "at"}. If more than one part is
 ## touched, the one the move is meant for wins (`aim`), then the closest.
 func touches(other: Node3D, which: String, aim: String) -> Dictionary:
@@ -166,6 +180,8 @@ func touches(other: Node3D, which: String, aim: String) -> Dictionary:
 		var at := ball(w)
 		var r: float = w[2] * size
 		for part: String in other.parts():
+			if part in COMES_OFF and other.shown_broken.has(part):
+				continue
 			for b: Array in other.parts()[part]:
 				var p: Vector3 = other.ball(b)
 				var reach: float = r + b[2] * other.size
@@ -191,13 +207,27 @@ func show_break(part: String) -> void:
 		limp = {"FR": 1.0} if kind == "boar" else {"HR": 1.0}
 	if part == "claws":
 		limp["FL"] = 0.7
-	if part == "tusks":
-		for i in body.mesh.get_surface_count():
-			if body.mesh.surface_get_name(i) == "tusks":
-				var gone := StandardMaterial3D.new()
-				gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				gone.albedo_color = Color(1, 1, 1, 0)
-				body.set_surface_override_material(i, gone)
+	_take_off(part)
+
+
+func _take_off(part: String) -> void:
+	if not part in COMES_OFF:
+		return
+	for i in body.mesh.get_surface_count():
+		if body.mesh.surface_get_name(i) == part:
+			var gone := StandardMaterial3D.new()
+			gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			gone.albedo_color = Color(1, 1, 1, 0)
+			body.set_surface_override_material(i, gone)
+
+
+## Can you see this part on the body? (The tests ask.)
+func shows(part: String) -> bool:
+	for i in body.mesh.get_surface_count():
+		if body.mesh.surface_get_name(i) == part:
+			var m := body.get_surface_override_material(i) as StandardMaterial3D
+			return m == null or m.albedo_color.a > 0.0
+	return true
 
 
 func _wound(part: String) -> void:

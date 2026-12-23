@@ -88,6 +88,13 @@ func _ready() -> void:
 	_pose(0.0)
 
 
+## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(body):
+		for i in body.get_surface_override_material_count():
+			body.set_surface_override_material(i, null)
+
+
 func _prepare(m: ArrayMesh) -> ArrayMesh:
 	return m                         # beast.gd adds a wound map
 
