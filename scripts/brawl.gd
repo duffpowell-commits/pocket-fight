@@ -303,6 +303,7 @@ func _keep_up() -> void:
 	if less != n:
 		for b in [sim.pet.b, sim.boar.b]:
 			b.set_shells(less)
+		_slow_t = -0.7                     # new fur has to load: those frames don't count
 		_slow_t = -0.7
 
 
