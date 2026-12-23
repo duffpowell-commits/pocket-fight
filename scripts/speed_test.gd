@@ -21,6 +21,7 @@ var _secs := SECS
 var _times: PackedFloat32Array = []
 var _clock := 0.0
 var _t := 0.0
+var _last := 0
 var _fps: Label
 var _note: Label
 var _run_btn: Button
@@ -129,9 +130,12 @@ func _process(dt: float) -> void:
 	_t += dt
 	for p in pets:                               # heads and necks work as they would in a fight
 		p.look = pets[1 - pets.find(p)].global_position + Vector3(0, 0.5 + 0.3 * sin(_t * 2.0), 0)
-	_clock += dt
+	var now := Time.get_ticks_usec()             # real time: the engine's own dt stops counting below 8 FPS
+	var real := (now - _last) / 1000000.0 if _last > 0 else dt
+	_last = now
+	_clock += real
 	if _clock > SETTLE:
-		_times.append(dt)
+		_times.append(real)
 	_fps.text = "%d FPS" % roundi(Engine.get_frames_per_second())
 	if running and _clock > SETTLE + _secs:
 		results.append([LEVELS[level][0]] + summary(_times))
@@ -160,7 +164,10 @@ static func summary(times: PackedFloat32Array) -> Array:
 func _done() -> void:
 	running = false
 	_run_btn.disabled = false
-	var box := UI.sheet(self, 640)
+	var over := CanvasLayer.new()                # above the buttons
+	over.layer = 5
+	add_child(over)
+	var box := UI.sheet(over, 640)
 	box.add_child(UI.label("SPEED TEST", 28, UI.ACCENT))
 	for r in results:
 		box.add_child(UI.label("%s fur:  %d FPS   (slowest moments %d)" % r, 26))

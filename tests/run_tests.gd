@@ -628,4 +628,7 @@ func test_speed_test_levels() -> void:
 	for i in 30:
 		s.pets[0]._process(0.03)
 	check(s.pets[0].position == before and s.pets[0]._pace > 0.9, "walks on the spot")
+	s._done()
+	var card := s.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
+	check(card.size() == 1 and (card[0].get_parent() as CanvasLayer).layer > 1, "the results card is drawn over the buttons")
 	s.free()
