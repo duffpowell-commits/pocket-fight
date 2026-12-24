@@ -28,6 +28,9 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 ## Colors
 - Ink #2F242F, never pure black. Gold #815219, #DDA23C, #FFE7A2.
 - Each animal keeps two or three strong colors plus cream #FBECCB. Fox #DD5A1E, owl #9A6A3E and #E9C48A, snake #3F7A52 with #F0C65A.
+- **The lead animal's colors go all over the pet** (Duff, Dec 24: "1, all over"), wings included. The lead animal is the one the body and head
+  come from. A borrowed part keeps its shape, its marks and its own light and dark, and takes the leader's color. The player can change
+  the colors on the pet screen. The boar is one wild animal and keeps its own.
 - Field: #9BAA61, #778F52, #526942, with ink-rooted grass.
 
 ## Places

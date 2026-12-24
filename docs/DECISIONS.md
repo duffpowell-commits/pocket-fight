@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-24 (2:35 PM CT): one animal's colors, all over the pet
+- **Duff:** "We just need to figure out how to make the colors more cohesive to the overall animal once that's chosen. The scaly snake tail
+  being green stands out." Shown three ways: "1, all over". And: "customizable at the pet screen", which comes with the pet maker.
+- So the fox's snake tail and owl parts are painted in the fox's colors, with their scales and bars still showing. The rule is in
+  `docs/style-guide.md`. It replaces the green tail that never reached main. Test: `test_pet_wears_the_leaders_colors`.
+
 ## 2026-12-24 (1:47 PM CT): the art style is locked, and the game gets put together
 - **Duff:** "Lock that in to theres our art style for the game", about look number 6: cartoon colour, tattoo dots, brush lines, glass wings
   and gold where animals meet. "Yes, keep the gold" about the wild boar. The rules are in `docs/style-guide.md`.
