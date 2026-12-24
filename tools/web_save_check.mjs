@@ -109,10 +109,14 @@ const hurt = (f) => f && f.boar && f.boar.parts.tusks < 44;
 const same = (a, b) => a?.boar && b?.boar && ['pet', 'boar'].every((w) => Math.abs(a[w].hp - b[w].hp) < 0.001 && JSON.stringify(a[w].parts) === JSON.stringify(b[w].parts));
 const pause = async () => { await tap(782, 37, 0); return until(() => shown('save'), 20000, 'the pause card'); };
 
-await open();
-await tap(593, 82, 0);            // FIGHT THE BOAR
-await until(() => shown('fights').then((n) => n === 1), 30000, 'the fight to start');
-for (let i = 0; i < 15 && !hurt(await kept()); i++) await tap(680, 265, 2500);      // STRIKE until one lands and is kept
+// It stands still and strikes, so on a very slow machine the boar can win before a strike lands. Then a fresh browser tries again.
+for (let go = 0; go < 4 && !hurt(await (go ? kept() : null)); go++) {
+  if (go) { console.log('the boar won before a strike landed, once more'); await kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  await open();
+  await tap(593, 82, 0);          // FIGHT THE BOAR
+  await until(() => shown('fights').then((n) => n === 1), 30000, 'the fight to start');
+  for (let i = 0; i < 15 && !hurt(await kept()) && !(await shown('save')); i++) await tap(680, 265, 2500);      // STRIKE until one lands and is kept
+}
 if (!hurt(await kept())) bad.push('no strike landed');
 
 if (what === 'kept') {
