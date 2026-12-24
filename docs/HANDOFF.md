@@ -37,7 +37,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - New part: add it to `PARTS` in `scripts/monster.gd` and draw it in `scripts/monster_view.gd`.
   New word: `WORDS`/`PHRASES` in monster.gd (a test checks each word points at a real part).
 - `scripts/duel.gd` is rules only (tests and the bot play it); `fight.gd` draws it.
-- Never force push, push to main, use `--no-verify`, add the `duff-ok` label, or make a signing key.
+- Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
 - 2026-12-22 Claude: scope changed on Duff's go-ahead: blend animals into one pet, then take on the world (docs/PITCH.md,
