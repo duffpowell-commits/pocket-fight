@@ -20,7 +20,7 @@ const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Yo
 const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
-	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
+	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
 const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
 
 static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
@@ -32,6 +32,7 @@ var cam_side := 0.85             # how far round from straight behind the pet, r
 var cam_fov := 40.0
 var cam_turn := 1.5
 var shake := 0.10
+var mo_speed := 0.30             # how fast time runs in the slow moments: a break, a throw, the last blow
 
 var sim: Sim
 var pad: Pad
@@ -48,6 +49,11 @@ var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
 var _trauma := 0.0
+var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
+var _tilt := 1.0
+var _shoved := Vector3.ZERO        # the camera knocked along with the body
+var _mo := 0.0                     # seconds of slow time left
+var _struck: Variant = null        # who took the last blow
 var _t := 0.0
 var _hud: Control
 var _bars: Control
@@ -166,6 +172,9 @@ func _begin(from: Dictionary = {}) -> void:
 		_forget()
 	_saved_ms = Time.get_ticks_msec()
 	_begun += 1
+	_mo = 0.0
+	_punch = 0.0
+	_struck = null
 	Kept.show("fights", _begun)
 	for b in _bits:
 		b[0].queue_free()
@@ -351,6 +360,10 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_keep_up()
+	var slow_left := _mo
+	_mo = maxf(0.0, _mo - dt)
+	if slow_left > 0.0:        # the big moments run slow, and ease back in
+		dt *= lerpf(1.0, mo_speed, minf(1.0, slow_left / 0.25))
 	var v := pad.vec if _bot_stick == Vector2.INF else _bot_stick
 	if v == Vector2.ZERO and _bot_stick == Vector2.INF:
 		v = Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -364,6 +377,9 @@ func _process(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
+	if sim.freeze > 0.0 and _struck != null:             # the frozen moment of a hit: the body that took it shudders
+		var amp := 0.030 * minf(1.0, sim.freeze / 0.10)
+		_struck.b.position = _struck.at + Vector3(sin(_t * 190.0), 0, cos(_t * 170.0)) * amp
 	if sim.over == "" and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:      # by the clock: a slow phone saves as often as a fast one
 		checkpoint()
 	_steps(dt)
@@ -436,9 +452,13 @@ func _camera(k: float, dt: float) -> void:
 	_trauma = maxf(0.0, _trauma - dt * 2.2)
 	var s := _trauma * _trauma * shake
 	var jig := Vector3(sin(_t * 71.0), sin(_t * 83.0 + 1.0), sin(_t * 67.0 + 2.0)) * s * 1.6
-	cam.fov = cam_fov
+	_punch = lerpf(_punch, 0.0, 1.0 - exp(-7.0 * dt))
+	_shoved = _shoved.lerp(Vector3.ZERO, 1.0 - exp(-8.0 * dt))
+	jig += _shoved
+	cam.fov = cam_fov * (1.0 - 0.16 * _punch)        # it leans in on a heavy blow
 	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * _dist + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
+	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
 
 
 func _telegraph() -> void:
@@ -547,20 +567,36 @@ func _react(e: Dictionary) -> void:
 			_float("STOPPED IT", e.at + Vector3(0, 0.6, 0), UI.key("info"), 26)
 		"land":
 			_sfx("beast_thud", 1.2, -6.0)
-			_dust(e.at, 9 if e.move == "dive" else 5, 0.8)
-			add_trauma(0.18 if e.move == "dive" else 0.08)
+			_dust(e.at, {"dive": 14, "tossed": 16, "bowled": 12}.get(e.move, 6), 0.9)
+			add_trauma({"dive": 0.30, "tossed": 0.42, "bowled": 0.25}.get(e.move, 0.10))
+			if e.move in ["tossed", "bowled"]:
+				_sfx("beast_thud", 0.8, -2.0)
+				get_node("/root/Feel").buzz(30)
 		"skid":
 			_sfx("beast_scrape")
 			_dust(e.at, 14, 1.0)
 		"cant":
 			_sfx("bad", 1.0, -8.0)
 		"over":
+			_mo = 0.9
+			_punch = 1.0
 			_forget()
 			_over.call_deferred(e.won)
 
 
 func _hit(e: Dictionary) -> void:
 	var on_pet: bool = e.who == "boar"
+	_struck = sim.pet if on_pet else sim.boar
+	var hitter: Variant = sim.boar if on_pet else sim.pet
+	var way: Vector3 = (_struck.at - hitter.at).normalized()
+	_punch = maxf(_punch, clampf(e.power * 1.1 - 0.15, 0.0, 1.0))
+	_shoved = way * 0.22 * e.power * shake
+	_tilt = -_tilt
+	if e.power > 0.7:
+		_dust(_struck.at, 6 + int(8 * e.power), 0.9)
+		_clods(_struck.at, way, 5 + int(6 * e.power))
+	if on_pet and e.move in ["charge", "hook"]:
+		_mo = 0.30
 	var heavy: bool = e.power > 0.5
 	_sfx({"bite": "beast_snap", "strike": "beast_snap"}.get(e.move, "beast_hit"), 1.0 if not heavy else 0.85)
 	if heavy:
@@ -583,6 +619,8 @@ func _broke(e: Dictionary) -> void:
 	_sfx("beast_squeal" if e.who == "boar" else "beast_pet_hurt", 1.15, -3.0)
 	_cue("[crack]")
 	add_trauma(0.9)
+	_punch = 1.0
+	_mo = 0.45
 	get_node("/root/Feel").buzz(110)
 	if e.part == "tusks":
 		_tusk_bits(e.at)
@@ -681,6 +719,11 @@ func _puff(at: Vector3, n: int, c: Color, size: float, speed: float, life: float
 
 func _dust(at: Vector3, n: int, big: float) -> void:
 	_puff(at + Vector3(0, 0.06, 0), n, Color("8c7a55"), 0.16 * big, 1.9 * big, 0.55, 1.0)
+
+
+## Dirt torn up by feet and bodies, thrown the way the blow went.
+func _clods(at: Vector3, way: Vector3, n: int) -> void:
+	_puff(at + Vector3(0, 0.08, 0), n, Color("4b3a26"), 0.055, 3.4, 0.55, 9.0, 38.0, (way + Vector3(0, 0.9, 0)).normalized())
 
 
 func _tufts(at: Vector3, c: Color, n: int) -> void:

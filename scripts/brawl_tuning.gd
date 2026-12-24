@@ -19,6 +19,7 @@ const TUNE := {
 	"boar_pause": [0.0, 3.0], "boar_temper": [0.0, 1.0], "boar_angry_at": [0.0, 1.0], "boar_angry_speed": [1.0, 2.0],
 	"hurt_time": [0.05, 1.0], "break_stun": [0.2, 4.0], "break_dmg": [0.0, 80.0], "shove_back": [0.0, 4.0],
 	"spring_off": [0.0, 2.5],
+	"toss_time": [0.3, 1.5], "toss_high": [0.0, 2.0], "bowl_time": [0.3, 1.5], "bowl_high": [0.0, 1.0], "knock_far": [0.0, 6.0], "bite_hold": [0.0, 0.4],
 	"freeze_hit": [0.0, 0.3], "freeze_break": [0.0, 0.6], "buffer": [0.0, 0.6], "ground": [4.0, 20.0],
 }
 
@@ -103,6 +104,12 @@ var hurt_time := 0.26
 var break_dmg := 26.0            # breaking a part of the boar costs it this much health on top
 var break_stun := 1.5            # a broken part drops its owner for this long
 var shove_back := 1.1
+var toss_time := 0.72            # HOOK throws your pet: this long in the air...
+var toss_high := 0.95            # ...this high
+var bowl_time := 0.68            # CHARGE bowls it over: this long to roll and get up...
+var bowl_high := 0.22            # ...leaving the ground by this much
+var knock_far := 2.6             # and either way it lands this far off. Nothing can hit it until it's up
+var bite_hold := 0.17            # a bite that lands hangs on this long, shaking
 var spring_off := 0.95           # after a pounce or a dive lands, the pet hops back this far
 var freeze_hit := 0.055
 var freeze_break := 0.16

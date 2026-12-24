@@ -12,6 +12,8 @@ const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar"}
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
 const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3}
+## Not a move of its own: what a blow does to you.
+const REELS := ["hurt", "tossed", "bowled", "stun", "down", "win"]
 const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
 const MOUTH_AHEAD := 0.72        # how far in front of its middle the pet's teeth are
 
@@ -25,7 +27,7 @@ class Half:
 	var at := Vector3.ZERO
 	var face := 0.0              # which way it looks, radians round y (0 = -z)
 	var vel := Vector3.ZERO
-	var move := ""               # "" = free; else a move, "dodge", "hurt", "stun", "down", "win"
+	var move := ""               # "" = free; else a move, "dodge", or one of REELS
 	var phase := "rest"
 	var left := 0.0              # seconds left in this phase
 	var full := 1.0
@@ -36,6 +38,7 @@ class Half:
 	var safe := 0.0              # seconds nothing can touch it
 	var air := 0.0
 	var push := Vector3.ZERO     # knocked back
+	var tip := 1.0               # which way it rolls when it's knocked over
 	var high := 0.0              # how high a dive starts coming down from
 	var rest_on := 0.0           # and how high its paws land: on a head, not on the grass
 	var mark := Vector3.ZERO     # the spot in the world this blow is going for
@@ -111,7 +114,7 @@ func reset() -> void:
 		s.push = Vector3.ZERO
 		s.vel = Vector3.ZERO
 		s.safe = 0.0
-		s.b.pose = {}
+		s.b.still()
 		s.b.limp = {}
 		s.b.shown_broken = {}
 		s.b.raw = Vector3.ZERO
@@ -186,7 +189,7 @@ func _player(dt: float) -> void:
 	_want_left -= dt
 	if _want_left <= 0.0:
 		_want = ""
-	if _want == "dodge" and can_dodge() and not pet.move in ["hurt", "stun", "down"]:
+	if _want == "dodge" and can_dodge() and not pet.move in REELS:
 		_want = ""
 		var way := Vector3(stick.x, 0, stick.y)
 		way = way.normalized() if way.length() > 0.25 else -pet.fwd()
@@ -339,8 +342,10 @@ func _act(s: Half, dt: float) -> void:
 					ease = 1.0 - pow(1.0 - k, 3.0)
 					if s.aim != "" and s == pet:
 						s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0))            # teeth follow the part, so a turning head can't slip them
-			if s.move in ["hurt", "stun", "down", "win"]:
-				if s.left <= 0.0 and s.move in ["hurt", "stun"]:
+			if s.move in ["tossed", "bowled"]:
+				_tumble(s, k)
+			if s.move in REELS:
+				if s.left <= 0.0 and s.move in ["hurt", "tossed", "bowled", "stun"]:
 					_free(s)
 				return
 			var was := s.at
@@ -367,7 +372,7 @@ func _dive_at(s: Half, reach: float) -> void:
 
 ## After both bodies are where they'll be drawn this frame: did a blow land, and is it over?
 func _blow(s: Half) -> void:
-	if s.idle() or s.phase != "live" or s.move in ["hurt", "stun", "down", "win"]:
+	if s.idle() or s.phase != "live" or s.move in REELS:
 		return
 	if s.move != "dodge" and not s.landed:
 		var k := clampf(1.0 - s.left / s.full, 0.0, 1.0)
@@ -392,7 +397,21 @@ func _blow(s: Half) -> void:
 	_start(s, s.move, "rest", rest)
 
 
+## Thrown over a boar's head, or run down by it: once round, down again, and up on its feet.
+func _tumble(s: Half, k: float) -> void:
+	var up := minf(1.0, k / 0.78)                                  # the last bit is getting up
+	s.at = _flat(s.from.lerp(s.to, 1.0 - pow(1.0 - up, 1.7)))
+	var was := s.air
+	s.air = (t.toss_high if s.move == "tossed" else t.bowl_high) * 4.0 * up * (1.0 - up)
+	var round := TAU * (up * up * (3.0 - 2.0 * up))
+	s.b.spin = Vector3(sin(up * PI) * 0.7, 0, round * s.tip) if s.move == "tossed" else Vector3(0, sin(up * PI) * 0.8 * s.tip, round * s.tip)
+	if up >= 1.0 and was > 0.0:
+		s.b.jolt(Vector3.ZERO, 0.7, "", true)
+		say("land", {"who": s.who, "move": s.move, "at": s.at})
+
+
 func _free(s: Half) -> void:
+	s.b.spin = Vector3.ZERO
 	s.move = ""
 	s.phase = "rest"
 	if s == boar:
@@ -427,10 +446,20 @@ func _land(s: Half, got: Dictionary) -> void:
 	var was: float = foe.f.parts.get(got.part, 0.0)
 	var broke := foe.f.take(dmg, got.part, part_dmg)
 	foe.b.hit_flash()
+	var from := _flat(foe.at - s.at).normalized()
+	if s.move == "hook":                                         # it swings across, from the side it wound up on
+		from = (from + s.fwd().cross(Vector3.UP) * s.b.side * 0.8).normalized()
+	elif s.move in ["bite", "strike"]:                           # teeth come from the side they reached past
+		from = (from + _flat(foe.b.part_at("") - got.at).normalized() * 0.7).normalized()
+	foe.b.jolt(from, {"bite": 0.38, "strike": 0.85, "pounce": 1.0, "dive": 1.15, "shove": 0.9, "hook": 1.2, "charge": 1.3, "fling": 0.6}.get(s.move, 0.5), got.part, s.move == "dive")
+	if s.move == "bite":
+		s.b.held = t.bite_hold
+	elif s.move == "pounce":
+		s.b.claw = 0.30
 	if foe == boar and boar.idle():
 		_pause -= t.boar_temper                              # keep biting and it answers sooner
 	var way := _flat(foe.at - s.at).normalized()
-	foe.push = way * t.shove_back * ({"charge": 2.6, "hook": 1.8, "shove": 1.5, "dive": 0.9, "pounce": 0.8}.get(s.move, 0.4)) * (1.0 if foe == pet else 0.45)
+	foe.push = way * t.shove_back * ({"charge": 2.6, "hook": 1.8, "shove": 1.5, "dive": 1.6, "pounce": 1.5, "strike": 1.1}.get(s.move, 0.4)) * (1.0 if foe == pet else 0.45)
 	freeze = t.freeze_hit * (1.0 + dmg / 12.0)
 	say("hit", {"who": s.who, "move": s.move, "part": got.part, "at": got.at, "dmg": dmg, "power": clampf(dmg / 14.0, 0.2, 1.0),
 		"worked": was > 0.0})
@@ -454,10 +483,25 @@ func _land(s: Half, got: Dictionary) -> void:
 	elif foe == pet:
 		if pet.move != "dive" or pet.phase == "rest":
 			foe.air = 0.0
-			_start(foe, "hurt", "live", t.hurt_time * (1.6 if s.move in ["charge", "hook"] else 1.0))
+			if s.move in ["charge", "hook"]:
+				_knock(foe, "bowled" if s.move == "charge" else "tossed", way)
+			else:
+				_start(foe, "hurt", "live", t.hurt_time)
 	elif s.move in ["dive"] and foe.phase == "tell":                  # a dive on its head stops what it was about to do
 		_start(foe, "hurt", "live", t.hurt_time * 2.0)
 		say("stopped", {"at": got.at})
+
+
+## Off its feet. Until it's up again nothing can touch it, so one blow never turns into two.
+func _knock(s: Half, how: String, way: Vector3) -> void:
+	var secs: float = t.toss_time if how == "tossed" else t.bowl_time
+	_start(s, how, "live", secs)
+	s.from = s.at
+	s.to = s.at + way * t.knock_far
+	s.push = Vector3.ZERO
+	s.safe = secs
+	var side: float = way.dot(s.fwd().cross(Vector3.UP))
+	s.tip = -1.0 if side > 0.0 else 1.0
 
 
 # ---------------------------------------------------------------- the boar thinks

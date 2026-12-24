@@ -9,19 +9,21 @@ const MOVES := {
 		"live": {"body": Vector3(0, -0.03, -0.12), "flat": 0.6, "bend": 0.10}},
 	"pounce": {"tell": {"body": Vector3(0, -0.17, 0.14), "pitch": -0.10, "arch": 0.12, "neck": Vector3(0.2, 0, 0), "tail": 1.2, "flat": 0.4},
 		"live": {"pitch": 0.0, "arch": -0.22, "neck": Vector3(-0.3, 0, 0), "head": Vector3(-0.2, 0, 0), "front": Vector3(0, 0.10, -0.30), "hind": Vector3(0, 0.12, 0.30), "tail": 0.6}},
-	"strike": {"tell": {"body": Vector3(0, -0.06, 0.16), "arch": 0.10, "neck": Vector3(1.5, 0, 0), "head": Vector3(-1.25, 0, 0), "stretch": 0.15, "tail": 0.8, "flat": 0.7},
-		"live": {"body": Vector3(0, -0.10, -0.18), "arch": -0.06, "flat": 1.0, "tail": 1.0}},
-	"dive": {"tell": {"pitch": 0.35, "arch": 0.14, "neck": Vector3(-0.7, 0, 0), "front": Vector3(0, 0.16, -0.05), "hind": Vector3(0, 0.10, -0.10), "tail": -0.8},
-		"live": {"pitch": -0.55, "arch": 0.10, "neck": Vector3(0.5, 0, 0), "front": Vector3(0, -0.10, -0.34), "hind": Vector3(0, 0.22, 0.10), "tail": 1.4}},
+	"strike": {"tell": {"body": Vector3(0, -0.10, 0.24), "arch": 0.10, "neck": Vector3(1.5, 0, 0), "head": Vector3(-1.25, 0, 0), "stretch": 0.15, "tail": 0.8, "flat": 0.7},
+		"live": {"body": Vector3(0, -0.12, -0.28), "arch": -0.10, "flat": 1.0, "tail": 1.4}},
+	"dive": {"tell": {"pitch": 0.55, "arch": 0.16, "neck": Vector3(-0.9, 0, 0), "front": Vector3(0, 0.16, -0.05), "hind": Vector3(0, 0.10, -0.10), "tail": -0.8},
+		"live": {"pitch": -0.80, "arch": 0.12, "neck": Vector3(0.7, 0, 0), "front": Vector3(0, -0.12, -0.36), "hind": Vector3(0, 0.22, 0.10), "tail": 1.4}},
 	"dodge": {"tell": {}, "live": {"body": Vector3(0, -0.14, 0), "arch": 0.10, "front": Vector3(0, 0.07, -0.10), "hind": Vector3(0, 0.07, 0.10), "flat": 0.8}},
 	"shove": {"tell": {"body": Vector3(0, -0.03, 0.14), "yaw": 0.25, "neck": Vector3(-0.2, 0.5, 0)},
 		"live": {"body": Vector3(0, -0.02, -0.22), "yaw": -0.20, "neck": Vector3(0.1, -0.5, 0)}},
-	"hook": {"tell": {"body": Vector3(0, -0.06, 0.08), "pitch": -0.14, "neck": Vector3(-0.95, 0.65, 0.4), "head": Vector3(-0.1, 0, 0.3)},
-		"live": {"body": Vector3(0, 0.03, -0.14), "pitch": 0.14, "neck": Vector3(0.40, -0.55, -0.45), "head": Vector3(0.25, 0, -0.25), "stretch": 0.15}},
+	"hook": {"tell": {"body": Vector3(0, -0.10, 0.14), "pitch": -0.20, "neck": Vector3(-1.05, 0.85, 0.5), "head": Vector3(-0.1, 0, 0.3)},
+		"live": {"body": Vector3(0, 0.06, -0.18), "pitch": 0.24, "neck": Vector3(0.75, -0.65, -0.55), "head": Vector3(0.25, 0, -0.25), "stretch": 0.15}},
 	"charge": {"tell": {"body": Vector3(0, -0.05, 0.16), "pitch": -0.10, "neck": Vector3(-0.55, 0, 0), "head": Vector3(0.1, 0, 0), "tail": 1.6},
 		"live": {"pitch": -0.05, "neck": Vector3(-0.45, 0, 0), "head": Vector3(0.05, 0, 0), "tail": 1.8, "flat": 0.6}},
 	"fling": {"tell": {"body": Vector3(0, -0.10, 0.04), "pitch": -0.24, "neck": Vector3(-1.0, 0, 0), "head": Vector3(-0.3, 0, 0)},
 		"live": {"body": Vector3(0, 0.0, -0.05), "pitch": 0.10, "neck": Vector3(1.0, 0, 0), "head": Vector3(0.6, 0, 0)}},
+	"tossed": {"live": {"arch": 0.22, "neck": Vector3(-0.5, 0.3, 0.2), "head": Vector3(-0.2, 0, 0), "front": Vector3(0, 0.12, 0.10), "hind": Vector3(0, 0.14, -0.12), "tail": 1.0, "flat": 1.0}},
+	"bowled": {"live": {"arch": 0.30, "body": Vector3(0, -0.16, 0), "neck": Vector3(-0.8, 0, 0), "head": Vector3(-0.4, 0, 0), "front": Vector3(0, 0.16, 0.12), "hind": Vector3(0, 0.18, -0.14), "tail": 0.4, "flat": 1.0}},
 	"hurt": {"live": {"body": Vector3(0, -0.05, 0.14), "arch": 0.10, "roll": 0.12, "neck": Vector3(0.6, 0.5, 0.2), "flat": 0.8}},
 	"stun": {"live": {"body": Vector3(0, -0.16, 0), "roll": 0.10, "neck": Vector3(-0.45, 0.2, 0.3), "head": Vector3(0, 0, 0.25), "tail": -0.8, "flat": 0.9, "splay": Vector3(0.07, 0, 0)}},
 	"down": {"live": {"body": Vector3(0, -0.30, 0), "roll": 1.25, "neck": Vector3(-0.5, 0, 0.3), "head": Vector3(-0.3, 0, 0), "tail": -1.5, "flat": 0.9}},
@@ -70,6 +72,11 @@ var side := 1.0                  # which way this bite or hook swings
 var shown_broken := {}           # part -> true once it shows
 var flash := 0.0
 var raw := Vector3.ZERO          # legs, neck, claws or snout: 1 = the skin there is raw
+var spin := Vector3.ZERO         # the whole animal turned over in the air or on the ground, around its middle
+var held := 0.0                  # seconds its teeth stay in, shaking
+var claw := 0.0                  # seconds its front paws keep raking
+var _jolt := {"body": Vector3.ZERO, "turn": Vector3.ZERO, "neck": Vector3.ZERO}      # knocked off its pose by a blow, and swinging back
+var _jolt_v := {"body": Vector3.ZERO, "turn": Vector3.ZERO, "neck": Vector3.ZERO}
 var _mats: Array[ShaderMaterial] = []
 static var _made := {}            # folder -> mesh with the wound map in it
 
@@ -111,13 +118,88 @@ func drive(dt: float, speed: float, turn: float) -> void:
 	run = move_toward(run, clampf((s - 1.3) / 1.6, 0.0, 1.0), dt * 5.0)
 	_turn = lerpf(_turn, clampf(turn, -1.0, 1.0), 1.0 - exp(-8.0 * dt))
 	_phase = fposmod(_phase + s * dt / _step() * _duty(), 1.0)
+	_swing(dt)
 	_blend(dt)
 	flash = maxf(0.0, flash - dt * 7.0)
 	for m in _mats:
 		m.set_shader_parameter("flash", flash)
 	if not _wings.is_empty():                    # wings up on the way to the top, out for the drop, folded again after
-		set_wing(move_toward(wing_open, 1.0 if move in ["dive", "win"] and phase != "rest" else 0.0, dt * 5.0))
+		var wing := 0.0
+		if move in ["dive", "win"] and phase != "rest":
+			wing = 0.45 if move == "dive" and phase == "live" else 1.0            # swept back for the drop
+		elif move == "tossed":
+			wing = 0.6                                                          # it throws them out, tumbling
+		elif move == "dive":
+			wing = 1.0 if left_up > 0.0 else 0.0                                # and flares them as it lands
+		left_up = maxf(0.0, left_up - dt) if not (move == "dive" and phase == "live") else 0.16
+		set_wing(move_toward(wing_open, wing, dt * (5.0 if wing_open < wing or phase == "rest" else 9.0)))
 	_pose(dt)
+
+
+var left_up := 0.0
+
+
+## A blow of this strength (0..1) going `way` through the world, on this part. The body gives where it was hit, swings back
+## past where it was, and settles, whatever else the animal is doing at the time.
+func jolt(way: Vector3, power: float, part: String, down: bool = false) -> void:
+	var d := (global_basis.orthonormalized().inverse() * way).limit_length(1.0)
+	var p := power * (1.5 if kind == "pet" else 2.7)      # a boar is hit by something a third of its weight: show it anyway
+	var front := part in ["tusks", "snout", "neck", "claws"]
+	_jolt_v["body"] += Vector3(d.x * 1.5, -0.5, d.z * 1.7) * p
+	_jolt_v["turn"] += Vector3(d.z * 3.2, d.x * (-3.4 if front else 2.6), d.x * -7.5) * p
+	_jolt_v["neck"] += Vector3(d.z * 9.0, d.x * -13.0, d.x * -6.0) * p * (1.5 if front else 0.7)
+	if part == "legs":                                  # the leg goes out from under it
+		_jolt_v["body"] += Vector3(0, -2.0, 0) * p
+		_jolt_v["turn"] += Vector3(0, 0, signf(d.x + 0.001) * 5.0) * p
+	if down:                                            # from above: flattened, chin to the ground
+		_jolt_v["body"] += Vector3(0, -3.4, 0) * p
+		_jolt_v["turn"] += Vector3(-3.0, 0, 0) * p
+		_jolt_v["neck"] += Vector3(-15.0, 0, 0) * p
+
+
+## Back to standing, with nothing left over from the last blow.
+func still() -> void:
+	pose = {}
+	paw.clear()
+	spin = Vector3.ZERO
+	held = 0.0
+	claw = 0.0
+	for k: String in _jolt:
+		_jolt[k] = Vector3.ZERO
+		_jolt_v[k] = Vector3.ZERO
+
+
+func _swing(dt: float) -> void:
+	held = maxf(0.0, held - dt)
+	claw = maxf(0.0, claw - dt)
+	paw.clear()
+	if claw > 0.0:                                      # one paw after the other, down across the hide
+		for l: String in ["FL", "FR"]:
+			var s := sin(_t * 30.0 + (PI if l == "FR" else 0.0))
+			paw[l] = Vector3(0, 0.10 + 0.12 * s, -0.16 + 0.10 * s)
+	for k: String in _jolt:
+		var pull := 150.0 if k != "neck" else 105.0
+		_jolt_v[k] += (-pull * (_jolt[k] as Vector3) - 10.5 * (_jolt_v[k] as Vector3)) * dt
+		_jolt[k] = (_jolt[k] as Vector3 + (_jolt_v[k] as Vector3) * dt).limit_length({"body": 0.30, "turn": 0.65, "neck": 1.15}[k])
+
+
+func ch(k: String) -> float:
+	var t: Vector3 = _jolt["turn"]
+	var more: float = {"pitch": t.x, "yaw": t.y, "roll": t.z}.get(k, 0.0)
+	if k == "yaw" and held > 0.0:
+		more += sin(_t * 38.0) * 0.10                   # it shakes what it bit with its whole front
+	return super(k) + more
+
+
+func ch3(k: String) -> Vector3:
+	var v := super(k)
+	if k == "body":
+		v += _jolt["body"]
+	elif k == "neck":
+		v += _jolt["neck"]
+		if held > 0.0:
+			v += Vector3(0, sin(_t * 38.0 + 0.5) * 0.75, cos(_t * 38.0) * 0.5)
+	return v
 
 
 func _blend(dt: float) -> void:
@@ -145,8 +227,10 @@ func _blend(dt: float) -> void:
 		pose["yaw"] = pose.get("yaw", 0.0) + sin(_t * 47.0) * 0.012
 	if shown_broken.has("neck") and move == "":                                 # a hurt neck hangs
 		pose["neck"] = (pose.get("neck", Vector3.ZERO) as Vector3).lerp(Vector3(-0.55, 0.15, 0.2), k)
-	skeleton.position.y = air / size
-	var to := 1.0 if REACH.has(move) and phase == "live" else 0.0
+	var mid := Vector3(0, 0.5, 0)
+	var over := Basis.from_euler(spin)
+	skeleton.transform = Transform3D(over, mid - over * mid + Vector3(0, air / size, 0))
+	var to := 1.0 if REACH.has(move) and (phase == "live" or held > 0.0) else 0.0
 	reach_k = lerpf(reach_k, to, 1.0 - exp(-(46.0 if to > 0.0 else 11.0) * dt))
 	if REACH.has(move):
 		reach_most = REACH[move]

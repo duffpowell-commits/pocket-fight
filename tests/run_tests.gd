@@ -1013,6 +1013,68 @@ func test_brawl_wings_open_in_the_dive() -> void:
 	s.free()
 
 
+## Duff, Dec 24 2026: "more dramatic and realistic attacks". The body that's hit gives way, by more for a heavier blow, and then
+## it's standing as it was. It used to flash white and not move.
+func test_brawl_bodies_give_when_hit() -> void:
+	var s := _brawl()
+	var most := {}
+	for m: String in ["bite", "strike", "pounce", "dive"]:
+		s.reset()
+		s._pause = 99.0
+		_pose_fight(s, {"bite": 1.9, "strike": 2.4}.get(m, 3.0), 0.0)
+		for i in 10:
+			s.step(TICK)
+		s.press(m)
+		most[m] = 0.0
+		var hit := false
+		for i in 200:
+			s.step(TICK)
+			for e: Dictionary in s.events:
+				hit = hit or e.kind == "hit"
+			s.events.clear()
+			for k: String in s.boar.b._jolt:
+				most[m] = maxf(most[m], (s.boar.b._jolt[k] as Vector3).length())
+		check(hit and most[m] > 0.15, "%s moves the boar's body, %.2f" % [m, most[m]])
+		for k: String in s.boar.b._jolt:
+			check((s.boar.b._jolt[k] as Vector3).length() < 0.03, "and after %s it stands as it did: %s %s" % [m, k, s.boar.b._jolt[k]])
+	check(most["strike"] > most["bite"], "a strike shows more than a bite, %.2f and %.2f" % [most["strike"], most["bite"]])
+	s.free()
+
+
+## HOOK throws your pet and CHARGE bowls it over: off its feet, once round, out of reach of a second blow, and up again.
+func test_brawl_knocked_off_its_feet() -> void:
+	var s := _brawl()
+	for m: String in ["hook", "charge"]:
+		s.reset()
+		s._pause = 99.0
+		s.boar.at = Vector3(0, 0, -1.2)
+		s.pet.at = Vector3(0, 0, 1.2)
+		for i in 12:
+			s.step(TICK)
+		s.begin(s.boar, m)
+		var hits := 0
+		var high := 0.0
+		var turned := 0.0
+		var landed := false
+		var stood := Vector3.ZERO
+		for i in 330:
+			s._pause = 99.0                        # one blow, and nothing after it
+			s.step(TICK)
+			for e: Dictionary in s.events:
+				if e.kind == "hit" and e.who == "boar":
+					hits += 1
+					stood = s.pet.at
+				landed = landed or e.kind == "land" and e.who == "pet"
+			s.events.clear()
+			high = maxf(high, s.pet.air)
+			turned = maxf(turned, absf(s.pet.b.spin.z))
+		check(hits == 1 and landed, "%s hits once and your pet lands, %d hits" % [m, hits])
+		check(high > (0.8 if m == "hook" else 0.15) and turned > 6.0, "%s takes it off its feet: %.2f m up, turned %.1f" % [m, high, turned])
+		check(s.pet.idle() and s.pet.b.spin == Vector3.ZERO and s.pet.air == 0.0, "%s: and it's back on its feet" % m)
+		check(s.pet.at.distance_to(stood) > 1.2, "%s sends it %.1f m" % [m, s.pet.at.distance_to(stood)])
+	s.free()
+
+
 ## The fight can be won by playing it, and not by mashing one button. Seeded, so it's the same every run.
 func test_brawl_skill_wins_and_mashing_loses() -> void:
 	var s := _brawl()
