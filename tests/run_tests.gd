@@ -1301,6 +1301,51 @@ func test_brawl_touch_does_damage() -> void:
 	G.forget_fight()
 
 
+## Codex, Dec 23, 2026: the stick held through the last blow and let go over the result card. The card swallowed the
+## lift, so the next fight started with the pet walking by itself, and no other finger could take the stick.
+func test_brawl_stick_let_go_over_a_card() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	G.forget_fight()
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	var home: Vector2 = g.pad.home()
+	var send := func(id: int, at: Vector2, what: String) -> void:
+		var e: InputEvent = InputEventScreenDrag.new() if what == "drag" else InputEventScreenTouch.new()
+		if what != "drag":
+			e.pressed = what == "down"
+		e.index = id
+		e.position = g.pad.get_global_transform_with_canvas() * at
+		g.pad._input(e)
+	send.call(3, home, "down")
+	send.call(3, home + Vector2(0, -80), "drag")
+	check(g.pad.vec.length() > 0.8, "the stick is held before the last blow")
+	g.sim.over = "won"
+	g._card(true, [1, 1])
+	check(g.pad.vec == Vector2.ZERO, "the result card lets go of the stick (%s)" % g.pad.vec)
+	send.call(3, home + Vector2(0, -80), "up")
+	g._begin()
+	await process_frame
+	await process_frame
+	check(g.pad.vec == Vector2.ZERO, "nobody touches the glass, so the new fight starts still (%s)" % g.pad.vec)
+	send.call(5, home, "down")
+	send.call(5, home + Vector2(80, 0), "drag")
+	check(g.pad.vec.x > 0.8, "another finger can take the stick in the new fight (%s)" % g.pad.vec)
+	# any other sheet over a running fight (the dev menu) swallows the lift the same way
+	var box: Node = UI.sheet(g._over_layer(), 640)
+	send.call(5, home + Vector2(80, 0), "up")
+	UI.close_sheet(box)
+	await process_frame
+	await process_frame
+	check(g.pad.vec == Vector2.ZERO, "a stick let go over any sheet stops (%s)" % g.pad.vec)
+	send.call(6, home, "down")
+	send.call(6, home + Vector2(-80, 0), "drag")
+	check(g.pad.vec.x < -0.8, "and the next finger can take it (%s)" % g.pad.vec)
+	g.free()
+	G.forget_fight()
+
+
 ## The same moves against a boar that's awake, walking and turning, at 120, 60 and 20 frames a second. STRIKE used to
 ## miss half of these: hits were tested before the bodies were pushed apart, not where they ended up on screen.
 func test_brawl_moves_land_on_a_live_boar() -> void:
