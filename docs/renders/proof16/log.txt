@@ -1,0 +1,31 @@
+LOG charge hit after 71 frames, hp 72 -> 55, state bowled
+LOG down for 57 frames, turned 360 degrees, 0.22 m up
+LOG up again: idle true spin (0.0, 0.0, 0.0) air 0.00
+LOG hook hit after 24 frames, hp 72 -> 59, state tossed
+LOG down for 59 frames, turned 360 degrees, 0.95 m up
+LOG up again: idle true spin (0.0, 0.0, 0.0) air 0.00
+LOG paused with the pet 0.54 m up, 0.54 m after 60 more frames, hp 59
+LOG resumed: idle true air 0.00 spin (0.0, 0.0, 0.0)
+LOG paused with the pet 0.54 m up, 0.54 m after 60 more frames, hp 59
+LOG started over: camera the same as a fresh fight true, spin (0.0, 0.0, 0.0), air 0.00, flash 0.00, hp 72 of 72, boar 270 of 270
+LOG bite from front: boar 270 -> 267, parts hit ["snout"], body pushed (sideways -0.00, back +0.07) m, turned (yaw +0.00, roll +0.00) rad, neck (0.618598, 0.007151, 0.0033)
+LOG bite from its_left: boar 270 -> 267, parts hit ["snout"], body pushed (sideways +0.04, back +0.06) m, turned (yaw -0.09, roll -0.19) rad, neck (0.48699, -0.551029, -0.254321)
+LOG bite from its_right: boar 270 -> 267, parts hit ["tusks"], body pushed (sideways -0.03, back +0.06) m, turned (yaw +0.07, roll +0.16) rad, neck (0.529216, 0.462715, 0.213561)
+LOG strike from front: boar 270 -> 263, parts hit ["tusks"], body pushed (sideways -0.02, back +0.16) m, turned (yaw +0.05, roll +0.11) rad, neck (1.112215, 0.265456, 0.122518)
+LOG strike from its_left: boar 270 -> 263, parts hit ["tusks"], body pushed (sideways +0.06, back +0.14) m, turned (yaw -0.13, roll -0.29) rad, neck (0.930136, -0.61403, -0.283399)
+LOG strike from its_right: boar 270 -> 263, parts hit ["tusks"], body pushed (sideways -0.05, back +0.15) m, turned (yaw +0.12, roll +0.27) rad, neck (0.96048, 0.574228, 0.265028)
+LOG pounce from front: boar 270 -> 262, parts hit ["legs"], body pushed (sideways +0.04, back +0.16) m, turned (yaw +0.08, roll +0.33) rad, neck (0.731629, -0.295568, -0.136416)
+LOG pounce from its_left: boar 270 -> 262, parts hit ["legs"], body pushed (sideways +0.06, back +0.16) m, turned (yaw +0.11, roll +0.22) rad, neck (0.696423, -0.438472, -0.202372)
+LOG pounce from its_right: boar 270 -> 262, parts hit ["legs"], body pushed (sideways -0.06, back +0.16) m, turned (yaw -0.11, roll -0.23) rad, neck (0.698362, 0.431991, 0.19938)
+LOG dive from front: boar 270 -> 259, parts hit ["snout"], body pushed (sideways +0.00, back +0.12) m, turned (yaw -0.00, roll -0.00) rad, neck (-0.208016, -0.003344, -0.001543)
+LOG dive from its_left: boar 270 -> 259, parts hit ["snout"], body pushed (sideways +0.00, back +0.12) m, turned (yaw -0.01, roll -0.01) rad, neck (-0.208144, -0.031804, -0.014679)
+LOG dive from its_right: boar 270 -> 259, parts hit ["snout"], body pushed (sideways -0.00, back +0.12) m, turned (yaw +0.00, roll +0.01) rad, neck (-0.208079, 0.022502, 0.010386)
+LOG walk 0: boar went 0.21 m, doing ''
+LOG walk 1: boar went 0.22 m, doing ''
+LOG walk 2: boar went 0.22 m, doing ''
+LOG walk 3: boar went 0.22 m, doing ''
+LOG walk 4: boar went 0.22 m, doing ''
+LOG walk 5: boar went 0.22 m, doing ''
+LOG walk 6: boar went 0.22 m, doing ''
+LOG walk 7: boar went 0.22 m, doing ''
+LOG win: over 'won', card up true
