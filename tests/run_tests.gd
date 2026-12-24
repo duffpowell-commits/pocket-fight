@@ -583,7 +583,7 @@ func test_pet_wings_start_in_the_coat() -> void:
 			for k in c:
 				shades[Color(snappedf(k.r, 0.1), snappedf(k.g, 0.1), snappedf(k.b, 0.1))] = true
 			check(shades.size() > 6, "%s wing runs from coat to owl in %d shades" % [f[0], shades.size()])
-			check((w.material_override as StandardMaterial3D).vertex_color_use_as_albedo, "%s wing shows them" % f[0])
+			check((w.material_override as ShaderMaterial).shader in [Pet.Look.FULL, Pet.Look.LITE], "%s wing is drawn in the same ink as the body" % f[0])
 		p.free()
 
 
@@ -651,6 +651,69 @@ func test_pet_low_graphics_gets_light_fur() -> void:
 	s.set_value("tier", was)
 
 
+## The locked look (docs/ART_LOCK.md): full ink from 10 up, a plain version without the dots below, and no outline at the very bottom.
+func test_pet_ink_turns_down() -> void:
+	const Beast = preload("res://scripts/beast.gd")
+	for who in [["pet", ""], ["boar", "res://assets/pets/boar"]]:
+		var p: Node3D = Beast.make(who[0], who[1])
+		root.add_child(p)
+		check(not p._look.is_empty(), "the %s has its ink sheets" % who[0])
+		for step in [[16, Pet.Look.FULL, true], [10, Pet.Look.FULL, true], [6, Pet.Look.LITE, true], [4, Pet.Look.LITE, true], [2, Pet.Look.LITE, false]]:
+			p.set_shells(step[0])
+			var m: ShaderMaterial = p.body.get_surface_override_material(0)
+			check(m.shader == step[1] and (m.next_pass != null) == step[2], "the %s at %d: %s, outline %s" % [who[0], step[0], m.shader.resource_path.get_file(), m.next_pass != null])
+			for w in p._wings:
+				check(w.material_override.shader == step[1], "its wings step down with it")
+		p.free()
+
+
+## Ink, dots and gold are placed on the standing animal. If a point forgot where it stood, they would swim over the skin as it moves.
+func test_pet_ink_rides_on_the_skin() -> void:
+	var p := Pet.new()
+	root.add_child(p)
+	var a: Array = p.body.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var rest: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+	check(rest.size() == v.size() * 3, "every point remembers its place")
+	var off := 0.0
+	for i in range(0, v.size(), 97):
+		off = maxf(off, v[i].distance_to(Vector3(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2])))
+	check(off < 0.002, "to within %.4f m" % off)
+	p.free()
+
+
+## Two sheets of colour and four of ink, together smaller than the four sheets the furred pet had.
+func test_pet_sheets_fit() -> void:
+	for folder in ["res://assets/pets/fso_owl", "res://assets/pets/boar"]:
+		var px := 0
+		for s in 2:
+			for n in ["color", "ink", "ink2"]:
+				var t: Texture2D = load("%s/pet_%d_%s.png" % [folder, s, n])
+				px += t.get_width() * t.get_height()
+		check(px <= 4 * 2048 * 2048, "%s has %.1f million points on its sheets" % [folder.get_file(), px / 1e6])
+
+
+## The new tail is a snake's, 1.6 m long. In a crouch it once went through the ground, and the rattle hung on by a thread.
+func test_pet_tail_stays_above_ground() -> void:
+	const Beast = preload("res://scripts/beast.gd")
+	var p: Node3D = Beast.make("pet", "")
+	root.add_child(p)
+	for m: String in Beast.MOVES:
+		if m in ["down", "tossed", "bowled"]:              # on its side or in the air
+			continue
+		p.still()
+		p.move = m
+		var low := INF
+		for ph in ["tell", "live"]:
+			p.phase = ph
+			for i in 40:
+				p.drive(1.0 / 60.0, 0.0, 0.0)
+				for j in 8:
+					low = minf(low, (p.skeleton.global_transform * p.skeleton.get_bone_global_pose(p._ix["tail%d" % j])).origin.y)
+		check(low > 0.02, "%s: the tail's lowest point is %.2f m up" % [m, low])
+	p.free()
+
+
 ## How far out from the shoulder a wing reaches at this much open.
 func _span(w: MeshInstance3D, open: float, p: Node) -> float:
 	p.set_wing(open)
@@ -705,18 +768,33 @@ func _leg_depth(p: Node, leg: String, k: float) -> float:
 	return maxf(0.0, hi - lo)
 
 
-func test_pet_has_one_palette() -> void:
+## Duff, Dec 24 2026, on the resculpted fox: "Lock that in to theres our art style for the game". The snake is green now, and only the snake: its tail and
+## the strip up the back. Before that the rule was no green at all.
+func test_pet_green_is_only_the_snake() -> void:
 	for f in FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
 		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
 		img.decompress()
-		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
-		var green := 0
-		for y in 256:
-			for x in 256:
-				var c := img.get_pixel(x, y)
-				if c.g > c.r * 1.03 and c.g > c.b * 1.15:
-					green += 1
-		check(green < 256 * 256 / 100, "%s body is %.1f%% green" % [f[0], green * 100.0 / 65536.0])
+		var a: Array = p.body.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var hips: Vector3 = p._rest["hips"]
+		var on_tail := 0
+		var tail := 0
+		var astray := 0
+		for i in v.size():
+			var c := img.get_pixelv(Vector2i(uv[i] * Vector2(img.get_size() - Vector2i.ONE)))
+			var green := c.g > c.r * 1.03 and c.g > c.b * 1.15
+			if v[i].z > hips.z + 0.30:
+				tail += 1
+				on_tail += int(green)
+			elif green and v[i].y < hips.y - 0.10:
+				astray += 1
+		check(on_tail > tail * 0.3, "%s tail is a snake's: %d of %d points green" % [f[0], on_tail, tail])
+		check(astray < v.size() / 100, "%s has %d green points on its legs and belly" % [f[0], astray])
+		p.free()
 
 
 ## It gets where it is sent, and a planted foot stays where it was put.

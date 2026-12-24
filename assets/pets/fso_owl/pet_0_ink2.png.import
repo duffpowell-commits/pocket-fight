@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0id8plgm6dra"
-path.bptc="res://.godot/imported/pet_0_coat.png-6182b8c4e7dd0b60436585b70dd4eb34.bptc.ctex"
-path.astc="res://.godot/imported/pet_0_coat.png-6182b8c4e7dd0b60436585b70dd4eb34.astc.ctex"
+uid="uid://x1gcnpyvxrkc"
+path.bptc="res://.godot/imported/pet_0_ink2.png-317a35a8a741953d16ed547d70e0cd57.bptc.ctex"
+path.astc="res://.godot/imported/pet_0_ink2.png-317a35a8a741953d16ed547d70e0cd57.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/pets/fso_owl/pet_0_coat.png"
-dest_files=["res://.godot/imported/pet_0_coat.png-6182b8c4e7dd0b60436585b70dd4eb34.bptc.ctex", "res://.godot/imported/pet_0_coat.png-6182b8c4e7dd0b60436585b70dd4eb34.astc.ctex"]
+source_file="res://assets/pets/fso_owl/pet_0_ink2.png"
+dest_files=["res://.godot/imported/pet_0_ink2.png-317a35a8a741953d16ed547d70e0cd57.bptc.ctex", "res://.godot/imported/pet_0_ink2.png-317a35a8a741953d16ed547d70e0cd57.astc.ctex"]
 
 [params]
 

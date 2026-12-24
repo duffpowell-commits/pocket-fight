@@ -2,6 +2,8 @@ extends RefCounted
 ## The plain grass the pet test, the speed test and the boar fight all stand on. No nodes of its own:
 ##   Meadow.build(self, low_graphics)
 
+const Look := preload("res://scripts/look.gd")
+
 
 ## Sky, sun, ground, far hills and grass, added under `parent`. `low` = no shadows, a fifth of the grass.
 static func build(parent: Node3D, low: bool) -> void:
@@ -40,9 +42,7 @@ static func build(parent: Node3D, low: bool) -> void:
 	var pl := PlaneMesh.new()
 	pl.size = Vector2(90, 90)
 	ground.mesh = pl
-	var gm := ShaderMaterial.new()
-	gm.shader = preload("res://shaders/meadow.gdshader")
-	ground.material_override = gm
+	ground.material_override = Look.ground(low)
 	parent.add_child(ground)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -60,6 +60,7 @@ static func build(parent: Node3D, low: bool) -> void:
 		m.albedo_color = Color("2c4526").lerp(Color("46603a"), rng.randf())
 		m.roughness = 1.0
 		m.metallic_specular = 0.0
+		m.next_pass = Look.hill_line()
 		h.material_override = m
 		parent.add_child(h)
 	_grass(parent, rng, low)
@@ -89,8 +90,6 @@ static func _grass(parent: Node3D, rng: RandomNumberGenerator, low: bool) -> voi
 		mm.set_instance_transform(i, t)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var gm := ShaderMaterial.new()
-	gm.shader = preload("res://shaders/grass_tuft.gdshader")
-	mi.material_override = gm
+	mi.material_override = Look.blades()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)

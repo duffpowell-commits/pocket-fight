@@ -1,6 +1,6 @@
 extends Node3D
 ## BLENDED PET: a look test (Duff, Dec 22 2026). One pet made from fox, snake and owl, in a meadow.
-## WINGS and FUR change what it wears.
+## WINGS and DETAIL change what it wears.
 ## Drag to walk around it, pinch or mouse wheel to zoom, tap the grass and it goes there.
 ## No fights, no saves: nothing here changes the player's monster.
 
@@ -60,7 +60,7 @@ func next_wings() -> void:
 func next_fur() -> void:
 	_fur = (_fur + 1) % 3
 	pet.set_fur(_fur)
-	_fur_btn.text = "FUR: " + Pet.FUR_NAMES[_fur]
+	_fur_btn.text = "DETAIL: " + Pet.FUR_NAMES[_fur]
 
 
 func _hud() -> void:
@@ -86,7 +86,7 @@ func _hud() -> void:
 	_face_btn = UI.button("SEE FACE", _toggle_face)
 	_wing_btn = UI.button("WINGS: FOLDED", next_wings)
 	_fur = 2 if pet.shell_count() > 6 else 1           # the graphics setting picks where it starts
-	_fur_btn = UI.button("FUR: " + Pet.FUR_NAMES[_fur], next_fur)
+	_fur_btn = UI.button("DETAIL: " + Pet.FUR_NAMES[_fur], next_fur)
 	for b in [back, _face_btn, _wing_btn, _fur_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)

@@ -870,12 +870,12 @@ func _pet_checks() -> void:
 	await _click("WINGS: OPEN")
 	opened = opened and not s.pet._wings[0].visible
 	var layers: int = s.pet.shell_count()
-	await _click("FUR: FULL" if _find("FUR: FULL") != null else "FUR: LIGHT")
-	if _find("FUR: FULL") != null:
-		await _click("FUR: FULL")
+	await _click("DETAIL: FULL" if _find("DETAIL: FULL") != null else "DETAIL: LIGHT")
+	if _find("DETAIL: FULL") != null:
+		await _click("DETAIL: FULL")
 	await _shot("pet_fur_off")
 	var bare: bool = layers > 0 and s.pet.shell_count() == 0
-	_check(went and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, fur turns off)" % moved)
+	_check(went and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, the drawing turns plain)" % moved)
 	await _click("BACK")
 	await _wait_scene("Title")
 	Q.apply(get_tree(), 2)
