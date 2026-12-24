@@ -1,7 +1,7 @@
 extends RefCounted
 ## What a pet IS: a short list of choices, never a model (scope doc: "a saved pet is a list of choices").
 ## The body grows again from it every time (pet_maker.gd), so a save is a few hundred letters and can be sent as a code.
-##   {"v": 1, "names": ["fox","owl","snake"], "lead": "fox", "face": "fox", "eyes": "owl", ... "tint": "", "name": "", "fight": []}
+##   {"v": 1, "names": ["fox","owl","snake"], "lead": "fox", "face": "fox", "eyes": "owl", ... "colors": {}, "name": "", "fight": []}
 ## Limits from the scope: two to five animals, eleven parts, three animal moves in a fight.
 
 const Maker = preload("res://scripts/pets/pet_maker.gd")
@@ -14,7 +14,7 @@ const PATH := "user://pet.json"
 const PARTS := ["body", "face", "eyes", "ears", "horns", "wings", "back", "arms", "coat", "tail", "feet"]
 const OFF := ["ears", "wings", "horns", "back", "arms", "feet"]       # parts a pet can go without ("feet" off = the body's own)
 const GROWN := ["wings", "horns", "back", "arms"]                      # parts only some animals have
-const TINTS := {"Rust": "c4552b", "Gold": "d9a52e", "Moss": "5f8a3a", "Teal": "2f8a85", "Blue": "3f74b8", "Plum": "7d4a8c", "Ash": "8d9096", "Coal": "2c2b30", "Snow": "ece8df"}
+const PLAIN := {"wings": ["penguin", "manta"], "back": ["shark", "orca", "croc", "zebra"]}      # grown as part of the skin, so they wear the coat
 static var _gives := {}
 
 
@@ -74,7 +74,7 @@ static func parts_for(names: Array, lead: String, face: String) -> Dictionary:
 
 
 static func fresh(names: Array, lead: String, face: String) -> Dictionary:
-	var r := {"v": V, "names": names.duplicate(), "lead": lead, "face": face, "tint": "", "name": "", "fight": []}; r.merge(parts_for(names, lead, face)); return r
+	var r := {"v": V, "names": names.duplicate(), "lead": lead, "face": face, "colors": {}, "name": "", "fight": []}; r.merge(parts_for(names, lead, face)); return r
 
 
 static func who(r: Dictionary, part: String) -> Variant: return r.lead if part == "body" else r.get(part)
@@ -98,7 +98,10 @@ static func clean(d: Variant) -> Dictionary:
 		var k: Variant = d[p]
 		if k == null and p in OFF: r[p] = null
 		elif k is String and k in names and k in gives(p): r[p] = k
-	if d.get("tint") is String and d.tint in TINTS.values(): r.tint = d.tint
+	if d.get("colors") is Dictionary:
+		for t: String in Maker.TARGETS:
+			var q: Variant = d.colors.get(t)
+			if q is Array: for i in mini(q.size(), slots(t)): if q[i] is String and Maker.COLORS.has(q[i]): r = paint(r, t, i, q[i])
 	if d.get("name") is String: r.name = tidy(d.name)
 	if d.get("fight") is Array: r.fight = pick(d.fight, names)
 	return r
@@ -159,8 +162,25 @@ static func give(old: Dictionary, part: String, k: String) -> Dictionary:
 	_put(r, part, k); return r
 
 
-static func paint(old: Dictionary, tint: String) -> Dictionary:
-	var r := old.duplicate(true); r.tint = tint if tint in TINTS.values() else ""; return r
+## What can have a color of its own on this pet: all of it, then each part you can see that isn't just coat.
+static func targets(r: Dictionary) -> Array:
+	return Maker.TARGETS.filter(func(t: String) -> bool: return t in ["all", "face", "tail", "eyes"] or r[t] != null and not r[t] in PLAIN.get(t, []))
+static func slots(t: String) -> int: return 1 if t == "eyes" else 3
+## Main, second or markings (0, 1, 2) of one target. "" goes back to matching.
+static func paint(old: Dictionary, t: String, slot: int, color: String) -> Dictionary:
+	if not t in Maker.TARGETS or slot < 0 or slot >= slots(t) or color != "" and not Maker.COLORS.has(color): return old
+	var r := old.duplicate(true); var q: Array = r.colors.get(t, []).duplicate(); q.resize(slots(t))
+	for i in q.size(): if q[i] == null: q[i] = ""
+	q[slot] = color
+	if q.all(func(v: String) -> bool: return v == ""): r.colors.erase(t)
+	else: r.colors[t] = q
+	return r
+static func match_again(old: Dictionary, t: String) -> Dictionary:
+	var r := old.duplicate(true); r.colors.erase(t); return r
+## The same pet to grow, whatever its colors, name or moves.
+static func body_of(r: Dictionary) -> int:
+	var b := r.duplicate(); for k in ["colors", "name", "fight"]: b.erase(k)
+	return b.hash()
 
 
 # ---- moves
