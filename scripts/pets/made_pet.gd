@@ -34,7 +34,7 @@ static func data(g: Dictionary) -> Resource:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); mesh.surface_set_name(mesh.get_surface_count() - 1, "eye")
 	d.mesh = mesh; var ankle := 0.10
 	for b: Dictionary in g.bones: if b.n == "FL2": ankle = clampf((b.at as Vector3).z * 0.95, 0.06, 0.20)
-	d.set_meta("made", {"R": g.R, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
+	d.set_meta("made", {"R": g.R, "colors": g.colors, "span": g.extra.span, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
 	return d
 
 
@@ -56,17 +56,33 @@ static func dress(body: MeshInstance3D, made: Dictionary, mark := 1.0, lines := 
 			"body", "marks":
 				m.shader = PET; m.set_shader_parameter("marks", nm == "marks")
 				for k in [["H", "head"], ["B", "body"], ["T", "tail"]]:
-					var r: Dictionary = R[k[1]]; m.set_shader_parameter(k[0] + "b", r.base); m.set_shader_parameter(k[0] + "l", r.belly); m.set_shader_parameter(k[0] + "m", r.mark); m.set_shader_parameter(k[0] + "c", Vector4(r.c.fur, r.c.scale, r.c.feather, r.c.gloss)); m.set_shader_parameter(k[0] + "p", Vector4(r.p.stripe, r.p.spot, r.p.diamond, r.p.dorsal))
-				var h: Dictionary = R.head.m; m.set_shader_parameter("fq", Vector3(R.head.p.freq, R.body.p.freq, R.tail.p.freq)); m.set_shader_parameter("line", h.line); m.set_shader_parameter("facem", Vector4(h.get("disc", 0), h.get("mask", 0), h.get("patch", 0), 0)); var pc := Color.html(h.get("pcol", "ffffff")); m.set_shader_parameter("pc", Vector3(pow(pc.r, 2.2), pow(pc.g, 2.2), pow(pc.b, 2.2)))
+					var r: Dictionary = R[k[1]]; m.set_shader_parameter(k[0] + "c", Vector4(r.c.fur, r.c.scale, r.c.feather, r.c.gloss)); m.set_shader_parameter(k[0] + "p", Vector4(r.p.stripe, r.p.spot, r.p.diamond, r.p.dorsal))
+				var h: Dictionary = R.head.m; m.set_shader_parameter("fq", Vector3(R.head.p.freq, R.body.p.freq, R.tail.p.freq)); m.set_shader_parameter("line", h.line); m.set_shader_parameter("facem", Vector4(h.get("disc", 0), h.get("mask", 0), h.get("patch", 0), 0)); pass
 				m.set_shader_parameter("tip", R.tail.m.tip); m.set_shader_parameter("sock", R.body.m.sock); m.set_shader_parameter("joined", Vector4(j.head, j.tail, j.feet, j.ears)); m.set_shader_parameter("ankle", made.ankle)
-			"claws": m.shader = PART
+			"claws": m.shader = PART; m.set_shader_parameter("span", made.span)
 			"eye":
-				m.shader = EYE; m.set_shader_parameter("iris", made.look.col * 1.25); m.set_shader_parameter("pupil", Vector4(made.look.pw, made.look.ph, made.look.tilt, made.look.bug)); body.set_surface_override_material(i, m); continue
+				m.shader = EYE; m.set_shader_parameter("pupil", Vector4(made.look.pw, made.look.ph, made.look.tilt, made.look.bug)); body.set_surface_override_material(i, m); continue
 		m.set_shader_parameter("mark", mark); m.set_shader_parameter("grain_tex", grain()); m.set_shader_parameter("dot_tex", dot_sheet())
 		if lines and nm != "marks":
 			var l := ShaderMaterial.new(); l.shader = LINE; l.set_shader_parameter("width", (0.0066 if nm == "body" else 0.0038) * lerpf(1.0, mark, 0.5)); m.next_pass = l
 		if nm == "marks" and not lines: m.shader = null
 		body.set_surface_override_material(i, m)
+	color(body, made.colors)
+
+
+## New colors on a pet that is already standing there, at once: `c` is PetMaker.colors_of(recipe). Nothing grows again.
+static func color(body: MeshInstance3D, c: Dictionary) -> void:
+	for i in body.mesh.get_surface_count():
+		var m := body.get_surface_override_material(i) as ShaderMaterial
+		if m == null: continue
+		if m.shader == PET:
+			for k in [["H", "face"], ["B", "all"], ["T", "tail"]]: m.set_shader_parameter(k[0] + "b", c[k[1]][0]); m.set_shader_parameter(k[0] + "l", c[k[1]][1]); m.set_shader_parameter(k[0] + "m", c[k[1]][2])
+			m.set_shader_parameter("pc", c.face[1])
+		elif m.shader == PART:
+			for q in [["main", 0], ["second", 1], ["dark", 2]]:
+				var a := PackedVector3Array([Vector3.ZERO]); for t: String in ["wings", "horns", "back", "arms", "tail"]: a.append(c[t][q[1]])
+				a.resize(8); m.set_shader_parameter(q[0], a)
+		elif m.shader == EYE: m.set_shader_parameter("iris", c.eyes[0] * 1.25)
 
 
 ## Where a grown pet's raw skin shows (beast.gd): legs, neck, snout, 0 to 1.

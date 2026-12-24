@@ -37,3 +37,13 @@ var moves := Recipe.fighters(r).map(func(k): return Recipe.move(r, k))
 - Shells (turtle, beetle) are laid over the back they land on: the skin is felt out first, the dome stands off it and the lip turns under
   into it. They and the penguin's flippers no longer match the quiz page's own drawing point for point; the rest of the body still does.
 - A wing carries only the skin near it. Before, a haunch wider than the chest folded with the wing and tore.
+
+## Colors (Duff, Dec 24 2026: "1, all over", "And customizable at the pet screen")
+- `PetMaker.colors_of(recipe)` is the whole rule. The animal that gives the coat owns three colors: main, second, markings. Every other
+  part keeps its shape and markings and wears those three. Eyes keep their own animal's color.
+- The player's changes are saved as names in `recipe.colors`, for example `{"all": ["Blue", "", ""], "wings": ["Violet", "", ""]}`. "" matches.
+- Skin takes the three colors straight. Feathers, glass, shells, horns and spare arms are built in their animal's own colors, and
+  made_part.gdshader swaps dark, middle and light for the pet's markings, main and second. Horns skip the main color.
+- `MadePet.color(body, colors)` changes a standing pet at once. Nothing grows again.
+- Penguin and manta wings, shark and orca fins, the croc's ridge and the zebra's mane are part of the skin, so they wear the coat's colors.
+- Beaks, noses, whiskers, claws and gold never change.

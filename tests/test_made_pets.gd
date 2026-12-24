@@ -25,8 +25,8 @@ static func quiz_matches_the_page(check: Callable) -> void:
 ## Whatever a save or a friend's code holds, what comes out is a pet that follows the rules, or nothing.
 static func recipes_stay_in_the_rules(check: Callable) -> void:
 	for d in [null, 3, "fox", {}, {"names": []}, {"names": ["fox"]}, {"names": ["fox", "fox"]}, {"names": ["dragon", "fox"]}, {"names": "fox"}]: check.call(Recipe.clean(d).is_empty(), "%s is not a pet" % str(d))
-	var wild := Recipe.clean({"names": ["fox", "owl", "snake", "deer", "shark", "bee", 7], "lead": "bee", "face": 9, "eyes": "wolf", "wings": "snake", "horns": null, "tint": "zz", "name": "  a\nb" + "x".repeat(40), "fight": ["fox", "fox", "bee", "deer", "owl", "shark"]}); check.call(wild.names.size() == 5 and wild.lead == "fox" and wild.face == "fox", "five animals at most, and the lead is one of them"); check.call(wild.eyes in wild.names and wild.wings != "snake" and wild.horns == null, "every part comes from an animal in the pet that has one")
-	check.call(wild.tint == "" and wild.name.length() == 16 and not "\n" in wild.name, "odd colors and long names are cut down"); check.call(wild.fight == ["fox", "deer", "owl"], "three moves, no repeats, none from outside")
+	var wild := Recipe.clean({"names": ["fox", "owl", "snake", "deer", "shark", "bee", 7], "lead": "bee", "face": 9, "eyes": "wolf", "wings": "snake", "horns": null, "colors": {"all": ["Blue", "zz", 4], "wings": "Red", "nose": ["Red"], "eyes": ["Gold", "Red"]}, "name": "  a\nb" + "x".repeat(40), "fight": ["fox", "fox", "bee", "deer", "owl", "shark"]}); check.call(wild.names.size() == 5 and wild.lead == "fox" and wild.face == "fox", "five animals at most, and the lead is one of them"); check.call(wild.eyes in wild.names and wild.wings != "snake" and wild.horns == null, "every part comes from an animal in the pet that has one")
+	check.call(wild.colors == {"all": ["Blue", "", ""], "eyes": ["Gold"]} and wild.name.length() == 16 and not "\n" in wild.name, "odd colors and long names are cut down"); check.call(wild.fight == ["fox", "deer", "owl"], "three moves, no repeats, none from outside")
 	var r := Recipe.fresh(["fox", "owl", "snake"], "fox", "fox"); var j: Variant = JSON.parse_string(JSON.stringify(r)); check.call(Recipe.clean(j) == Recipe.clean(r), "a recipe comes back from a file the same"); check.call(JSON.stringify(r).length() < 400, "a saved pet is a short list of choices, never a model")
 
 
@@ -96,7 +96,7 @@ static func shells_sit_on_the_body(check: Callable) -> void:
 		for who: String in ["turtle", "beetle"]:
 			var r := Recipe.fresh([lead] if lead == who else [lead, who], lead, lead); r.back = who; var g := Maker.build(r, 3.0); var x: Dictionary = g.extra; var first := -1; var poke := 0; var gap := 0
 			for i in x.P.size():
-				if x.uv2[i].x > 3.5: first = i; break
+				if fmod(x.uv2[i].x, 10.0) > 3.5: first = i; break
 			if first < 0: check.call(false, "%s has no %s shell" % [lead, who]); continue
 			for row in 21:
 				for j in 37:
@@ -123,13 +123,26 @@ static func wings_move_alone(check: Callable) -> void:
 		check.call(far == 0, "%s with %s wings: folding them drags %d points of the body along" % [q[0], q[1], far])
 
 
+## The lead animal's colors all over, then whatever the player changed, one part at a time, and back again.
+static func colors_follow_the_lead(check: Callable) -> void:
+	var r := Recipe.fresh(["fox", "owl", "snake"], "fox", "fox"); var c := Maker.colors_of(r); var fox := Maker.colors_of(Recipe.fresh(["fox", "cat"], "fox", "fox"))
+	for t: String in ["face", "tail", "wings"]: check.call(c[t] == fox.all, "the %s starts in the fox's colors" % t)
+	check.call(c.eyes != fox.eyes, "eyes keep their own color"); var b := Maker.colors_of(Recipe.paint(r, "all", 0, "Blue")); check.call(b.tail[0] == b.all[0] and b.all[0] != c.all[0] and b.all[1] == c.all[1], "a new main color goes everywhere and leaves the second alone")
+	var w := Recipe.paint(Recipe.paint(r, "wings", 0, "Teal"), "all", 0, "Plum"); var d := Maker.colors_of(w); check.call(d.wings[0] == Maker.hexc(Maker.COLORS.Teal) and d.wings[1] == d.all[1] and d.tail[0] == d.all[0], "one part can keep a color of its own"); check.call(Recipe.match_again(w, "wings").colors == {"all": ["Plum", "", ""]} and r.colors.is_empty(), "and go back to matching")
+	check.call(Recipe.paint(r, "all", 0, "zz") == r and Recipe.paint(r, "nose", 0, "Red") == r and Recipe.paint(r, "eyes", 1, "Red") == r, "only colors from the box, only on parts that take them"); check.call(Recipe.clean(JSON.parse_string(JSON.stringify(w))) == w, "colors are saved with the pet")
+	for k: String in Recipe.order(): var q := Maker.colors_of(Recipe.fresh([k, "fox" if k != "fox" else "owl"], k, k)); check.call(absf(Maker.light_of(q.all[0]) - Maker.light_of(q.all[2])) >= 0.10, "you can see markings on a %s" % k)
+	for part: String in ["wings", "horns", "back", "arms"]: # what the screen offers is what the maker can color
+		for k: String in Recipe.gives(part):
+			var lead := "fox" if k != "fox" else "cat"; var p := Recipe.fresh([lead, k], lead, lead); p[part] = k; var g := Maker.build(p, 4.0); var id: int = {"wings": 1, "horns": 2, "back": 3, "arms": 4}[part]; check.call((g.extra.span[id].z > 0.0) == (part in Recipe.targets(p)), "%s from a %s: offered %s" % [part, k, part in Recipe.targets(p)])
+
+
 static func new_pet_screen(check: Callable, tree: SceneTree) -> void:
 	var real := FileAccess.get_file_as_string("user://pet.json"); for f in ["user://new_pet.json", "user://pet.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	var S: PackedScene = load("res://scenes/new_pet.tscn"); var m: Node = S.instantiate(); tree.root.add_child(m); check.call(m.page == "ask", "it opens on the interview"); m.answer(Quiz.next(m.log), 1); m.answer(0, 2); check.call(m.log == [[0, 1]], "a double tap answers once"); m.back(); check.call(m.log.is_empty(), "BACK takes the last answer away")
 	for a in [1, 1, 1, 3, 0, 1, 2]: m.answer(Quiz.next(m.log), a)
 	m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m); check.call(m.log.size() == 7, "it comes back to question eight")
 	for a in [1, 2, 3]: m.answer(Quiz.next(m.log), a)
-	check.call(m.page == "meet" and m.pet.names == ["fox", "owl", "snake"], "ten answers make a pet: %s" % str(m.pet.get("names"))); m.edit(); m._change(Recipe.give(m.pet, "horns", "deer")); check.call(m.pet.horns == "deer" and m.born.horns == null, "the edit changes the pet, not what the quiz made"); m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m)
-	check.call(m.page == "edit" and m.pet.horns == "deer", "the edit is still there after the app closes"); m.pet.name = "Vig"; m.sure(); check.call(Recipe.kept().is_empty(), "nothing is kept until you say so"); m.keep(); var k := Recipe.kept(); check.call(m.page == "done" and k.name == "Vig" and k.horns == "deer", "the pet is saved"); check.call(not FileAccess.file_exists("user://new_pet.json"), "the half-finished file is gone"); m.free()
+	check.call(m.page == "meet" and m.pet.names == ["fox", "owl", "snake"], "ten answers make a pet: %s" % str(m.pet.get("names"))); m.edit(); m._change(Recipe.give(m.pet, "horns", "deer")); check.call(m.pet.horns == "deer" and m.born.horns == null, "the edit changes the pet, not what the quiz made"); m.colors(); m._whose = "tail"; m._slot = 0; m._change(Recipe.paint(m.pet, "tail", 0, "Teal")); check.call(m.page == "colors" and m._changed(), "a new color leaves you on the color page"); m.back(); check.call(m.page == "edit", "BACK goes from the colors to the edit"); m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m)
+	check.call(m.page == "edit" and m.pet.horns == "deer" and m.pet.colors == {"tail": ["Teal", "", ""]}, "the edit is still there after the app closes"); m.pet.name = "Vig"; m.sure(); check.call(Recipe.kept().is_empty(), "nothing is kept until you say so"); m.keep(); var k := Recipe.kept(); check.call(m.page == "done" and k.name == "Vig" and k.horns == "deer", "the pet is saved"); check.call(not FileAccess.file_exists("user://new_pet.json"), "the half-finished file is gone"); m.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pet.json"))
 	if real != "": var f := FileAccess.open("user://pet.json", FileAccess.WRITE); f.store_string(real); f.close()

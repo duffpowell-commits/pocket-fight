@@ -233,6 +233,8 @@ static func face(k: Dictionary) -> void:
 static func hoofed(w: String) -> bool: return Maker.data.animals[w].nums.f.ungul >= 0.5
 
 
+## An animal's own three colors. Pieces are built in these; the shader then turns dark, middle and light into the pet's own (made_part.gdshader).
+static func raw(who: String) -> Dictionary: var q: Array = Maker.data.animals[who].nums.col; return {"base": c(q[0]), "belly": c(q[1]), "mark": c(q[2])}
 static func wings(k: Dictionary) -> void:
 	var w = k.pet.wings
 	if w == null: return
@@ -250,7 +252,7 @@ static func wings(k: Dictionary) -> void:
 			for sd: float in SIDES:
 				var R0 := Vector3(P1.x - 0.03, sd * f.cw * 0.55, P1.z + f.ch * 0.45); var q: float = 0.98 * maxf(0.75, f.bl + 0.08); var pt := func(x: float, y: float, z: float) -> Vector3: return R0 + Vector3(x, sd * y, z) * q
 				var E: Vector3 = pt.call(-0.20, 0.24, 0.24); var K: Vector3 = pt.call(0.10, 0.46, 0.52); var tips: Array = [pt.call(0.02, 0.86, 0.98), pt.call(-0.38, 0.86, 0.72), pt.call(-0.68, 0.66, 0.36), pt.call(-0.66, 0.34, 0.02)]; var body := Vector3(P0.x + 0.06, sd * f.rw * 0.7, P0.z + f.rh * 0.35)
-				var bc: Dictionary = Maker.region(k.names, "bat", "", k.tint); var dk: Vector3 = bc.mark.lerp(bc.base, 0.25); var mb: Vector3 = bc.mark.lerp(c("9a5a44"), 0.60); var bone := wb if sd > 0 else wb + 1
+				var bc: Dictionary = raw("bat"); var dk: Vector3 = bc.mark.lerp(bc.base, 0.25); var mb: Vector3 = bc.mark.lerp(c("9a5a44"), 0.60); var bone := wb if sd > 0 else wb + 1
 				k.s.tube([R0 + Vector3(0, -sd * f.cw * 0.25, -f.ch * 0.15), R0, E, K], [0.060, 0.050, 0.028, 0.020], [0.075, 0.060, 0.032, 0.022], 12, 0.06, Vector3(1, 0, 0), "wing"); _root_ring(k, sd, R0.lerp(E, 0.35), E - R0, 0.058)
 				for t: Vector3 in tips: k.hard.append({"P": [K, K.lerp(t, 0.5) + Vector3(0, 0, 0.03), t], "R": [0.014, 0.010, 0.004], "col": dk, "bone": bone})
 				k.hard.append({"P": [K, K + Vector3(0.05, 0, 0.08)], "R": [0.012, 0.002], "col": c("1a1210"), "bone": bone}); var edge: Array = tips + [body]; var pts := PackedVector3Array(); var cl := PackedVector3Array()
@@ -273,9 +275,8 @@ static func _root_ring(k: Dictionary, sd: float, at: Vector3, along: Vector3, r:
 
 
 static func _sheet_wings(k: Dictionary, who: String) -> void:
-	var f: Dictionary = k.f; var P1: Vector3 = k.P1; var tn: Variant = c(k.tint) if k.tint != "" else null
-	var mx := func(a: Vector3) -> Vector3: return a.lerp(tn, 0.55) if tn != null else a
-	var blue: Vector3 = mx.call(c("1f77e0")); var K := c("0f1118"); var sky: Vector3 = mx.call(c("7fc4ff")); var white := c("eef2f8"); var clear: Vector3 = mx.call(c("d9d6bd")); var pale := c("f4f1e2"); var green: Vector3 = mx.call(c("a5dd86")); var pink := c("b0587f")
+	var f: Dictionary = k.f; var P1: Vector3 = k.P1
+	var blue: Vector3 = c("1f77e0"); var K := c("0f1118"); var sky: Vector3 = c("7fc4ff"); var white := c("eef2f8"); var clear: Vector3 = c("d9d6bd"); var pale := c("f4f1e2"); var green: Vector3 = c("a5dd86"); var pink := c("b0587f")
 	var z: float = (0.62 if who == "bee" else 0.86) * maxf(0.8, f.bl + 0.12)
 	var fore := [[0.02, 0.02], [0.22, 0.42], [0.48, 0.86], [0.44, 1.0], [0.10, 0.92], [-0.26, 0.66], [-0.34, 0.40], [-0.12, 0.10]]
 	var hind := [[-0.04, 0.02], [-0.34, 0.36], [-0.58, 0.42], [-0.74, 0.20], [-0.98, -0.18], [-1.22, -0.52], [-1.12, -0.58], [-0.80, -0.30], [-0.46, -0.12], [-0.10, -0.04]] if who == "moth" else [[-0.04, 0.02], [-0.32, 0.40], [-0.60, 0.44], [-0.72, 0.20], [-0.62, -0.06], [-0.36, -0.14], [-0.08, -0.04]]
@@ -298,8 +299,8 @@ static func _sheet_wings(k: Dictionary, who: String) -> void:
 
 
 static func _bird_wings(k: Dictionary, who: String, size: float, bar: float) -> void:
-	var f: Dictionary = k.f; var P1: Vector3 = k.P1; var z: float = size * minf(0.92, maxf(0.62, 0.50 + f.bl * 0.34)); var oc: Dictionary = Maker.region(k.names, who, "", k.tint); var bc: Dictionary = Maker.region(k.names, k.pet.coat if k.pet.coat else k.pet.lead, "", k.tint)
-	var base: Vector3 = oc.base.lerp(bc.base, 0.22); var lt: Vector3 = oc.belly.lerp(bc.belly, 0.2); var dk: Vector3 = oc.mark.lerp(bc.mark, 0.2)
+	var f: Dictionary = k.f; var P1: Vector3 = k.P1; var z: float = size * minf(0.92, maxf(0.62, 0.50 + f.bl * 0.34)); var oc := raw(who)
+	var base: Vector3 = oc.base; var lt: Vector3 = oc.belly; var dk: Vector3 = oc.mark
 	for sd: float in SIDES:
 		var R0 := Vector3(P1.x - 0.03, sd * f.cw * 0.55, P1.z + f.ch * 0.45); var E := R0 + Vector3(-0.17, sd * 0.20, 0.24) * z; var K := E + Vector3(0.17, sd * 0.20, 0.27) * z; var T := K + Vector3(-0.10, sd * 0.17, 0.22) * z
 		k.s.tube([R0 + Vector3(0, -sd * f.cw * 0.25, -f.ch * 0.15), R0, E, K, T], [0.075, 0.062, 0.040, 0.030, 0.012], [0.095, 0.080, 0.046, 0.034, 0.012], 16, 0.075, Vector3(1, 0, 0), "wing"); _root_ring(k, sd, R0.lerp(E, 0.30), E - R0, 0.074)
@@ -357,9 +358,15 @@ static func sphere(P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32A
 			var a := s + i * (m + 1) + j; I.append_array(PackedInt32Array([a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1]))
 
 
-## uv2.x says how the shader draws a piece: 0 horn or claw, 1 a feather, 2 a glass wing, 3 a drawn line, 4 a turtle's shell, 5 a beetle's (their uv is the spot on the dome, -1 to 1). A minus uv2.y = too thin for an outline. Color alpha is the way to a join, in tenths of a metre: the gold sits at 0.22.
+## uv2.x says how the shader draws a piece: 0 horn or claw, 1 a feather, 2 a glass wing, 3 a drawn line, 4 a turtle's shell, 5 a beetle's (their uv is the spot on the dome, -1 to 1). Plus 10 for each group that can wear its own colors: 1 wings, 2 horns, 3 back, 4 arms, 5 tail. A minus uv2.y = too thin for an outline. Color alpha is the way to a join, in tenths of a metre: the gold sits at 0.22.
 static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var bn := PackedInt32Array(); var U := PackedVector2Array(); var K := PackedVector2Array(); var ring := 9; var n_ := 0
+	var tone: Array = []; for g in 8: tone.append(PackedFloat32Array())
+	var grouped := func(g: int, s0: int) -> void: # uv2.x also carries the group: kind + 10 a group
+		if g == 0: return
+		for i in range(s0, P.size()):
+			K[i].x += 10.0 * g
+			if C[i].a >= 0.95: tone[g].append(sqrt(C[i].get_luminance()))
 	for h: Dictionary in hard:
 		var s0 := P.size(); n_ += 1; var id := fposmod(n_ * 0.618, 1.0); var gold: bool = h.get("join", false)
 		if h.has("sheet"):
@@ -385,6 +392,7 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 					for j in rg:
 						var a := s0 + (i - 1) * (rg + 1) + j; var b := a + rg + 1; I.append_array(PackedInt32Array([a, b, a + 1, a + 1, b, b + 1]))
 		for i in P.size() - s0: bn.append(h.bone)
+		if not h.has("gold"): grouped.call(h.get("g", 0), s0)
 	for h: Dictionary in feathers:
 		var o: Vector3 = h.o; var d: Vector3 = h.d; var n: Vector3 = h.n; var side := d.cross(n).normalized(); var l: float = h.l; var w0: float = h.w; var s0 := P.size(); var bb: float = h.bar; var b0: Vector3 = h.B; var lt: Vector3 = h.Lt; var dk: Vector3 = h.Dk; var sh: float = h.sh; var hb: int = h.bone; var ey: bool = h.has("eye"); var m := 14 if ey else 8; var id := fposmod(h.j * 0.618 + l, 1.0)
 		for i in m + 1:
@@ -396,7 +404,12 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 		for i in m:
 			for j in 2:
 				var a := s0 + i * 3 + j; I.append_array(PackedInt32Array([a, a + 3, a + 1, a + 1, a + 3, a + 4]))
-	return {"P": P, "N": N, "C": C, "I": I, "bone": bn, "uv": U, "uv2": K}
+		grouped.call(h.get("g", 0), s0)
+	var span := PackedVector3Array(); span.resize(8) # how dark, middling and light each group's own colors are
+	for g in 8:
+		var l: PackedFloat32Array = tone[g]
+		if l.size() > 0: l.sort(); span[g] = Vector3(l[int(l.size() * 0.04)], l[l.size() / 2], l[int(l.size() * 0.96)])
+	return {"P": P, "N": N, "C": C, "I": I, "bone": bn, "uv": U, "uv2": K, "span": span}
 
 
 static func eye_mesh(eyes: Array, hf: Vector3) -> Dictionary:

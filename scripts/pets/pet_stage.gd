@@ -3,6 +3,7 @@ extends Node3D
 ## first, then the real one, and only ever for the newest wish.
 
 const Maker = preload("res://scripts/pets/pet_maker.gd")
+const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const Made = preload("res://scripts/pets/made_pet.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
 const Meadow = preload("res://scripts/meadow.gd")
@@ -32,7 +33,10 @@ func _exit_tree() -> void:
 
 
 func show_pet(recipe: Dictionary) -> void:
-	_wish = recipe.duplicate(true)
+	var same: bool = not _wish.is_empty() and Recipe.body_of(_wish) == Recipe.body_of(recipe); _wish = recipe.duplicate(true)
+	if same: # only its colors changed: no need to grow it again
+		if pet != null: Made.color(pet.body, Maker.colors_of(_wish))
+		return
 	if not _busy: _next(1.55 if pet != null else 1.0)
 
 
@@ -47,8 +51,8 @@ func _next(coarse: float) -> void:
 	else: # a browser has no spare thread: let the screen draw once, then grow
 		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.build(want, coarse)
 	_busy = false
-	if _wish != want: _next(1.55); return
-	var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
+	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
+	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
 	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
 	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; grew.emit(coarse == 1.0)
 	if coarse > 1.0: _next(1.0)

@@ -41,6 +41,7 @@ func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)
 func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
 
 

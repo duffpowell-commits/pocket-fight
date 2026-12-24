@@ -17,7 +17,7 @@ static var after := "res://scenes/title.tscn"        # where the game goes once 
 var log: Array = []              # [[question, answer], ...]
 var born := {}                   # what the interview made
 var pet := {}                    # what the hand edit has made of it
-var page := ""                   # ask, meet, edit, pick, sure, done
+var page := ""                   # ask, meet, edit, colors, pick, sure, done
 var stage: Stage
 var _root: Control
 var _dim: ColorRect
@@ -53,7 +53,7 @@ func _open() -> void:
 
 func keep_draft() -> void:
 	if page == "done": return
-	var s: Node = SaveFile.new(); s.path = DRAFT; s.write({"log": log, "pet": pet if page in ["edit", "pick", "sure"] else {}}); s.free()
+	var s: Node = SaveFile.new(); s.path = DRAFT; s.write({"log": log, "pet": pet if page in ["edit", "pick", "sure", "colors"] else {}}); s.free()
 
 
 func _notification(what: int) -> void:
@@ -70,7 +70,7 @@ func back() -> void:
 			else: log.pop_back(); ask()
 		"meet": log.pop_back(); pet = {}; ask()
 		"edit": meet()
-		"pick", "sure": edit()
+		"pick", "sure", "colors": edit()
 		"done": _leave()
 
 
@@ -131,18 +131,14 @@ func meet() -> void:
 
 # ---- the hand edit
 func edit() -> void:
-	var y := _scroll if page in ["pick", "edit", "sure"] else 0; _clear("edit"); _corner("BACK", back); var v := _list(); v.add_child(_say("Last look. After this it’s yours, and it’s the only one.", 18)); v.add_child(_text("Animals, %d of %d" % [pet.names.size(), Recipe.MAX], 21, UI.ACCENT)); var g := UI.columns(3); v.add_child(g)
+	var y := _scroll if page in ["pick", "edit", "sure", "colors"] else 0; _clear("edit"); _corner("BACK", back); var v := _list(); v.add_child(_say("Last look. After this it’s yours, and it’s the only one.", 18)); v.add_child(_text("Animals, %d of %d" % [pet.names.size(), Recipe.MAX], 21, UI.ACCENT)); var g := UI.columns(3); v.add_child(g)
 	for i in pet.names.size(): var b := UI.button(Recipe.animals()[pet.names[i]].name, pick.bind(str(i))); b.name = "N%d" % i; g.add_child(b)
 	if pet.names.size() < Recipe.MAX: var b := UI.button("ADD ONE", pick.bind(str(pet.names.size()))); b.name = "Add"; g.add_child(b)
+	v.add_child(_text("Colors", 21, UI.ACCENT)); var now := Recipe.Maker.colors_of(pet); var cb := UI.button("CHANGE THE COLORS", colors); cb.name = "Colors"; cb.add_theme_stylebox_override("normal", _strip([now.all[0], now.all[1], now.all[2]])); cb.add_theme_stylebox_override("hover", cb.get_theme_stylebox("normal")); cb.add_theme_stylebox_override("pressed", cb.get_theme_stylebox("normal")); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(cb)
 	v.add_child(_text("Parts", 21, UI.ACCENT)); var p := UI.columns(2); v.add_child(p)
 	for q: String in Recipe.PARTS: var b := UI.button("%s\n%s" % [NAMES[q], Recipe.label(q, Recipe.who(pet, q))], pick.bind(q)); b.name = "P_" + q; b.add_theme_font_size_override("font_size", UI.font_size(18)); p.add_child(b)
 	var idle: Array = pet.names.filter(func(k: String) -> bool: return Recipe.jobs(pet, k).is_empty())
 	if idle.size() > 0: v.add_child(_text("You can’t see the %s much right now. Give it a part, or take it out." % Recipe.listed(idle.map(_low)), 17, UI.DIM))
-	v.add_child(_text("Color", 21, UI.ACCENT)); var c := UI.columns(5, false); v.add_child(c); var plain := UI.button("As born", func(): _change(Recipe.paint(pet, ""))); plain.add_theme_font_size_override("font_size", UI.font_size(15)); c.add_child(plain)
-	for t: String in Recipe.TINTS: # a word as well as a color, so nobody has to tell them apart by eye
-		var b := UI.button(t, func(): _change(Recipe.paint(pet, Recipe.TINTS[t]))); b.name = "C_" + t; b.add_theme_font_size_override("font_size", UI.font_size(16)); var sb := StyleBoxFlat.new(); sb.bg_color = Color(Recipe.TINTS[t]); sb.set_corner_radius_all(14); sb.set_border_width_all(4 if pet.tint == Recipe.TINTS[t] else 0); sb.border_color = Color.WHITE
-		for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, sb)
-		b.add_theme_color_override("font_color", Color.BLACK if sb.bg_color.get_luminance() > 0.32 else Color.WHITE); c.add_child(b)
 	var many: bool = pet.names.size() > Recipe.FIGHT; v.add_child(_text("Moves" + (", %d of %d" % [Recipe.fighters(pet).size() if pet.fight.is_empty() else pet.fight.size(), Recipe.FIGHT] if many else ""), 21, UI.ACCENT))
 	for k: String in pet.names:
 		var m := Recipe.move(pet, k); var words := "%s, from the %s. %s" % [m.name, _low(k), m.does]
@@ -160,14 +156,54 @@ func _to(y: int) -> void:
 	if s != null: s.scroll_vertical = y
 func _mark() -> void: var s := _box.get_node_or_null("Scroll") as ScrollContainer; _scroll = s.scroll_vertical if s != null and page == "edit" else _scroll
 func _changed() -> bool:
-	for k in ["names", "tint"] + Recipe.PARTS.map(func(p: String) -> String: return "lead" if p == "body" else p): if pet[k] != born[k]: return true
+	for k in ["names", "colors"] + Recipe.PARTS.map(func(p: String) -> String: return "lead" if p == "body" else p): if pet[k] != born[k]: return true
 	return false
 
 
 func _change(to: Dictionary) -> void:
 	_mark(); var looks: bool = to.hash() != pet.hash() and to.fight == pet.fight; pet = to
 	if looks: stage.show_pet(pet)
-	edit()
+	if page == "colors": colors()
+	else: edit()
+
+
+# ---- colors: whose (all over, or one part), which of its three, then a color. The pet changes at once and nothing grows again.
+const WHOSE := {"all": "All", "face": "Face", "tail": "Tail", "wings": "Wings", "horns": "Horns", "back": "Back", "arms": "Arms", "eyes": "Eyes"}
+const SLOTS := ["Main", "Second", "Markings"]
+var _whose := "all"
+var _slot := 0
+
+
+static func _screen(v: Vector3) -> Color: return Color(v.x, v.y, v.z).linear_to_srgb().clamp()
+func _paint(b: Button, c: Color, on: bool) -> void:
+	var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(12); sb.set_border_width_all(5 if on else 2); sb.border_color = Color.WHITE if on else Color(0, 0, 0, 0.45); sb.set_content_margin_all(2)
+	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, sb)
+	for st in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(st, Color.BLACK if c.get_luminance() > 0.42 else Color.WHITE)
+func _strip(c: Array) -> StyleBoxTexture: # three colors side by side at the right end of a button
+	var im := Image.create(320, 64, false, Image.FORMAT_RGBA8); im.fill(UI.PANEL.lightened(0.10))
+	for i in 3: im.fill_rect(Rect2i(212 + i * 32, 14, 32, 36), _screen(c[i]))
+	var sb := StyleBoxTexture.new(); sb.texture = ImageTexture.create_from_image(im); sb.content_margin_left = 22; return sb
+
+
+func colors() -> void:
+	if page != "colors": _mark(); _whose = "all"; _slot = 0
+	_clear("colors"); _corner("BACK", back); var can := Recipe.targets(pet); var now := Recipe.Maker.colors_of(pet)
+	if not _whose in can: _whose = "all"
+	if _slot >= Recipe.slots(_whose): _slot = 0
+	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(5 if can.size() == 5 else 4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); _box.add_child(bar)
+	for t: String in can:
+		var b := UI.button(WHOSE[t] + (" •" if pet.colors.has(t) else ""), func(): _whose = t; colors(), 50); b.name = "W_" + t; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.clip_text = true
+		if t == _whose: b.add_theme_color_override("font_color", UI.ACCENT)
+		bar.add_child(b)
+	if _whose != "eyes":
+		var three := UI.columns(3, false); three.add_theme_constant_override("h_separation", 8); _box.add_child(three)
+		for i in 3: var b := UI.button("%s\n%s" % [SLOTS[i], mine[i] if mine.size() > i and mine[i] != "" else ("Matching" if _whose != "all" else Recipe.animals()[Recipe.who(pet, "coat")].name)], func(): _slot = i; colors(), 64); b.name = "S%d" % i; b.add_theme_font_size_override("font_size", UI.font_size(16)); b.clip_text = true; three.add_child(b); _paint(b, _screen(now[_whose][i]), i == _slot)
+	var grid := UI.columns(6, false); grid.name = "Swatches"; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6); grid.size_flags_vertical = Control.SIZE_EXPAND_FILL; _box.add_child(grid)
+	for n: String in Recipe.Maker.COLORS: # a word as well as a color, so nobody has to tell them apart by eye
+		var b := UI.button(n, func(): _change(Recipe.paint(pet, _whose, _slot, n)), 56); b.name = "C_" + n; b.add_theme_font_size_override("font_size", UI.font_size(14)); b.clip_text = true; grid.add_child(b); _paint(b, Color(Recipe.Maker.COLORS[n]), mine.size() > _slot and mine[_slot] == n)
+	var end := UI.columns(2, false); end.add_theme_constant_override("h_separation", 8); _box.add_child(end)
+	var m := UI.button("MATCH THE REST" if not _whose in ["all", "eyes"] else ("%s COLORS" if _whose == "all" else "%s EYES") % _low(Recipe.who(pet, "coat" if _whose == "all" else "eyes")).to_upper(), func(): _change(Recipe.match_again(pet, _whose)), 56); m.name = "Match"; m.disabled = not pet.colors.has(_whose); m.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(m)
+	var d := UI.button("DONE", edit, 56); d.name = "Done"; d.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(d); keep_draft()
 
 
 func pick(what: String) -> void:

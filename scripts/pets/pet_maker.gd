@@ -54,8 +54,32 @@ static func loud_mark(n: String) -> float:
 	var p: Dictionary = data.animals[n].nums.p
 	return maxf(p.stripe, maxf(p.spot, p.diamond))
 
-## Colors and markings for one part of the body.
-static func region(names: Array, who: String, at := "", tint := "") -> Dictionary:
+## THE COLOR RULE (Duff, Dec 24 2026: "1, all over / And customizable at the pet screen"): the animal that gives the coat owns the
+## colors, and every other part keeps its shape and its markings but wears that animal's three: main, second, markings.
+## `pet.colors` is what the player changed: {"all": ["Blue", "", ""], "wings": [...], "eyes": ["Gold"]}, "" = leave it matching.
+## Gives {"all": [main, second, markings], "face": ..., "tail": ..., "wings": ..., "horns": ..., "back": ..., "arms": ..., "eyes": [iris]}.
+const COLORS := {"Rust": "dd5a1e", "Red": "b8322a", "Rose": "dc7a8c", "Plum": "7d4a8c", "Violet": "6c5bb8", "Blue": "2f6fbe", "Sky": "7fb8dc", "Teal": "2f8a85", "Mint": "8fc9a4", "Moss": "5f8a3a", "Lime": "a9b83c", "Gold": "d9a52e", "Sand": "d2ae7c", "Cream": "fbeccb", "Brown": "7a4a2a", "Ash": "8d9096", "Coal": "2c2b30", "Snow": "ece8df"}
+const TARGETS := ["all", "face", "tail", "wings", "horns", "back", "arms", "eyes"]
+static func colors_of(pet: Dictionary) -> Dictionary:
+	load_data(); var own: String = pet.coat if pet.get("coat") else pet.lead; var a: Dictionary = data.animals; var pick: Dictionary = pet.get("colors", {}); var out := {}
+	var lay := func(under: Array, at: String) -> Array:
+		var o := under.duplicate(); var q: Array = pick.get(at, [])
+		for i in mini(o.size(), q.size()): if COLORS.has(q[i]): o[i] = hexc(COLORS[q[i]])
+		return o
+	var col: Array = a[own].nums.col; out.all = lay.call([hexc(col[0]), hexc(col[1]), hexc(col[2])], "all")
+	if not pick.has("all"): out.all[2] = _readable(out.all[0], out.all[2])
+	for t: String in ["tail", "wings", "horns", "back", "arms"]: out[t] = lay.call(out.all, t)
+	var hd: Variant = a[own].nums.m.get("hd"); var bald: bool = hd != null and pet.face == own and not pick.has("all") # a vulture's own bare head stays bare
+	out.face = lay.call([hexc(hd[0]), hexc(hd[1]), hexc(hd[2])] if bald else out.all, "face"); out.eyes = lay.call([hexc(a[pet.eyes].nums.col[3])], "eyes"); return out
+static func light_of(v: Vector3) -> float: return sqrt(maxf(0.0, v.x * 0.2126 + v.y * 0.7152 + v.z * 0.0722))
+## Markings the same shade as the coat would vanish on a guest's stripes or diamonds, so they go darker, or lighter on a dark coat.
+static func _readable(main: Vector3, mark: Vector3) -> Vector3:
+	if absf(light_of(main) - light_of(mark)) >= 0.14: return mark
+	return main * 0.35 if light_of(main) > 0.34 else main * 2.4 + Vector3.ONE * 0.05
+
+
+## Markings for one part of the body, and what covers it: fur, scale, feather. Its colors come from colors_of.
+static func region(names: Array, who: String, at := "") -> Dictionary:
 	var g: Dictionary = data.animals[who].nums; var m: Dictionary = g.m
 	var c: Dictionary = g.c.duplicate(); var p: Dictionary = g.p.duplicate()
 	if at == "head" and m.has("hs"): c.merge(m.hs, true)
@@ -68,15 +92,7 @@ static func region(names: Array, who: String, at := "", tint := "") -> Dictionar
 		if not own and (gp.stripe > 0.9 or gp.spot > 0.8): p.freq = gp.freq
 	if at == "tail" and m.has("ring"): p.stripe = 1; p.freq = m.ring
 	if at == "head" and m.has("hd"): p.stripe = 0; p.spot = 0; p.diamond = 0; p.dorsal = 0.2
-	var col: Array = m.hd if at == "head" and m.has("hd") else g.col
-	var base := hexc(col[0]); var belly := hexc(col[1]); var mark := hexc(col[2])
-	for n: String in ot.slice(0, 2):
-		base = base.lerp(hexc(data.animals[n].nums.col[0]), 0.16); belly = belly.lerp(hexc(data.animals[n].nums.col[1]), 0.15)
-	if guest != "": mark = mark.lerp(hexc(data.animals[guest].nums.col[2]), 0.5)
-	if tint != "":
-		var lum := func(v: Vector3) -> float: return v.x * 0.3 + v.y * 0.59 + v.z * 0.11
-		var t := hexc(tint); var k: float = lum.call(base) / maxf(0.02, lum.call(t)); base = base.lerp((t * (0.35 + 0.65 * k)).min(Vector3.ONE), 0.82); mark = mark.lerp(t * 0.16, 0.55); belly = belly.lerp(t, 0.16)
-	return {"base": base, "belly": belly, "mark": mark, "c": c, "p": p, "m": m}
+	return {"c": c, "p": p, "m": m}
 
 # ------------------------------------------------------------------ shapes
 class Shapes:
@@ -148,7 +164,7 @@ static func march(s: Shapes, o: Vector3, d: Vector3) -> Vector3:
 ## body for the edit screen. `plain` = the numbers only, without the changes that help it walk (the tests compare those).
 static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := false) -> Dictionary:
 	var clock := Time.get_ticks_usec(); var ms := {}; load_data()
-	var names: Array = pet.names; var tint: String = pet.get("tint", ""); var y := _numbers(pet); var f: Dictionary = y.f; var h: Dictionary = y.h
+	var names: Array = pet.names; var y := _numbers(pet); var f: Dictionary = y.f; var h: Dictionary = y.h
 	var s := Shapes.new(); var hard: Array[Dictionary] = []; var Y := Vector3(0, 1, 0); var Z := Vector3(0, 0, 1); var sides := [1.0, -1.0]
 	# ---- one spine from the head to the tip of the tail
 	var ung: float = f.ungul; var legs: bool = f.lg > 0.1
@@ -268,8 +284,11 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 	var wb := bones.size()
 	for sd: float in sides: bones.append({"n": "wingL" if sd > 0 else "wingR", "p": 2, "at": Vector3(P1.x - 0.03, sd * f.cw * 0.5, P1.z + f.ch * 0.5)})
 	# ---- what each animal is known for
-	var k := {"pet": pet, "names": names, "tint": tint, "f": f, "h": h, "s": s, "hard": hard, "hs": hs, "hf": hf, "hu": hu, "hc": hc, "HP": HP, "zt": zt, "tipx": tipx, "nose": nose, "nz": nz, "P0": P0, "P1": P1, "mid": mid, "n1": n1, "n2": n2, "n3": n3, "T": T, "Q": Q, "nQ": nQ, "near": near, "sEnd": sEnd, "wb": wb, "feathers": [] as Array[Dictionary]}
-	Parts.horns(k); Parts.back(k); Parts.tail(k); Parts.face(k); Parts.wings(k); Parts.arms(k)
+	var k := {"pet": pet, "names": names, "f": f, "h": h, "s": s, "hard": hard, "hs": hs, "hf": hf, "hu": hu, "hc": hc, "HP": HP, "zt": zt, "tipx": tipx, "nose": nose, "nz": nz, "P0": P0, "P1": P1, "mid": mid, "n1": n1, "n2": n2, "n3": n3, "T": T, "Q": Q, "nQ": nQ, "near": near, "sEnd": sEnd, "wb": wb, "feathers": [] as Array[Dictionary]}
+	for part in [[Parts.horns, 2], [Parts.back, 3], [Parts.tail, 5], [Parts.face, 0], [Parts.wings, 1], [Parts.arms, 4]]: # each group of pieces can wear its own colors
+		var h0 := hard.size(); var f0: int = k.feathers.size(); part[0].call(k)
+		for i in range(h0, hard.size()): hard[i].g = part[1]
+		for i in range(f0, k.feathers.size()): k.feathers[i].g = part[1]
 	ms.shape = _lap(clock); clock = Time.get_ticks_usec()
 
 	# ---- one skin over all of it
@@ -313,13 +332,13 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 	for q in at:
 		for a: String in A: A[a].append_array(q[a])
 	ms.paint = _lap(clock); clock = Time.get_ticks_usec()
-	var R := {"head": region(names, pet.face, "head", tint), "body": region(names, pet.coat if pet.coat else pet.lead, "", tint), "tail": region(names, pet.tail, "tail", tint)}
+	var R := {"head": region(names, pet.face, "head"), "body": region(names, pet.coat if pet.coat else pet.lead), "tail": region(names, pet.tail, "tail")}
 	var marks := PetInk.marks({"P": P, "N": N, "A": A, "id": id, "D": D, "lo": lo, "g": g, "nx": nx, "ny": ny, "nz": nz_, "R": R, "hs": hs, "lg": f.lg, "rough": coarse > 1.2}, threads)
 	ms.ink = _lap(clock); clock = Time.get_ticks_usec()
 	var extra := Parts.hard_mesh(hard, k.feathers); var eye := Parts.eye_mesh(eyes, hf)
 	ms.parts = _lap(clock)
-	return {"P": P, "N": N, "I": I, "A": A, "marks": marks, "extra": extra, "eye": eye, "bones": bones, "R": R, "look": {"bug": data.animals[pet.eyes].nums.m.get("bug", 0), "pw": h.pw, "ph": h.ph, "tilt": deg_to_rad(h.etilt), "col": hexc(data.animals[pet.eyes].nums.col[3])},
-		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "joins": joins(pet), "shapes": s}
+	return {"P": P, "N": N, "I": I, "A": A, "marks": marks, "extra": extra, "eye": eye, "bones": bones, "R": R, "look": {"bug": data.animals[pet.eyes].nums.m.get("bug", 0), "pw": h.pw, "ph": h.ph, "tilt": deg_to_rad(h.etilt)},
+		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "joins": joins(pet), "shapes": s, "colors": colors_of(pet)}
 
 ## Which parts come from another animal than the coat, so gold runs along where they meet.
 static func joins(pet: Dictionary) -> Dictionary:
