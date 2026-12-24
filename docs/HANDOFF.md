@@ -7,7 +7,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 ## Current state (2026-12-24)
 - **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
   plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
-- On main: widescreen, Godot 4.8, the boar fight, Duff's fox, snake and owl. A merge to main puts out a public dev build.
+- On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
 - **The look is locked:** `docs/style-guide.md` and `scripts/look.gd`. The pet is `assets/pets/fso_owl`, the boar `assets/pets/boar`.
 - Title: FIGHT THE BOAR, SPEED TEST (two animals, three amounts of detail), BLENDED PET, the old monster maker.
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
@@ -36,6 +36,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-24 Claude: the clip on the download page is 12 s of the boar fight now, played by the bot (`_record_clip` in autoplay.gd). It used to
+  show the starter's yellow test figure.
 - 2026-12-24 Claude: the locked look on the new fox, the boar and the field; fur is gone. Bigger attacks and a rebuilt boar (#16).
 - 2026-12-24 Claude: the rule tests save in a folder of their own (`WildmadeTests`), however they're started, so they never open a player's
   files. The downed-pet test now also proves each second blow reaches the pet when nothing keeps it safe.
