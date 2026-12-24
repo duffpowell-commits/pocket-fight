@@ -33,7 +33,7 @@ static func all() -> Dictionary:
 		"speed test": func(v): _scene(v, "res://scenes/speed_test.tscn"),
 		"speed test card": func(v):
 			var s := _scene(v, "res://scenes/speed_test.tscn")
-			s.results = [["LIGHT", 120, 98], ["MEDIUM", 90, 60], ["FULL", 61, 44]]
+			s.results = [["LOW", 120, 98], ["MEDIUM", 90, 60], ["FULL", 61, 44]]
 			s._done(),
 		"boar fight": func(v): _scene(v, "res://scenes/brawl.tscn"),
 		"boar fight pause": func(v): _scene(v, "res://scenes/brawl.tscn").pause(),
@@ -43,6 +43,17 @@ static func all() -> Dictionary:
 				for part: String in f.parts:
 					f.parts[part] = 0.0                  # everything broke: the longest card there is
 			s._card(true, [12, 7]),
+		"title more": func(v):
+			_root().get_node("Save").write({"monster": preload("res://scripts/monster.gd").fresh()})
+			_scene(v, "res://scenes/title.tscn")._more(),
+		"forest": func(v): _scene(v, "res://scenes/forest.tscn"),
+		"forest pause": func(v): _scene(v, "res://scenes/forest.tscn").pause(),
+		"forest card": func(v):
+			var s := _scene(v, "res://scenes/forest.tscn")
+			for f: Variant in [s.sim.pet.f, s.sim.boar.f]:
+				for part: String in f.parts:
+					f.parts[part] = 0.0
+			s._card(false, []),
 		"settings": func(v): Sheet.open(v),
 		"settings credits": func(v): Sheet._open_credits(v),
 		"controls": func(v): Sheet.open_controls(v),

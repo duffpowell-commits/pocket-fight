@@ -1,6 +1,6 @@
 shader_type spatial;
 // The stream: flat panes of blue-green like the wings' glass, with lead-dark ripples that drift along and a cream line where it meets the bank.
-render_mode ambient_light_disabled, specular_disabled;
+render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 varying vec2 w;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }

@@ -64,7 +64,11 @@ func _run() -> void:
 		"TIER PASS (first launch picked %s, test frame %.1f ms; LOW and HIGH apply)" % [Q.NAMES[maxi(picked, 0)], Q.last_ms])
 	await _frames(10)
 	await _shot("title")
-	_check(_find("CONTINUE") == null, "TITLE PASS (no save yet)")
+	await _click("MORE")
+	await _frames(3)
+	_check(_find("NEW MONSTER") != null and _find("CONTINUE") == null and _find("THE FOREST") != null, "TITLE PASS (no save yet)")
+	await _click("BACK")
+	await _frames(3)
 	await _click("SETTINGS")
 	await _click("CREDITS")
 	_check(_has_label("Published by 3 Eyed Fox Studios"), "PUBLISHER CREDITS PASS")
@@ -73,6 +77,8 @@ func _run() -> void:
 	await _pet_checks()
 	await _speed_checks()
 	await _brawl_checks()
+	await _forest_checks()
+	await _click("MORE")
 	await _click("NEW MONSTER")
 	await _wait_scene("Game")
 	var game := get_tree().current_scene
@@ -200,6 +206,8 @@ func _run() -> void:
 	await _click("QUIT TO TITLE")
 	await _wait_scene("Title")
 	await _frames(10)
+	await _click("MORE")
+	await _frames(3)
 	await _shot("title_continue")
 	await _click("CONTINUE")
 	await _wait_scene("Game")
@@ -310,6 +318,8 @@ func _run() -> void:
 	await _click("QUIT TO TITLE")
 	await _wait_scene("Title")
 	await _frames(5)
+	await _click("MORE")
+	await _frames(3)
 	_check(_find("CONTINUE  (GUSTO)") != null, "FLOW PASS (back at title, CONTINUE shows Gusto)")
 	# NEW MONSTER with a save asks first, so a mis-tap can't wipe a monster.
 	await _click("NEW MONSTER")
@@ -319,12 +329,18 @@ func _run() -> void:
 	await _frames(5)
 
 	# Bug report sheet carries the build line.
+	if _find("REPORT A BUG") == null:
+		await _click("MORE")
 	await _click("REPORT A BUG")
 	await _frames(10)
 	await _shot("bug_report")
 	var txt: String = preload("res://scripts/bug_report.gd").report_text("test", get_tree())
 	_check("build:" in txt and "device:" in txt, "BUGREPORT PASS")
 	await _click("CLOSE")
+	await _frames(3)
+	if _find("NEW MONSTER") != null:
+		await _click("BACK")
+		await _frames(3)
 
 	# Debug menu (dev builds): 5 taps on the version number.
 	for i in 5:
@@ -881,6 +897,7 @@ func _pet_checks() -> void:
 
 ## SPEED TEST: all three amounts of detail get a number, and the card shows them.
 func _speed_checks() -> void:
+	await _click("MORE")
 	await _click("SPEED TEST")
 	await _wait_scene("SpeedTest")
 	var s := get_tree().current_scene
@@ -911,6 +928,79 @@ func _finger(id: int, at: Vector2, what: String) -> void:
 	e.index = id
 	e.position = w
 	Input.parse_input_event(e)
+
+
+## THE FOREST: walk out of home, get wet, hide, jump the boar, lose to it, wake up at home, close the app and come back.
+func _forest_checks() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://forest.json"))
+	await _click("THE FOREST")
+	await _wait_scene("Forest")
+	var g := get_tree().current_scene
+	g.set_process(false)                       # the bot turns the clock itself: the same on a slow machine
+	var go := func(stick: Vector2, secs: float):
+		g._bot_stick = stick
+		for i in int(secs * 30.0):
+			g._process(1.0 / 30.0)
+		g._bot_stick = Vector2.ZERO
+	go.call(Vector2.ZERO, 0.4)
+	await _shot("forest_home")
+	var home: Vector3 = g.sim.pet.at
+	_check(g._sleep_btn.visible, "FOREST HOME PASS (day %d, and you can sleep)" % g.sim.day)
+	go.call(Vector2(0, -1), 3.0)
+	await _shot("forest_walk")
+	var walked: float = home.distance_to(g.sim.pet.at)
+	var beside: float = g.person.position.distance_to(g.sim.pet.at)
+	_check(walked > 8.0 and beside < 6.0 and not g._sleep_btn.visible, "FOREST WALK PASS (%.0f m from home, your person %.1f m away)" % [walked, beside])
+	g.sim.pet.at = Vector3(4.6, 0, -5.0)
+	g.sim.pet.face = 0.55
+	g._yaw = 0.55
+	g._settle()
+	g.sim.boar.at = Vector3(2.6, 0, -9.4)
+	g.sim.boar.face = 2.6
+	g.sim._eat = 99.0
+	go.call(Vector2(0, -0.3), 0.5)
+	await _shot("forest_hidden")
+	var hid: bool = g.sim.hidden and not g.sim.fighting()
+	g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.6
+	g.sim.boar.face = g.sim.pet.face
+	g.press("pounce")
+	for i in 40:
+		g._process(1.0 / 30.0)
+		if g.sim.fighting():
+			break
+	await _shot("forest_ambush")
+	_check(hid and g.sim.fighting() and g.sim.boar.f.hp < g.sim.boar.f.max_hp - g.sim.t.ambush_dmg, "FOREST AMBUSH PASS (hidden in the grass, then %.0f off it in one blow)" % (g.sim.boar.f.max_hp - g.sim.boar.f.hp))
+	g.sim.pet.f.hp = 1.0
+	for i in 900:
+		g._process(1.0 / 30.0)
+		if g.sim.over != "":
+			break
+	var t := Time.get_ticks_msec()
+	while _find("WAKE UP AT HOME") == null and Time.get_ticks_msec() - t < 15000:
+		await _frames(1)
+	await _shot("forest_lost")
+	var lost: bool = g.sim.over == "lost"
+	await _click("WAKE UP AT HOME")
+	go.call(Vector2.ZERO, 0.3)
+	_check(lost and g.sim.over == "" and g.sim.pet.f.hp == g.sim.pet.f.max_hp and g.sim.Map.at_home(g.sim.pet.at) and g.sim.day == 2, "FOREST LOSING PASS (you wake up at home, day %d)" % g.sim.day)
+	g.sim.hour = 22.0
+	go.call(Vector2(0, -1), 1.2)
+	await _shot("forest_night")
+	g.sim.boar_mood = "doze"
+	var at: Vector3 = g.sim.pet.at
+	g.set_process(true)
+	await _click("PAUSE")
+	await _frames(3)
+	_check(_find("START OVER") == null, "FOREST PAUSE PASS (nothing in the pause card throws your days away)")
+	await _click("TITLE")
+	await _wait_scene("Title")
+	await _click("BACK TO THE FOREST")
+	await _wait_scene("Forest")
+	g = get_tree().current_scene
+	_check(g.sim.day == 2 and g.sim.night() and g.sim.pet.at.distance_to(at) < 3.0, "FOREST SAVE PASS (day %d, night, %.1f m from where you left it)" % [g.sim.day, g.sim.pet.at.distance_to(at)])
+	await _click("PAUSE")
+	await _click("TITLE")
+	await _wait_scene("Title")
 
 
 ## FIGHT THE BOAR, start to finish: two fingers at once, a call in the middle, a whole fight, the card, again.

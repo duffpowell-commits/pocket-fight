@@ -1202,6 +1202,193 @@ func test_brawl_no_second_blow_on_the_ground() -> void:
 	s.free()
 
 
+func _forest() -> Node:
+	var s: Node = load("res://scripts/forest_sim.gd").new()
+	root.add_child(s)
+	s.rng.seed = 4
+	return s
+
+
+## Put them somewhere with the boar minding its own business.
+func _pose_forest(s: Node, pet_at: Vector3, boar_at: Vector3, boar_face: float) -> void:
+	s.reset()
+	s.pet.at = pet_at
+	s.pet.face = atan2(-(boar_at - pet_at).x, -(boar_at - pet_at).z)
+	s.boar.at = boar_at
+	s.boar.face = boar_face
+	s._eat = 99.0
+	s.stick = Vector2.ZERO
+	s.events.clear()
+
+
+## Every place in the Forest can be walked to: nothing stands in the water, the grass, at home or in the boar's bed.
+func test_forest_map_is_open() -> void:
+	const Map = preload("res://scripts/forest_map.gd")
+	check(Map.trees().size() > 40, "%d trees" % Map.trees().size())
+	for t: Array in Map.trees():
+		check(not Map.wet(t[0]) and not Map.in_grass(t[0]) and not Map.at_home(t[0]) and t[0].distance_to(Map.DEN) > 3.0, "a tree at %s is out of the way" % t[0])
+	for g: Array in Map.GRASS:
+		check(g[0].length() + g[1] < Map.EDGE and Map.in_grass(g[0]) and not Map.wet(g[0]), "the grass at %s can be reached" % g[0])
+	var near := Map.GRASS.any(func(g): return g[0].distance_to(Map.DEN) < Map.RANGE + g[1])
+	check(near, "there is grass to hide in where the boar walks")
+	for t: Array in Map.trees():
+		check(Map.push_out(t[0] + Vector3(0.01, 0, 0), 0.4).distance_to(t[0]) >= t[1] + 0.39, "you can't stand in a trunk")
+
+
+## In the open, in front of it, it sees you. Behind it, creeping, or in the grass, it doesn't.
+func test_forest_boar_notices_or_not() -> void:
+	var s := _forest()
+	for c: Array in [["in the open ahead of it", Vector3(1, 0, -5.5), PI, Vector2.ZERO, true], ["creeping up behind it", Vector3(1, 0, -5.5), 0.0, Vector2(0, -0.4), false],
+			["running up behind it", Vector3(1, 0, -8.0), 0.0, Vector2(0, -1), true], ["still, in the tall grass ahead of it", Vector3(4.6, 0, -5.4), 0.0, Vector2.ZERO, false]]:
+		_pose_forest(s, c[1], Vector3(1, 0, -11.5) if c[0] != "still, in the tall grass ahead of it" else Vector3(4.6, 0, -1.2 - 9.0), c[2])
+		if c[0] == "still, in the tall grass ahead of it":
+			s.boar.face = PI
+		var seen := false
+		for i in 150:
+			s.stick = c[3]
+			s.step(TICK)
+			seen = seen or s.fighting()
+			if c[0].begins_with("creeping") and s.pet.at.distance_to(s.boar.at) < 2.2:
+				break
+		check(seen == c[4], "%s: %s" % [c[0], "it notices" if seen else "it has no idea"])
+	s.free()
+
+
+## A first blow it never saw coming hurts more and leaves it reeling. Then it's a fight like any other.
+func test_forest_ambush() -> void:
+	var s := _forest()
+	_pose_forest(s, Vector3(1, 0, -8.6), Vector3(1, 0, -11.0), 0.0)
+	s.press("pounce")
+	var said := []
+	for i in 90:
+		s.step(TICK)
+		said.append_array(s.events.map(func(e): return e.kind))
+		s.events.clear()
+		if "hit" in said:
+			break
+	check("ambush" in said and s.fighting(), "it's an ambush, and now it knows: %s" % [said])
+	check(s.boar.f.max_hp - s.boar.f.hp >= s.t.ambush_dmg + s.t.pet_pounce_dmg - 0.01 and s.boar.move == "stun", "it hurt: %.0f, and it reels" % (s.boar.f.max_hp - s.boar.f.hp))
+	s.free()
+
+
+## Get far enough away, or hide, for long enough, and it gives up. A charge that ends in a tree leaves it open.
+func test_forest_boar_loses_you_and_trees_stop_it() -> void:
+	var s := _forest()
+	_pose_forest(s, Vector3(1, 0, 16), Vector3(1, 0, -11), 0.0)
+	s.wake(false)
+	for i in int((s.t.lose_secs + 1.0) / TICK):
+		s.pet.at = Vector3(1, 0, 16)
+		s.boar.at = Vector3(1, 0, -11)
+		s.step(TICK)
+	check(not s.fighting(), "too far for too long: it goes back to its breakfast")
+	const Map = preload("res://scripts/forest_map.gd")
+	var hit := false
+	for t: Array in Map.trees().slice(0, 12):
+		_pose_forest(s, t[0] + Vector3(0, 0, 2.6), t[0] + Vector3(0, 0, -3.2), PI)
+		s.wake(false)
+		s.begin(s.boar, "charge")
+		s.boar.b.side = 1.0
+		for i in 200:
+			s.pet.at = t[0] + Vector3(0, 0, 2.6)
+			s.step(TICK)
+			if s.events.any(func(e): return e.kind == "crash"):
+				hit = true
+				check(s.boar.move == "stun", "it ran into a tree and it shows")
+				break
+			s.events.clear()
+		if hit:
+			break
+	check(hit, "a charge can end in a tree")
+	s.free()
+
+
+## The stream holds a heavy animal back more than a light one.
+func test_forest_water_is_heavy() -> void:
+	var s := _forest()
+	const Map = preload("res://scripts/forest_map.gd")
+	_pose_forest(s, Vector3(1, 0, 14), Vector3(-6, 0, -12), 0.0)
+	var dry: float = _run_for(s, Vector3(1, 0, 12))
+	var wet: float = _run_for(s, Vector3(1, 0, Map.stream(1.0) + 1.3))
+	check(wet < dry * 0.9 and wet > dry * 0.6, "your pet: %.2f m on grass, %.2f m in the water" % [dry, wet])
+	check(s.t.wet_heavy < s.t.wet_light * 0.7, "the boar loses more")
+	s.free()
+
+
+func _run_for(s: Node, from: Vector3) -> float:
+	s.pet.at = from
+	s.pet.vel = Vector3(0, 0, -s.t.pet_speed * s.t.roam_run)
+	s.stick = Vector2(0, -1)
+	for i in 12:
+		s.step(TICK)
+	return from.distance_to(s.pet.at)
+
+
+## Night comes, it goes to bed, morning comes. Sleeping at home makes your pet whole and a beaten boar's ground gets a new one.
+func test_forest_days() -> void:
+	var s := _forest()
+	s.pet.at = s.Map.HOME
+	s.hour = 20.4
+	for i in int(20.0 / TICK):
+		s.step(TICK)
+	check(s.night() and s.boar_mood == "doze" and s.boar.at.distance_to(s.Map.DEN) < 1.6, "after dark it sleeps in its bed: %s, %.1f m away" % [s.boar_mood, s.boar.at.distance_to(s.Map.DEN)])
+	s.pet.f.take(30.0, "legs", 99.0)
+	s.pet.b.show_break("legs")
+	check(s.can_sleep(), "you can sleep at home")
+	s.sleep()
+	check(s.day == 2 and s.hour == s.MORNING and s.pet.f.hp == s.pet.f.max_hp and s.pet.f.broken_parts().is_empty() and s.pet.b.raw == Vector3.ZERO, "day %d, %.0f in the morning, whole again" % [s.day, s.hour])
+	s.boar.f.hp = 1.0
+	_pose_near(s)
+	s.press("bite")
+	for i in 90:
+		s.step(TICK)
+	check(s.over == "won" and s.beaten == 1 and s.boar_mood == "gone", "beaten: %s, %s" % [s.over, s.boar_mood])
+	s.walk_on()
+	s.stick = Vector2(0, 1)
+	var from: Vector3 = s.pet.at
+	for i in 60:
+		s.step(TICK)
+	check(s.over == "" and s.pet.at.distance_to(from) > 1.5 and s.boar.f.hp <= 0.0, "you walk on and it stays down")
+	s.hour = 5.4
+	for i in int(6.0 / TICK):
+		s.step(TICK)
+	check(s.boar_mood == "graze" and s.boar.f.hp == s.boar.f.max_hp, "at dawn another one moves in")
+	s.free()
+
+
+func _pose_near(s: Node) -> void:
+	s.boar.at = Vector3(1, 0, -10)
+	s.boar.face = 0.0
+	s.pet.at = Vector3(1, 0, -7.9)
+	s.pet.face = 0.0
+	s._eat = 99.0
+
+
+## Closing the app keeps the day, where you are and what you've done. A beaten boar stays beaten.
+func test_forest_save_comes_back() -> void:
+	var s := _forest()
+	s.pet.at = Vector3(6, 0, 12)
+	s.day = 3
+	s.hour = 15.5
+	s.beaten = 2
+	s.pet.f.take(21.0, "neck", 5.0)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	var b := _forest()
+	check(b.from_dict(kept) and b.day == 3 and is_equal_approx(b.hour, 15.5) and b.beaten == 2, "day, hour and boars come back")
+	check(b.pet.at.distance_to(Vector3(6, 0, 12)) < 0.1 and is_equal_approx(b.pet.f.hp, s.pet.f.hp) and not b.fighting(), "you're where you were, as hurt as you were")
+	s.boar.f.hp = 1.0
+	_pose_near(s)
+	s.press("bite")
+	for i in 90:
+		s.step(TICK)
+	s.walk_on()
+	kept = JSON.parse_string(JSON.stringify(s.to_dict()))
+	check(b.from_dict(kept) and b.boar_mood == "gone" and b.over == "", "a beaten boar is still down after closing the app")
+	for bad: Variant in [{}, {"pet": 3}, {"forest": {"day": "x"}}]:
+		check(not b.from_dict(bad) and b.day == 1 and b.over == "", "a broken save starts a new Forest")
+	s.free()
+	b.free()
+
+
 ## The fight can be won by playing it, and not by mashing one button. Seeded, so it's the same every run.
 func test_brawl_skill_wins_and_mashing_loses() -> void:
 	var s := _brawl()

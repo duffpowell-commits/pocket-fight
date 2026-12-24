@@ -80,9 +80,8 @@ func _ready() -> void:
 	add_to_group("tunable")
 	add_to_group("camera_rig")
 	var low: bool = get_node("/root/Settings").get_value("low_graphics")
-	Meadow.build(self, low)
-	_ring()
-	sim = Sim.new()
+	_place(low)
+	sim = _new_sim()
 	add_child(sim)
 	if seed_ != 0:
 		sim.rng.seed = seed_
@@ -108,6 +107,20 @@ func _ready() -> void:
 	if dm != null:
 		dm.apply_tune(self)
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
+	_open()
+
+
+## Where it happens, who is in it, and how it starts. The Forest (forest.gd) has its own of all three.
+func _place(low: bool) -> void:
+	Meadow.build(self, low)
+	_ring()
+
+
+func _new_sim() -> Node:
+	return Sim.new()
+
+
+func _open() -> void:
 	var had := saved_fight()
 	_begin(had)
 	if not had.is_empty() and sim.time > 0.0:

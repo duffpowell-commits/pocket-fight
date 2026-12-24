@@ -1,0 +1,334 @@
+extends "res://scripts/brawl.gd"
+## THE FOREST: walk where you like with your pet and your person. The boar lives here. Same thumbs and same fight as FIGHT THE BOAR;
+## forest_sim.gd has the rules, forest_place.gd draws the place. It saves by itself, and you come back where you were.
+
+const ForestSim = preload("res://scripts/forest_sim.gd")
+const Place = preload("res://scripts/forest_place.gd")
+const Person = preload("res://scripts/person.gd")
+const Map = preload("res://scripts/forest_map.gd")
+
+static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
+
+var place: Place
+var person: Person
+var _room := 4.9                 # how far back the camera stands, trunks and all
+var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
+var _sleep_btn: Button
+var _dark: ColorRect
+var _hour_drawn := -1.0
+var _last_step := 0
+
+
+func _place(low: bool) -> void:
+	place = Place.new()
+	place.build(self, low)
+
+
+func _new_sim() -> Node:
+	return ForestSim.new()
+
+
+func _open() -> void:
+	person = Person.new()
+	add_child(person)
+	var s := Store.new()
+	s.path = forest_path
+	var d := s.read()
+	s.free()
+	_begin(d.get("forest") if d.get("forest") is Dictionary else {})
+
+
+func _begin(from: Dictionary = {}) -> void:
+	_close_sheet()
+	if from.is_empty() or not sim.from_dict(from):
+		sim.reset()
+	_mo = 0.0
+	_punch = 0.0
+	_struck = null
+	for b in _bits:
+		b[0].queue_free()
+	_bits.clear()
+	_last_us = 0
+	_slow_t = -1.5
+	_fight_k = 0.0
+	_yaw = sim.pet.face + 0.25
+	_trauma = 0.0
+	_settle()
+	place.at(sim.hour)
+	_camera(1.0, 1.0)
+	_banner.add_theme_color_override("font_color", UI.ink())
+	_say("DAY %d" % sim.day, "", 2.0)
+	get_node("/root/Audio").set_intensity(0.0)
+	checkpoint()
+
+
+## Your person beside the pet, not on it.
+func _settle() -> void:
+	person.position = Map.push_out(sim.pet.at + Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * 1.3 - sim.pet.fwd() * 0.9, 0.3)
+	person.face = sim.pet.face
+	person.speed = 0.0
+
+
+# ---------------------------------------------------------------- the save: one file, written over as you go
+
+func checkpoint() -> bool:
+	_saved_ms = Time.get_ticks_msec()
+	if sim.over == "lost":
+		return not save_failed                 # the morning after is what gets kept
+	var s := Store.new()
+	s.path = forest_path
+	var since := Kept.now()
+	var ok := s.write({"forest": sim.to_dict()})
+	if ok:
+		kept.ask(forest_path, s.last_text, since)
+	s.free()
+	_note(ok)
+	return ok
+
+
+func _forget() -> bool:
+	return true
+
+
+func save_words() -> String:
+	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
+
+
+## Is there a Forest to come back to? (The title asks.)
+static func saved() -> bool:
+	var s := Store.new()
+	s.path = forest_path
+	var d := s.read()
+	s.free()
+	return d.get("forest") is Dictionary
+
+
+# ---------------------------------------------------------------- one frame
+
+func _process(dt: float) -> void:
+	super(dt)
+	if paused:
+		return
+	dt = minf(dt, 0.05)
+	if absf(sim.hour - _hour_drawn) > 0.05:
+		_hour_drawn = sim.hour
+		place.at(sim.hour)
+	var p: Variant = sim.pet
+	if sim.fighting():                              # out of the way, eyes on it
+		var off: Vector3 = (person.position - (p.at + sim.boar.at) * 0.5) * Vector3(1, 0, 1)
+		var spot: Vector3 = (p.at + sim.boar.at) * 0.5 + (off.normalized() if off.length() > 0.1 else Vector3.RIGHT) * 5.2
+		person.follow(spot, sim.boar.at, 0.4, 4.2, dt)
+	else:
+		person.follow(p.at - p.fwd() * 0.4 + Vector3(cos(p.face), 0, -sin(p.face)) * 1.1, p.at + p.fwd() * 4.0, 0.7, 6.4, dt)
+	person.position = Map.push_out(person.position, 0.25)
+	var chest := Vector3(0, 0.7 + p.air, 0)
+	place.open_to(p.at + chest, sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest)
+	var foot := int(person._phase * 2.0)
+	if foot != _last_step and person.speed > 0.4:
+		_last_step = foot
+		_sfx("step_water" if Map.wet(person.position) else "step_grass", 1.0, -20.0)
+	_sleep_btn.visible = sim.can_sleep() and _sheet == null
+
+
+func _camera(k: float, dt: float) -> void:
+	if place == null or person == null:
+		return
+	var had := [_yaw, _focus, _dist]
+	super(k, dt)                                    # the fight's camera, worked out as if this were a fight
+	var fight := [_yaw, _focus, _dist, cam.v_offset, cam.fov]
+	_fight_k = move_toward(_fight_k, 1.0 if sim.fighting() and sim.over != "won" else 0.0, dt * 1.6)
+	var m := _fight_k * _fight_k * (3.0 - 2.0 * _fight_k)
+	# Walking about: behind the pet, low, swinging round slowly to where it's going.
+	var p: Variant = sim.pet
+	var off: float = wrapf(p.face - had[0], -PI, PI)
+	var push: float = clampf(p.vel.length() / 3.0, 0.0, 1.0) * clampf((PI - absf(off)) * 1.4, 0.0, 1.0)
+	var yaw: float = had[0] + clampf(off * 1.1, -1.5, 1.5) * push * dt
+	var focus: Vector3 = (had[1] as Vector3).lerp(p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8, k)
+	var dist: float = lerpf(had[2], 4.9, k * 0.5)
+	_yaw = lerp_angle(yaw, fight[0], m)
+	_focus = focus.lerp(fight[1], m)
+	_dist = lerpf(dist, fight[2], m)
+	var high := lerpf(0.23, cam_high, m)
+	cam.v_offset = lerpf(0.0, fight[3], m)
+	cam.fov = lerpf(50.0, fight[4], m)
+	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
+	_room = lerpf(_room, _clear(_focus, out, _dist), 1.0 - exp(-(14.0 if _clear(_focus, out, _dist) < _room else 3.0) * dt)) if dt < 1.0 else _clear(_focus, out, _dist)
+	cam.global_position = _focus + out * _room + _shoved
+	cam.global_position.y = maxf(cam.global_position.y, 0.35)
+	if m < 0.999:
+		cam.look_at(_focus, Vector3.UP)
+
+
+## How far the camera can stand back before a trunk is in the way.
+func _clear(from: Vector3, out: Vector3, want: float) -> float:
+	var flat := Vector2(out.x, out.z)
+	var way := flat.normalized()
+	var best := want
+	for t: Array in Map.trees():
+		var d := Vector2(t[0].x - from.x, t[0].z - from.z)
+		var along := d.dot(way)
+		if along > 0.6 and along < want * flat.length() + 0.5 and absf(d.cross(way)) < t[1] * 1.15 + 0.45:
+			best = minf(best, maxf(1.9, (along - t[1] - 0.25) / flat.length()))
+	return best
+
+
+# ---------------------------------------------------------------- the screen
+
+func _build_hud() -> void:
+	super()
+	_sleep_btn = UI.button("SLEEP TILL MORNING", _sleep)
+	_sleep_btn.anchor_left = 0.5
+	_sleep_btn.anchor_right = 0.5
+	_sleep_btn.offset_left = -170
+	_sleep_btn.offset_right = 170
+	_sleep_btn.offset_top = 96
+	_sleep_btn.offset_bottom = 168
+	_sleep_btn.visible = false
+	_hud.add_child(_sleep_btn)
+
+
+func _draw_bars() -> void:
+	if sim.fighting() or sim.over != "":
+		super()
+		return
+	var w := _bars.size.x
+	var pw := minf(230.0, w * 0.22)
+	if sim.pet.f.hp < sim.pet.f.max_hp:
+		_bar(Rect2(w - 20 - pw if pad.left else 20.0, 36, pw, 18), sim.pet.f.hp / sim.pet.f.max_hp, UI.key("good"), "YOUR PET")
+	_clock(Vector2(w * 0.5, 40))
+	if sim.hidden:
+		_word(_bars, "HIDDEN", Vector2(w * 0.5, 104), 22, UI.key("good"), 200)
+	# How sure the boar is, over its head: an eye that fills up.
+	if sim.notice > 0.02 and sim.boar_mood != "gone":
+		var at: Vector3 = sim.boar.at + Vector3(0, 1.75 * sim.t.boar_size, 0)
+		if not cam.is_position_behind(at):
+			var c := _bars.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(at)
+			c = Vector2(clampf(c.x, 60.0, w - 60.0), clampf(c.y, 96.0, _bars.size.y - 60.0))
+			_bars.draw_circle(c, 19, Color(0.05, 0.06, 0.09, 0.85))
+			_bars.draw_arc(c, 16, -PI / 2, -PI / 2 + TAU * sim.notice, 32, UI.key("warn") if sim.notice < 0.7 else UI.key("bad"), 6.0, true)
+			_word(_bars, "?" if sim.notice < 0.7 else "!", c + Vector2(0, 8), 22, Color.WHITE, 60)
+
+
+## The day as an arc with the sun or the moon on it, and which day it is.
+func _clock(c: Vector2) -> void:
+	var h: float = sim.hour
+	var dark: bool = sim.night()
+	var k: float = fposmod(h - (sim.DUSK if dark else sim.DAWN), 24.0) / ((24.0 - sim.DUSK + sim.DAWN) if dark else (sim.DUSK - sim.DAWN))
+	_bars.draw_arc(c + Vector2(0, 16), 34, PI, TAU, 32, Color(0.05, 0.06, 0.09, 0.85), 12.0, true)
+	_bars.draw_arc(c + Vector2(0, 16), 34, PI, PI + PI * k, 32, Color("8fa6e8") if dark else UI.ACCENT, 6.0, true)
+	var at := c + Vector2(0, 16) + Vector2.from_angle(PI + PI * k) * 34.0
+	_bars.draw_circle(at, 9, Color("dfe6ff") if dark else Color("ffd873"))
+	if dark:
+		_bars.draw_circle(at + Vector2(4, -3), 7, Color(0.05, 0.06, 0.09, 0.95))
+	_word(_bars, "DAY %d" % sim.day, c + Vector2(0, 22), 18, Color.WHITE, 120)
+
+
+func _react(e: Dictionary) -> void:
+	super(e)
+	match e.kind:
+		"noticed":
+			_say("WILD BOAR", "It saw you.", 1.6)
+			_enter_fight()
+		"ambush":
+			_say("AMBUSH", "It never saw you.", 1.8)
+			_banner.add_theme_color_override("font_color", UI.key("good"))
+			_enter_fight()
+		"heard":
+			_sfx("beast_grunt", 1.1, -6.0)
+			_cue("[boar grunts]")
+		"lost_you":
+			_say("IT LOST YOU", "", 1.6)
+			get_node("/root/Audio").set_intensity(0.0)
+			checkpoint()
+		"crash":
+			_say("INTO A TREE", "Now's your chance.", 1.6)
+			_sfx("beast_crack", 0.7)
+			_sfx("beast_thud", 0.7, 2.0)
+			add_trauma(0.8)
+			_dust(e.at, 16, 1.2)
+			get_node("/root/Feel").buzz(60)
+		"new_boar":
+			checkpoint()
+
+
+func _enter_fight() -> void:
+	if _banner.text != "AMBUSH":
+		_banner.add_theme_color_override("font_color", UI.ink())
+	_sfx("beast_roar")
+	get_node("/root/Audio").set_intensity(1.0)
+	add_trauma(0.35)
+
+
+# ---------------------------------------------------------------- after a fight
+
+func _card(won: bool, _n: Array) -> void:
+	pad.let_go()
+	_close_sheet()
+	_sheet = UI.sheet(_over_layer(), 660)
+	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	for line in Rules.story(sim.pet.f, sim.boar.f):
+		_sheet.add_child(UI.label(line, 22))
+	_sheet.add_child(UI.label("Another boar moves in at dawn." if won else "Your person carries it home.", 20, UI.DIM))
+	if won:
+		get_node("/root/Audio").sfx("level")
+		_sheet.add_child(UI.button("KEEP GOING", _walk_on, 88))
+	else:
+		_sheet.add_child(UI.button("WAKE UP AT HOME", _sleep, 88))
+	_sheet.add_child(UI.button("TITLE", leave))
+
+
+func _walk_on() -> void:
+	_close_sheet()
+	sim.walk_on()
+	checkpoint()
+
+
+## Home, dark, morning.
+func _sleep() -> void:
+	_close_sheet()
+	pad.let_go()
+	if _dark == null:
+		_dark = ColorRect.new()
+		_dark.color = Color(0.03, 0.03, 0.06)
+		_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_over_layer().add_child(_dark)
+	_dark.modulate.a = 1.0
+	sim.sleep()
+	for b in _bits:
+		b[0].queue_free()
+	_bits.clear()
+	_struck = null
+	_mo = 0.0
+	_fight_k = 0.0
+	_yaw = sim.pet.face + 0.25
+	_settle()
+	place.at(sim.hour)
+	_camera(1.0, 1.0)
+	_banner.add_theme_color_override("font_color", UI.ink())
+	_say("DAY %d" % sim.day, "", 2.0)
+	get_node("/root/Audio").set_intensity(0.0)
+	checkpoint()
+	var tw := create_tween()
+	tw.tween_property(_dark, "modulate:a", 0.0, 1.1)
+
+
+func leave() -> void:
+	if sim.over == "lost":                # you wake up at home either way
+		sim.sleep()
+	elif sim.over == "won":
+		sim.walk_on()
+	super()
+
+
+func pause(title: String = "PAUSED") -> void:
+	super(title)
+	if _sheet == null:
+		return
+	for b: Node in _sheet.find_children("*", "Button", true, false):
+		if b.text == "START OVER":         # nothing here is over: your days are kept
+			b.queue_free()
+
+
+func bug_state() -> String:
+	return "forest day %d %.1fh, boar %s, notice %.1f, " % [sim.day, sim.hour, sim.boar_mood, sim.notice] + super()

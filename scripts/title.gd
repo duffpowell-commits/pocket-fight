@@ -1,6 +1,6 @@
 extends Control
-## Title: FIGHT THE BOAR, SPEED TEST, BLENDED PET, the old monster maker (CONTINUE / NEW MONSTER), SETTINGS,
-## REPORT A BUG, version number.
+## Title: THE FOREST, FIGHT THE BOAR, BLENDED PET, SETTINGS, version number, and under MORE the speed test, the old monster maker
+## (CONTINUE / NEW MONSTER) and REPORT A BUG.
 ## Tap the version number 5 times for the dev menu (dev builds only).
 
 const UI = preload("res://scripts/ui.gd")
@@ -9,6 +9,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 
 const Brawl = preload("res://scripts/brawl.gd")
+const Forest = preload("res://scripts/forest.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 
 var _ver_taps := 0
@@ -62,20 +63,13 @@ func _build() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", UI.GAP)
 	add_child(col)
-	if ResourceLoader.exists("res://scenes/brawl.tscn"):
-		col.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn"), 88))
+	col.add_child(UI.button("BACK TO THE FOREST" if Forest.saved() else "THE FOREST", func(): get_node("/root/Loader").go("res://scenes/forest.tscn"), 88))
 	var grid := UI.columns()
 	col.add_child(grid)
-	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))
+	grid.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn")))
 	grid.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
-	var save: Node = get_node("/root/Save")
-	if save.exists():
-		var d: Dictionary = save.read()
-		var who := str((d.get("monster", {}) as Dictionary).get("name", "your monster")) if d.get("monster") is Dictionary else "your monster"
-		grid.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true)))
-	grid.add_child(UI.button("NEW MONSTER", func(): _play(false)))
 	grid.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
-	grid.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+	grid.add_child(UI.button("MORE", _more))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
 	ver.name = "Version"
 	ver.anchor_top = 1.0
@@ -94,6 +88,22 @@ func _build() -> void:
 	for sh in get_tree().get_nodes_in_group("sheet"):
 		if sh.get_parent() == self:
 			move_child(sh, -1)
+
+
+## What isn't the game itself: the speed test, the old monster maker, and telling us what broke.
+func _more() -> void:
+	var box := UI.sheet(self, 640)
+	var grid := UI.columns()
+	box.add_child(grid)
+	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))
+	grid.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+	var save: Node = get_node("/root/Save")
+	if save.exists():
+		var d: Dictionary = save.read()
+		var who := str((d.get("monster", {}) as Dictionary).get("name", "your monster")) if d.get("monster") is Dictionary else "your monster"
+		grid.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true)))
+	grid.add_child(UI.button("NEW MONSTER", func(): _play(false)))
+	box.add_child(UI.button("BACK", func(): UI.close_sheet(box)))
 
 
 func _play(resume: bool, sure: bool = false) -> void:

@@ -268,7 +268,6 @@ func _footing() -> void:
 	for s: Half in [pet, boar]:
 		if s.air < 0.1 and Map.wet(s.at) and _was.has(s):
 			s.at = (_was[s] as Vector3).lerp(s.at, t.wet_heavy if s == boar else t.wet_light)
-			s.vel *= t.wet_heavy if s == boar else t.wet_light
 
 
 func _fence(s: Half) -> bool:

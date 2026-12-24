@@ -15,6 +15,7 @@ var sun: DirectionalLight3D
 var fire: Node3D
 var low := false
 var _tufts: Array[ShaderMaterial] = []
+var _wood: Array[ShaderMaterial] = []            # trunks, leaves and their outlines: what can stand in the way
 
 
 func build(parent: Node3D, is_low: bool) -> void:
@@ -47,7 +48,7 @@ func _air(parent: Node3D) -> void:
 	env.ambient_light_color = Color("d8d6cc")
 	env.ambient_light_energy = 0.7
 	env.fog_enabled = true
-	env.fog_density = 0.012
+	env.fog_density = 0.008
 	env.fog_sky_affect = 0.1
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -73,8 +74,8 @@ func at(hour: float) -> void:
 	sun.light_energy = lerpf(a[2], b[2], k) * (1.85 if low else 1.0)
 	sky.sky_top_color = Color(a[3]).lerp(Color(b[3]), k)
 	sky.sky_horizon_color = Color(a[4]).lerp(Color(b[4]), k)
-	sky.ground_horizon_color = sky.sky_horizon_color.darkened(0.25)
-	sky.ground_bottom_color = sky.sky_top_color.darkened(0.3)
+	sky.ground_horizon_color = Color("5d6f35") * Color(a[5]).lerp(Color(b[5]), k)       # past the last tree it's still forest floor
+	sky.ground_bottom_color = sky.ground_horizon_color.darkened(0.3)
 	env.fog_light_color = sky.sky_horizon_color
 	var tint := Color(a[5]).lerp(Color(b[5]), k)
 	for m in _tufts:
@@ -149,8 +150,21 @@ func _trees(parent: Node3D) -> void:
 	trunk.height = 1.0
 	trunk.radial_segments = 8
 	trunk.rings = 1
-	_many(parent, trunk, trunks, Look.thing(Color("6b4c36"), 0.012))
-	_many(parent, _clump(), tops, Look.thing(Color.WHITE, 0.016))
+	for m: ShaderMaterial in [Look.thing(Color("543a2b"), 0.012), Look.thing(Color.WHITE, 0.016)]:
+		_wood.append(m)
+		_wood.append(m.next_pass)
+	_many(parent, trunk, trunks, _wood[0])
+	_many(parent, _clump(), tops, _wood[2])
+
+
+## Trees between the camera and these two open up.
+func open_to(a: Vector3, b: Vector3) -> void:
+	for m in _wood:
+		m.set_shader_parameter("see_a", a)
+		m.set_shader_parameter("see_b", b)
+		var ink := m.shader == Look.LINE                      # the outline sits behind the trunk: it goes a little sooner and all the way
+		m.set_shader_parameter("see_r", 1.25 if ink else 0.95)
+		m.set_shader_parameter("see_stop", -0.35 if ink else 0.45)
 
 
 ## A clump of leaves: a ball with a hand-cut edge.
