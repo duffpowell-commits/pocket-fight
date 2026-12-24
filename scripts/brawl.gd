@@ -18,7 +18,7 @@ const CANT_SAVE := "This fight can't be saved right now. Your phone may be full.
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
 ## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
 const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
-const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
+static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
 const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
@@ -122,6 +122,15 @@ static func saved_fight() -> Dictionary:
 	return d.get("fight") if d.get("fight") is Dictionary else {}
 
 
+## For tools that film or photograph a fight: everything goes to files of their own, so the player's fight and tally stay as they are.
+## Call it before the scene loads.
+static func pretend() -> void:
+	save_path = "user://pretend_fight.json"
+	tally_path = "user://pretend_tally.cfg"
+	for p: String in [save_path, tally_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
 static func forget_fight() -> bool:
 	var s := Store.new()
 	s.path = save_path
@@ -175,6 +184,9 @@ func _begin(from: Dictionary = {}) -> void:
 	_begun += 1
 	_mo = 0.0
 	_punch = 0.0
+	_up = 0.0                                 # nothing of the last fight's throw or blow is left in the camera
+	_shoved = Vector3.ZERO
+	_tilt = 1.0
 	_struck = null
 	Kept.show("fights", _begun)
 	for b in _bits:
@@ -184,9 +196,10 @@ func _begin(from: Dictionary = {}) -> void:
 	_slow_t = -1.5
 	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
 	_trauma = 0.0
+	_dist = cam_near + sim.pet.at.distance_to(sim.boar.at) * cam_gap
 	_camera(1.0, 0.0)
 	var c := ConfigFile.new()
-	c.load(TALLY)
+	c.load(tally_path)
 	var new_here := int(c.get_value("fights", "all", 0)) < 2        # said twice, then never again
 	_banner.add_theme_color_override("font_color", UI.ink())
 	_say("WILD BOAR", "Red ground? DODGE." if new_here else "", 3.0 if new_here else 1.4)
@@ -679,12 +692,12 @@ func _close_sheet() -> void:
 
 static func _tally(won: bool) -> Array:
 	var c := ConfigFile.new()
-	c.load(TALLY)
+	c.load(tally_path)
 	var n := int(c.get_value("fights", "all", 0)) + 1
 	var w := int(c.get_value("fights", "won", 0)) + (1 if won else 0)
 	c.set_value("fights", "all", n)
 	c.set_value("fights", "won", w)
-	c.save(TALLY)
+	c.save(tally_path)
 	return [n, w]
 
 

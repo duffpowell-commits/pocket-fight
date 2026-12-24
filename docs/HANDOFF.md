@@ -4,21 +4,18 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (2026-12-23, branch `duff/project-thread-cjb131`)
-- **Active again.** Duff locked the full game scope on Dec 22, 2026, in widescreen. This branch is the fight test: your pet
-  against one boar. Read docs/BOAR_FIGHT.md. Nothing merges to main without Duff's own yes: a merge puts out a public build.
-- Godot 4.8, widescreen (1280x720 base, UI canvas 960x540), GDScript, Compatibility renderer.
-- Title: FIGHT THE BOAR, SPEED TEST (two furred animals, FPS), BLENDED PET (look at the pet), the old monster maker.
-- The pet is `assets/pets/fso_owl` (fox, snake and owl), set in one place: `folder` in `scripts/pet_3d.gd`.
-- Dec 23, night: fixed the stick staying pushed into the next fight when it was let go over the result card (Codex, PR #12).
-- Next: Duff plays the test app. If the fight is fun, the Forest (scope doc, section 6). If not, only the fight gets worked on.
-- PR #11 (scope words in PITCH.md) is joined into this branch, so its words and this fight land together.
-- Kill dates from November have passed; new ones are Duff's call. PR #2 is the first prototype, superseded: Duff closes it.
+## Current state (2026-12-24, PR #16 on branch `duff/project-thread-cjb131`)
+- **Active.** Main has widescreen, Godot 4.8 and the boar fight with Duff's fox, snake and owl. A merge to main puts out a public dev build.
+- #16: bigger attacks (throws, bodies that give way, slow motion) and a rebuilt boar. `docs/BOAR_FIGHT.md`.
+- Duff locked the full game scope (Dec 22) and the art style (Dec 24), and said "Start putting the pieces together please". The order: #16, the
+  locked look, a playable Forest, scars and powers with the otter, the bat and Old Moss, then the pet maker and the quiz.
+- One open pull request at a time. Codex reviews the code, Vig plays it.
+- Title: FIGHT THE BOAR, SPEED TEST, BLENDED PET, the old monster maker.
+- The pet is `assets/pets/fso_owl`, set in one place: `folder` in `scripts/pet_3d.gd`. The boar is `assets/pets/boar`.
+- Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
 ## Waiting on Duff
-- His FPS number from SPEED TEST, and whether the boar fight is fun.
-- The `KEYSTONE_PASS` repo secret (docs/SIGNING.md). Until then CI signs with a throwaway key and a
-  properly signed build later needs an uninstall first.
+- His SPEED TEST card for the new look. (Dec 24, the old furred pet twice: 120 FPS on every level.) CI signs with the studio key now.
 
 ## If Duff keeps it: next steps, in order
 1. Studio mascot: the three-eyed fox is a rare cameo in every game, never a pal, never game-ruining;
@@ -41,6 +38,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-24 Claude: bigger attacks, a rebuilt boar, and the fixes from the second review of #16: restarts leave nothing behind, tools keep to
+  their own save, and tests for a pet hit while it is down, a save in mid-throw, strike distance and the boar's cost.
 - 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its own screen (WINGS, FUR). #14's branch is joined in, without its two other faces: Duff picked this one.
 - 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
 - 2026-12-23 Claude: Duff's pick: use the fox, snake and owl pet as it is, with the fur, and stop sculpting. A phone on LOW graphics
