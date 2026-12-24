@@ -1,5 +1,17 @@
 # Decisions (newest first)
 
+## 2026-12-24 (later): attacks you can feel, and a boar that looks like one
+- **Duff, Dec 24, 11:40 AM CT:** "I like where this is headed, animals still need some maintenance looks wise, I want more
+  dramatic and realistic attacks, and the players avatars should be visible too". Asked whether his avatar should walk with the
+  pet and stand by its fights: "Yes, add it" (11:41 AM). The avatar is in scope and not built; its look is still open.
+- **Bodies give way where they're hit** (a spring on the trunk, turn and neck in `scripts/beast.gd`). A tusk hook throws your pet
+  once over (`tossed`), a charge rolls it (`bowled`), and it can't be hit again until it's up. Heavy blows get slow motion and
+  the camera leans in. Every number has a slider.
+- **The white flash is down by half.** Painting the whole animal white is what made a hit look fake.
+- **The boar was built again:** straight pig legs on split hooves with a heel joint, a flat snout, a thin tail with a tassel and a
+  grizzled coat. Shaped by hand, no photo yet. Its hit spots were measured again on the new body.
+- **A dive stays on screen**, and dives and strikes are aimed from where the paws and the neck really are.
+
 ## 2026-12-24: the pet Duff picked goes into the boar fight
 - **Duff, Dec 23:** use the fox, snake and owl pet as it is, with the fur (9:04 PM CT). Asked which pet goes in the fight:
   "The last one" (10:35 PM). That is ab4c9ee, pull request #14. The snake-tail version stays saved.

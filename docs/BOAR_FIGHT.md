@@ -36,7 +36,7 @@ A blow lands where you see it: hits are tested between the real bones of both an
 strike turns and stretches the neck until the teeth are on the part (`_reach` in `pet_3d.gd`).
 
 ## Balance, by the bot (12 seeded fights each, `tools/brawl_bot.gd`)
-Reads every tell: wins 12 of 12, 31 s a fight. Dodges about half: 6 of 12. Only mashes BITE: 0 of 12.
+Reads every tell: wins 12 of 12, 32 s a fight. Dodges about half: 9 of 12. Only mashes BITE: 0 of 12.
 These are a bot's numbers. No person has played it on a phone yet.
 
 ## What the fight needs from a pet

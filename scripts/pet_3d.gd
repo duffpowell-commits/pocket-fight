@@ -49,6 +49,7 @@ var reach_for: Variant = null     # a point in the world the mouth must get to: 
 var reach_k := 0.0               # 0 not at all, 1 all the way
 var reach_most := 0.4            # how much longer the neck may get for it
 var run := 0.0                   # 0 walk, 1 full gallop: longer steps, pairs of feet together
+var paw := {}                    # leg name -> how far that one foot is from where the walk wants it
 var limp := {}                   # leg name -> 0..1, how much that foot stays off the ground
 
 var look: Variant = null
@@ -374,7 +375,7 @@ func _leg(l: String, g: float) -> void:
 		lift = sin(s * PI)
 		curl = sin(minf(1.0, s * 1.25) * PI)
 	var off: float = limp.get(l, 0.0)
-	var foot := ft + Vector3(0, maxf(lift * step_height * g * (1.0 + run), off * 0.10), along * _step() * g * (1.0 - off * 0.7)) + ch3("front" if l[0] == "F" else "hind")
+	var foot := ft + Vector3(0, maxf(lift * step_height * g * (1.0 + run), off * 0.10), along * _step() * g * (1.0 - off * 0.7)) + ch3("front" if l[0] == "F" else "hind") + (paw.get(l, Vector3.ZERO) as Vector3)
 	if ch3("splay").x != 0.0:                                 # feet apart: a braced, wide stance
 		foot.x += signf(ft.x) * ch3("splay").x
 	var fold := curl * g * (0.75 if l[0] == "F" else 0.55)

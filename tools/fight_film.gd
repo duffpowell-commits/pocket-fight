@@ -14,6 +14,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(o["out"])
 	await process_frame
 	root.get_node("Settings").values["tier"] = 0
+	load("res://scripts/brawl.gd").pretend()                     # its own save: never the player's
 	change_scene_to_file("res://scenes/brawl.tscn")
 	for i in 3: await process_frame
 	var g := current_scene
