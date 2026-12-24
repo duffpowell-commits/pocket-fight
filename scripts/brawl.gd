@@ -295,7 +295,7 @@ func _draw_bars() -> void:
 		var gone: bool = sim.boar.f.broken(part)
 		_bars.draw_rect(r, Color(0.08, 0.09, 0.13, 0.82))
 		if not gone:
-			_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
+			_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
 		_bars.draw_rect(r, UI.key("bad") if gone else Color(1, 1, 1, 0.35), false, 2.0)
 		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(1, 1, 1, 0.55) if gone else Color.WHITE, cw)
 		if gone:
@@ -308,8 +308,13 @@ func _draw_bars() -> void:
 
 func _bar(r: Rect2, k: float, c: Color, title: String) -> void:
 	_bars.draw_rect(r.grow(3), Color(0.05, 0.06, 0.09, 0.85))
-	_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), c)
+	_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), c)
 	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 20, Color.WHITE, r.size.x)
+
+
+## An empty bar means down, and nothing else does: the last sliver of health still shows.
+static func bar_width(k: float, full: float) -> float:
+	return 0.0 if k <= 0.0 else clampf(full * k, minf(6.0, full), full)
 
 
 func _word(on: Control, text: String, at: Vector2, base: int, c: Color, room: float) -> void:
