@@ -11,8 +11,10 @@ const Meadow = preload("res://scripts/meadow.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
+const Kept = preload("res://scripts/kept.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
+const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
@@ -33,6 +35,8 @@ var pad: Pad
 var cam: Camera3D
 var paused := false
 var _since_save := 0.0
+var kept := Kept.new()
+var _save_line: Label
 var save_failed := false           # the last try to save didn't work
 var no_finger_dev_menu := true   # three fingers down is normal in a fight (debug_menu.gd)
 var seed_ := 0
@@ -125,6 +129,8 @@ func checkpoint() -> bool:
 	var s := Store.new()
 	s.path = save_path
 	var ok := s.write({"fight": sim.to_dict()})
+	if ok:
+		kept.ask(save_path, s.last_text)
 	s.free()
 	if not ok and not save_failed:
 		get_node("/root/Telemetry").event("save_failed", {"where": "boar_fight"})
@@ -303,9 +309,12 @@ func press(move: String) -> void:
 
 
 func _process(dt: float) -> void:
+	_since_save += dt                             # real seconds: a slow phone saves as often as a fast one
 	dt = minf(dt, 0.05)
 	if paused:
 		pad.let_go()
+		if _save_line != null:
+			_save_line.text = save_words()
 		return
 	_t += dt
 	_keep_up()
@@ -322,7 +331,6 @@ func _process(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
-	_since_save += dt
 	if _since_save > SAVE_EVERY and sim.over == "":
 		checkpoint()
 	_steps(dt)
@@ -584,6 +592,7 @@ func _over_layer() -> CanvasLayer:
 func _close_sheet() -> void:
 	UI.close_sheet(_sheet)
 	_sheet = null
+	_save_line = null
 
 
 static func _tally(won: bool) -> Array:
@@ -691,8 +700,8 @@ func pause(title: String = "PAUSED") -> void:
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 640)
 	_sheet.add_child(UI.label(title, 30, UI.ACCENT))
-	if save_failed:
-		_sheet.add_child(UI.label(CANT_SAVE, 20))
+	_save_line = UI.label(save_words(), 20)
+	_sheet.add_child(_save_line)
 	_sheet.add_child(UI.button("RESUME", resume, 88))
 	var g := UI.columns()
 	g.add_child(UI.button("START OVER", func():
@@ -706,6 +715,11 @@ func pause(title: String = "PAUSED") -> void:
 			dm.open_tune()))
 	g.add_child(UI.button("TITLE", leave))
 	_sheet.add_child(g)
+
+
+## What the pause card says about the save. "Saved." only once it would survive the app or the tab being killed.
+func save_words() -> String:
+	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
 
 
 func resume() -> void:

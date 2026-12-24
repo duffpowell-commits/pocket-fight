@@ -9,10 +9,14 @@ extends Node
 
 const VERSION := 1
 var path := "user://run.json"
+## A browser copies files to its storage a moment later, and trips over one that vanished in between: the copy fails and the
+## old save comes back next time. So there an ended save is emptied, not removed. An empty file counts as no save.
+var empties := OS.has_feature("web")
+var last_text := ""                 # what the last good write() put in the file
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) and not FileAccess.get_file_as_bytes(path).is_empty()
 
 
 ## Returns false, and leaves the last good save alone, if anything goes wrong on the way.
@@ -37,7 +41,9 @@ func write(state: Dictionary) -> bool:
 	if err != OK:
 		push_warning("save failed: %s" % error_string(err))
 		_drop(tmp)
-	return err == OK
+		return false
+	last_text = text
+	return true
 
 
 func _put(f: FileAccess, text: String) -> bool:
@@ -67,8 +73,14 @@ func read() -> Dictionary:
 
 
 func clear() -> void:
-	if exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if not FileAccess.file_exists(path):
+		return
+	if empties:
+		var f := FileAccess.open(path, FileAccess.WRITE)      # opening it to write empties it, and tells the browser to copy it
+		if f != null:
+			f.close()
+			return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.
