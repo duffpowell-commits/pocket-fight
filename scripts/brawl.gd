@@ -653,6 +653,7 @@ func _over(won: bool) -> void:
 func _card(won: bool, n: Array) -> void:
 	pad.let_go()                         # the next fight starts still, even if a thumb never left the glass
 	_close_sheet()
+	Kept.show("over", "won" if won else "lost")
 	_sheet = UI.sheet(_over_layer(), 660)
 	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
