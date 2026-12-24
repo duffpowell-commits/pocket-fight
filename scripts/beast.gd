@@ -27,6 +27,10 @@ const MOVES := {
 	"hurt": {"live": {"body": Vector3(0, -0.05, 0.14), "arch": 0.10, "roll": 0.12, "neck": Vector3(0.6, 0.5, 0.2), "flat": 0.8}},
 	"stun": {"live": {"body": Vector3(0, -0.16, 0), "roll": 0.10, "neck": Vector3(-0.45, 0.2, 0.3), "head": Vector3(0, 0, 0.25), "tail": -0.8, "flat": 0.9, "splay": Vector3(0.07, 0, 0)}},
 	"down": {"live": {"body": Vector3(0, -0.30, 0), "roll": 1.25, "neck": Vector3(-0.5, 0, 0.3), "head": Vector3(-0.3, 0, 0), "tail": -1.5, "flat": 0.9}},
+	"graze": {"live": {"neck": Vector3(-1.05, 0, 0), "head": Vector3(0.25, 0, 0), "body": Vector3(0, -0.03, 0)}},
+	"doze": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.35, 0.15), "head": Vector3(-0.15, 0, 0.1), "flat": 0.8, "tail": -0.8, "front": Vector3(0, 0.02, -0.14), "hind": Vector3(0, 0.02, 0.10)}},
+	"creep": {"live": {"body": Vector3(0, -0.15, 0), "neck": Vector3(-0.35, 0, 0), "head": Vector3(0.25, 0, 0), "flat": 0.9, "tail": -0.3}},
+	"alert": {"live": {"body": Vector3(0, 0.02, 0.05), "neck": Vector3(0.30, 0, 0), "head": Vector3(0.05, 0, 0), "flat": -0.2}},
 	"win": {"live": {"body": Vector3(0, 0.02, 0.04), "pitch": 0.12, "neck": Vector3(0.8, 0, 0), "head": Vector3(0.5, 0, 0), "tail": 2.2}},
 }
 ## Moves whose teeth go exactly where they're aimed: move -> how much longer the neck may get.
@@ -70,6 +74,7 @@ var move := ""                   # what it's doing; "" = just standing or walkin
 var phase := "rest"              # tell / live / rest
 var air := 0.0                   # how high the whole animal is off the ground
 var side := 1.0                  # which way this bite or hook swings
+var mood := ""                   # how it stands when it isn't in a move: "" ready, or graze, doze, creep, alert
 var shown_broken := {}           # part -> true once it shows
 var flash := 0.0
 var raw := Vector3.ZERO          # legs, neck, claws or snout: 1 = the skin there is raw
@@ -212,7 +217,9 @@ func _blend(dt: float) -> void:
 	var want: Dictionary = {}
 	if move != "" and phase != "rest" and MOVES.has(move):
 		want = MOVES[move].get(phase, {})
-	var k := 1.0 - exp(-SNAP[phase if want.size() > 0 else "rest"] * dt)
+	elif move == "" and mood != "":
+		want = MOVES[mood]["live"]
+	var k := 1.0 - exp(-(SNAP[phase if want.size() > 0 else "rest"] if move != "" else (4.0 if mood != "" else SNAP["rest"])) * dt)
 	var keys := pose.keys()
 	for c: String in want:
 		if not c in keys:

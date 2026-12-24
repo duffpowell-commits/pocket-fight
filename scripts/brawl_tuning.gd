@@ -21,6 +21,9 @@ const TUNE := {
 	"spring_off": [0.0, 2.5],
 	"toss_time": [0.3, 1.5], "toss_high": [0.0, 2.0], "bowl_time": [0.3, 1.5], "bowl_high": [0.0, 1.0], "knock_far": [0.0, 6.0], "bite_hold": [0.0, 0.4],
 	"freeze_hit": [0.0, 0.3], "freeze_break": [0.0, 0.6], "buffer": [0.0, 0.6], "ground": [4.0, 20.0],
+	"forest_edge": [15.0, 40.0], "roam_run": [1.0, 2.0], "creep_at": [0.1, 0.95], "see_far": [3.0, 18.0], "see_asleep": [0.3, 4.0], "hear_near": [0.5, 6.0],
+	"notice_secs": [0.2, 4.0], "lose_far": [6.0, 25.0], "lose_secs": [1.0, 12.0], "ambush_dmg": [0.0, 60.0], "ambush_stun": [0.0, 3.0], "crash_stun": [0.0, 4.0],
+	"wet_heavy": [0.2, 1.0], "wet_light": [0.3, 1.0], "day_minutes": [1.0, 30.0], "boar_stroll": [0.2, 2.0],
 }
 
 var pet_hp := 72.0
@@ -132,3 +135,21 @@ func _ready() -> void:
 func n(who: String, move: String, what: String) -> float:
 	var v: Variant = get("%s_%s_%s" % [who, move, what])
 	return v if v != null else 0.0
+
+# The Forest (forest_sim.gd).
+var forest_edge := 27.0          # how far from the middle anyone can go
+var roam_run := 1.45             # out of a fight you run this much faster
+var creep_at := 0.62             # push the stick less than this and you creep: tall grass hides a creeping pet
+var see_far := 9.5               # the boar sees you this far ahead of it...
+var see_asleep := 1.3            # ...and feels you this close when it sleeps
+var hear_near := 2.6             # and hears you this close, whichever way it looks, unless you creep
+var notice_secs := 1.1           # how long it needs to be sure, at arm's length; twice that far off
+var lose_far := 13.0             # get this far away, or hide in the grass...
+var lose_secs := 4.5             # ...for this long, and it gives up
+var ambush_dmg := 26.0           # a first blow it never saw coming does this much more
+var ambush_stun := 1.3
+var crash_stun := 1.9            # a charge that ends in a tree
+var wet_heavy := 0.45            # the stream slows the boar to this
+var wet_light := 0.80            # and your pet to this
+var day_minutes := 8.0           # one day and one night
+var boar_stroll := 0.75
