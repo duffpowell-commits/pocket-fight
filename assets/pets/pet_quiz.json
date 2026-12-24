@@ -1,0 +1,933 @@
+{
+ "_note": "The narrator's interview. Every line is a draft waiting for a writing review.",
+ "traits": [
+  "bold",
+  "patient",
+  "crew",
+  "sly",
+  "kind",
+  "loud",
+  "stubborn",
+  "notice"
+ ],
+ "fixed": [
+  {
+   "lead": "We’ll start with an easy one.",
+   "ask": "Your friend shows you their new tattoo. It’s spelled wrong.",
+   "seen": false,
+   "answers": [
+    { "text": "Tell them. Better me than a stranger.", "because": "you told them about the tattoo", "traits": { "bold": 2, "sly": -2, "crew": 1 }
+    },
+    { "text": "“I love it.” Then find someone who can fix it.", "because": "you said you loved the tattoo, then went looking for someone to fix it", "traits": { "kind": 2, "sly": 1.5, "crew": 0.5 }
+    },
+    { "text": "Say nothing. See how long it takes.", "because": "you said nothing about the tattoo and waited", "traits": { "patient": 2, "notice": 1, "kind": -1.5, "bold": -1 }
+    },
+    { "text": "“Wait, is that the joke?”", "because": "you gave them a way out of the tattoo", "traits": { "loud": 1, "patient": -2, "stubborn": -1.5, "notice": 0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "Everything has a night version.",
+   "ask": "It’s 2 a.m. Something falls over in your kitchen.",
+   "seen": false,
+   "answers": [
+    { "text": "I was already awake. I heard it before it fell.", "because": "you heard it before it fell", "traits": { "notice": 2.5, "bold": -1 }
+    },
+    { "text": "Go look. Leave the light off.", "because": "you went to look and left the light off", "traits": { "sly": 1.5, "bold": 1.5, "loud": -2, "crew": -0.5 }
+    },
+    { "text": "Stomp in loud, so it knows I’m coming.", "because": "you stomped into the kitchen on purpose", "traits": { "loud": 2.5, "bold": 1.5, "sly": -1.5 }
+    },
+    { "text": "It’ll still be on the floor in the morning.", "because": "you went back to sleep", "traits": { "notice": -2.5, "patient": 1.5, "stubborn": 1 }
+    }
+   ]
+  },
+  {
+   "lead": "I’ve watched two hippos have this exact problem.",
+   "ask": "You’re winning a board game and your friend is getting mad about it.",
+   "seen": false,
+   "answers": [
+    { "text": "Finish it fast. That’s the kind thing to do.", "because": "you called winning fast a kindness", "traits": { "bold": 1.5, "kind": -2, "patient": -1.5 }
+    },
+    { "text": "Start losing, and make it look real.", "because": "you threw the game and nobody noticed", "traits": { "sly": 2, "kind": 2, "stubborn": -1.5 }
+    },
+    { "text": "Same speed. It’s a board game.", "because": "you didn’t change your pace for anybody", "traits": { "stubborn": 2.5, "patient": 1, "crew": -1 }
+    },
+    { "text": "“Who wants food?”", "because": "you fixed the mood with food", "traits": { "crew": 2, "kind": 1.5, "loud": 1, "stubborn": -0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "Look at the lens for this one, not at me.",
+   "ask": "What do people get wrong when they first meet you?",
+   "seen": true,
+   "answers": [
+    { "text": "They think I’m mad. That’s my face.", "because": "people think you’re mad and it’s only your face", "traits": { "stubborn": 1, "loud": -1, "crew": -1.5, "patient": 1 }
+    },
+    { "text": "They think they can push me. That lasts a day.", "because": "people think they can push you, for about a day", "traits": { "kind": 1.5, "stubborn": 2, "loud": -1 }
+    },
+    { "text": "They think I’m kidding.", "because": "people think you’re kidding", "traits": { "loud": 2, "sly": 1.5, "crew": 1, "patient": -1 }
+    },
+    { "text": "They think I didn’t notice.", "because": "people think you didn’t notice", "traits": { "notice": 2.5, "loud": -1, "sly": 0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "This one isn’t about me.",
+   "ask": "Someone takes the credit for your work, in front of everyone.",
+   "seen": false,
+   "answers": [
+    { "text": "Ask them one question about it. Only one.", "because": "you needed only one question", "traits": { "sly": 2, "notice": 1.5, "bold": 0.5 }
+    },
+    { "text": "“That was mine.” Right there.", "because": "you said “that was mine” out loud", "traits": { "bold": 2.5, "loud": 1.5, "sly": -2 }
+    },
+    { "text": "Let them. It’ll break, and only I can fix it.", "because": "you let them have the credit, and the problem that comes with it", "traits": { "patient": 2.5, "kind": -1.5, "crew": -1.5 }
+    },
+    { "text": "I don’t have to. My friends are already loud.", "because": "your friends got loud before you did", "traits": { "crew": 3, "kind": 0.5, "bold": -0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "Picture a watering hole.",
+   "ask": "You’re at a party and you only know the host.",
+   "seen": true,
+   "answers": [
+    { "text": "Find the dog. Stay with the dog.", "because": "you spent the party with the dog", "traits": { "kind": 2.5, "loud": -1.5, "bold": -1 }
+    },
+    { "text": "An hour later I know three secrets.", "because": "you left the party with three secrets", "traits": { "notice": 1.5, "sly": 2, "crew": 1 }
+    },
+    { "text": "Sit down at the loudest table.", "because": "you sat down at the loudest table", "traits": { "loud": 2.5, "crew": 1, "bold": 1, "notice": -1 }
+    },
+    { "text": "Leave without telling anyone. Great party.", "because": "you left the party and told nobody", "traits": { "crew": -2.5, "loud": -1.5, "stubborn": 0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "We now come to the food.",
+   "ask": "One slice of pizza left. Everyone is being polite.",
+   "seen": false,
+   "answers": [
+    { "text": "Not anymore.", "because": "you ended the pizza problem", "traits": { "bold": 2, "patient": -2, "kind": -1 }
+    },
+    { "text": "Cut it into tiny, fair pieces.", "because": "you cut one slice into fair pieces", "traits": { "kind": 1.5, "crew": 2, "sly": -1 }
+    },
+    { "text": "“Is that a spider?”", "because": "you invented a spider for one slice of pizza", "traits": { "sly": 2.5, "loud": 1.5, "patient": -1 }
+    },
+    { "text": "Wait. They’ll all give up.", "because": "you outwaited the whole table for one slice", "traits": { "patient": 2.5, "stubborn": 1.5 }
+    }
+   ]
+  }
+ ],
+ "bank": [
+  {
+   "lead": "I want to be sure about something.",
+   "ask": "You’re driving with friends, and you’re lost.",
+   "seen": false,
+   "answers": [
+    { "text": "Keep going. Every road ends somewhere.", "because": "you kept driving, because every road ends somewhere", "traits": { "stubborn": 2.5, "bold": 1, "notice": -1 }
+    },
+    { "text": "Pull over and ask a stranger.", "because": "you pulled over and asked a stranger", "traits": { "crew": 1.5, "stubborn": -2.5, "bold": 0.5 }
+    },
+    { "text": "I’ve known for ten minutes. Nobody asked.", "because": "you knew you were lost for ten minutes and didn’t say", "traits": { "notice": 2.5, "patient": 1.5, "kind": -0.5 }
+    },
+    { "text": "Call it the scenic route.", "because": "you called being lost the scenic route", "traits": { "sly": 1.5, "loud": 2, "kind": 1 }
+    }
+   ]
+  },
+  {
+   "lead": "Animals settle this one with their teeth.",
+   "ask": "Someone is parked in your spot.",
+   "seen": false,
+   "answers": [
+    { "text": "Park right behind them.", "because": "you parked them in", "traits": { "bold": 2.5, "kind": -2, "stubborn": 1 }
+    },
+    { "text": "Leave a note. A very nice note.", "because": "you left a very nice note", "traits": { "sly": 2, "loud": -1.5, "kind": 0.5 }
+    },
+    { "text": "Park somewhere else. Remember the car.", "because": "you parked somewhere else and remembered the car", "traits": { "patient": 2, "notice": 1.5, "kind": -1.5 }
+    },
+    { "text": "It’s a spot.", "because": "you decided a parking spot is a parking spot", "traits": { "stubborn": -2, "kind": 1.5, "notice": -1 }
+    }
+   ]
+  },
+  {
+   "lead": "This happened to us once, in a cave.",
+   "ask": "The power goes out in the middle of a party.",
+   "seen": false,
+   "answers": [
+    { "text": "Find the breaker in the dark.", "because": "you went to find the breaker in the dark", "traits": { "bold": 2, "notice": 1, "crew": -1 }
+    },
+    { "text": "Start a ghost story.", "because": "you started a ghost story in the dark", "traits": { "loud": 2.5, "crew": 1.5 }
+    },
+    { "text": "Stay exactly where I am.", "because": "you stayed exactly where you were in the dark", "traits": { "patient": 2, "bold": -1.5, "stubborn": 1.5 }
+    },
+    { "text": "Count everyone.", "because": "you counted everyone in the dark", "traits": { "crew": 2, "kind": 2, "notice": 1 }
+    }
+   ]
+  },
+  {
+   "lead": "Eye contact matters in my work.",
+   "ask": "A kid on the bus won’t stop staring at you.",
+   "seen": false,
+   "answers": [
+    { "text": "Stare back until one of us wins.", "because": "you stared back at a kid until someone won", "traits": { "stubborn": 2.5, "bold": 1, "kind": -1 }
+    },
+    { "text": "Do the face.", "because": "you did the face", "traits": { "loud": 2, "kind": 2 }
+    },
+    { "text": "Look out the window.", "because": "you looked out the window", "traits": { "loud": -2, "crew": -1.5, "bold": -1 }
+    },
+    { "text": "Wait till they look away. Then stare.", "because": "you waited till the kid looked away, then stared", "traits": { "sly": 2, "patient": 1.5, "notice": 0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "You can tell a lot by how something lifts.",
+   "ask": "A couch has to go up four flights of stairs.",
+   "seen": false,
+   "answers": [
+    { "text": "Take the heavy end.", "because": "you took the heavy end of the couch", "traits": { "bold": 1, "kind": 1.5, "sly": -2, "stubborn": 1 }
+    },
+    { "text": "Call five people.", "because": "you called five people about a couch", "traits": { "crew": 2.5, "loud": 1 }
+    },
+    { "text": "Take the legs off first.", "because": "you took the legs off the couch first", "traits": { "notice": 2, "sly": 1, "patient": 1 }
+    },
+    { "text": "The couch lives down here now.", "because": "you let the couch live downstairs", "traits": { "stubborn": 1, "notice": -2, "bold": -1, "patient": 0.5 }
+    }
+   ]
+  },
+  {
+   "lead": "Nobody asked me either.",
+   "ask": "Your best friend is about to buy a terrible boat.",
+   "seen": false,
+   "answers": [
+    { "text": "Say it once. Say it clearly.", "because": "you said it once about the boat, clearly", "traits": { "bold": 2, "sly": -2, "loud": -0.5 }
+    },
+    { "text": "Take them for a ride in it first.", "because": "you let the boat make the argument", "traits": { "sly": 2.5, "patient": 1.5 }
+    },
+    { "text": "Learn to fix boats.", "because": "you learned to fix boats for somebody else’s boat", "traits": { "kind": 2.5, "crew": 1.5, "patient": 1 }
+    },
+    { "text": "Buy half of it.", "because": "you bought half of a terrible boat", "traits": { "crew": 1.5, "notice": -2, "loud": 1, "patient": -1 }
+    }
+   ]
+  },
+  {
+   "lead": "Stay calm for this one.",
+   "ask": "There’s a wasp in the car, and you’re driving.",
+   "seen": false,
+   "answers": [
+    { "text": "It’s a passenger now.", "because": "you gave the wasp a ride", "traits": { "notice": -1.5, "stubborn": 1, "kind": 1.5, "patient": 1 }
+    },
+    { "text": "Pull over. Everybody out.", "because": "you got everybody out of the car", "traits": { "crew": 2, "bold": -1.5, "loud": 1 }
+    },
+    { "text": "Window down. Don’t move.", "because": "you put the window down and didn’t move", "traits": { "patient": 2, "sly": 1, "loud": -1.5, "notice": 1 }
+    },
+    { "text": "One hand on the wheel. One shoe.", "because": "you went after a wasp with one shoe", "traits": { "bold": 2.5, "patient": -2, "kind": -1 }
+    }
+   ]
+  },
+  {
+   "lead": "I’m told this one is common.",
+   "ask": "You find a door in your house that you’ve never noticed.",
+   "seen": false,
+   "answers": [
+    { "text": "Open it.", "because": "you opened the door", "traits": { "bold": 2.5, "patient": -1.5, "notice": -0.5 }
+    },
+    { "text": "Put a chair against it.", "because": "you put a chair against the door", "traits": { "bold": -2, "stubborn": 2, "notice": 1 }
+    },
+    { "text": "Knock.", "because": "you knocked on the door first", "traits": { "kind": 2, "sly": -0.5, "crew": 1, "stubborn": -1 }
+    },
+    { "text": "Tell nobody.", "because": "you told nobody about the door", "traits": { "sly": 1.5, "crew": -2.5, "loud": -1 }
+    }
+   ]
+  },
+  {
+   "lead": "Every species has one of these.",
+   "ask": "Karaoke. They’ve just called your name.",
+   "seen": false,
+   "answers": [
+    { "text": "I’m already on the table.", "because": "you were already on the table", "traits": { "loud": 3, "bold": 1.5, "patient": -0.5 }
+    },
+    { "text": "I signed up my friend. Under my name.", "because": "you signed your friend up under your name", "traits": { "sly": 2.5, "kind": -1, "crew": 0.5 }
+    },
+    { "text": "One song. Do it right. Sit down.", "because": "you sang one song, did it right and sat down", "traits": { "stubborn": 1.5, "patient": 1, "crew": -1.5, "loud": 0.5 }
+    },
+    { "text": "Only if everybody comes up.", "because": "you brought everybody up with you", "traits": { "crew": 2.5, "kind": 1, "bold": -1 }
+    }
+   ]
+  },
+  {
+   "lead": "We see this at every river.",
+   "ask": "People start lining up behind you. You don’t know what for.",
+   "seen": false,
+   "answers": [
+    { "text": "Stay put. I’m first.", "because": "you stayed first in a line for nothing", "traits": { "stubborn": 2, "loud": 1, "bold": 1, "kind": -1 }
+    },
+    { "text": "Ask what we’re waiting for.", "because": "you asked what the line was for", "traits": { "sly": -2, "crew": 1.5, "patient": -1.5 }
+    },
+    { "text": "Step out. Watch it keep going.", "because": "you stepped out and watched the line keep going", "traits": { "sly": 1.5, "notice": 2, "crew": -1.5 }
+    },
+    { "text": "Let someone go ahead of me.", "because": "you let someone go ahead of you", "traits": { "kind": 2.5, "stubborn": -2, "bold": -0.5 }
+    }
+   ]
+  }
+ ],
+ "gate": {
+  "lead": "Last one. Take your time.",
+  "ask": "A gate has been open all night. The animal behind it hasn’t left.",
+  "seen": false,
+  "answers": [
+   {
+    "text": "Open all the other gates too.",
+    "because": "you opened all the other gates too",
+    "traits": { "bold": 1.5, "loud": 1, "crew": 1, "stubborn": 1
+    }
+   },
+   {
+    "text": "Shut it again. It’s warm in there.",
+    "because": "you shut the gate again, because it was warm in there",
+    "traits": { "bold": -2.5, "kind": 1, "stubborn": 1
+    }
+   },
+   {
+    "text": "Walk out first. See if it follows.",
+    "because": "you walked out first, to see if it followed",
+    "traits": { "bold": 1, "sly": 1, "stubborn": -2, "notice": -0.5
+    }
+   },
+   {
+    "text": "Leave it open. Sit down. Wait.",
+    "because": "you left the gate open, sat down and waited",
+    "traits": { "patient": 2.5, "kind": 1, "loud": -1, "stubborn": -0.5
+    }
+   }
+  ]
+ },
+ "notes": {
+  "bold": [
+   "Walks toward the noise.",
+   "Knows where the exits are."
+  ],
+  "patient": [
+   "Can wait longer than I can.",
+   "Had answered before I finished asking."
+  ],
+  "crew": [
+   "Says “we” a lot.",
+   "Came alone. Will leave alone."
+  ],
+  "sly": [
+   "Answered a different question than I asked.",
+   "Means exactly what comes out."
+  ],
+  "kind": [
+   "Asked if I’d eaten.",
+   "Did not ask if I’d eaten."
+  ],
+  "loud": [
+   "Didn’t need the microphone.",
+   "I had to turn the microphone up."
+  ],
+  "stubborn": [
+   "I tried to change the subject. No.",
+   "Changed seats twice. Both were better."
+  ],
+  "notice": [
+   "Counted the lights in here.",
+   "Didn’t see the camera until question four."
+  ]
+ },
+ "tuned": {
+  "sd": [
+   3.118,
+   3.196,
+   3.127,
+   3.199,
+   3.015,
+   3.183,
+   2.734,
+   2.684
+  ],
+  "bias": {
+   "fox": -0.157,
+   "wolf": 0.409,
+   "cat": -0.0942,
+   "bear": 0.089,
+   "rabbit": 0.0114,
+   "raccoon": -0.0014,
+   "hyena": -0.0686,
+   "porcupine": 0.019,
+   "zebra": 0.2179,
+   "deer": -0.0547,
+   "goat": 0.108,
+   "boar": -0.3709,
+   "rhino": -0.05,
+   "elephant": 0.1985,
+   "giraffe": 0.043,
+   "bison": 0.1624,
+   "owl": -0.067,
+   "eagle": 0.1133,
+   "vulture": 0.0242,
+   "toucan": -0.2625,
+   "peacock": -0.1002,
+   "bat": -0.0552,
+   "penguin": 0.0454,
+   "cassowary": 0.2253,
+   "shark": -0.2916,
+   "orca": 0.2856,
+   "octopus": -0.0315,
+   "manta": -0.0826,
+   "walrus": -0.0469,
+   "lionfish": 0.1813,
+   "eel": -0.0554,
+   "shrimp": -0.1459,
+   "snake": 0.2309,
+   "croc": -0.1073,
+   "turtle": -0.3022,
+   "chameleon": 0.0674,
+   "frilled": 0.0406,
+   "frog": -0.2369,
+   "salamander": 0.0574,
+   "thorny": 0.1448,
+   "beetle": 0.0436,
+   "moth": 0.1588,
+   "butterfly": -0.1061,
+   "mantis": 0.007,
+   "scorpion": -0.4016,
+   "spider": 0.2436,
+   "centipede": -0.1102,
+   "bee": 0.2355
+  },
+  "nudge": {
+   "fox": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "wolf": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cat": [
+    -0.024,
+    -0.155,
+    -0.106,
+    0.293,
+    0.145,
+    0.14,
+    -0.178,
+    0.438
+   ],
+   "bear": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "rabbit": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raccoon": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "hyena": [
+    0.038,
+    0.011,
+    0.016,
+    0.086,
+    -0.024,
+    0.065,
+    -0.14,
+    -0.041
+   ],
+   "porcupine": [
+    0.292,
+    -0.885,
+    -0.588,
+    -0.339,
+    0.517,
+    -0.505,
+    -0.097,
+    -0.9
+   ],
+   "zebra": [
+    -0.272,
+    -0.13,
+    -0.192,
+    -0.405,
+    -0.305,
+    -0.242,
+    0.825,
+    0.106
+   ],
+   "deer": [
+    -0.191,
+    -0.027,
+    0.027,
+    0.039,
+    -0.024,
+    0.124,
+    -0.14,
+    -0.052
+   ],
+   "goat": [
+    -0.064,
+    0.041,
+    0.009,
+    0.24,
+    -0.053,
+    0.089,
+    0.512,
+    0.307
+   ],
+   "boar": [
+    0.042,
+    -0.053,
+    -0.009,
+    -0.139,
+    0.047,
+    -0.09,
+    -0.177,
+    -0.099
+   ],
+   "rhino": [
+    -0.043,
+    -0.077,
+    -0.06,
+    -0.071,
+    -0.09,
+    -0.125,
+    -0.022,
+    -0.076
+   ],
+   "elephant": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "giraffe": [
+    0.545,
+    0.331,
+    -0.142,
+    -0.306,
+    0.143,
+    -0.466,
+    0.626,
+    0.236
+   ],
+   "bison": [
+    0.231,
+    0.04,
+    -0.041,
+    -0.249,
+    -0.433,
+    -0.514,
+    0.189,
+    -0.032
+   ],
+   "owl": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "eagle": [
+    0.08,
+    0.078,
+    -0.094,
+    0.084,
+    -0.181,
+    0.077,
+    -0.174,
+    0.503
+   ],
+   "vulture": [
+    -0.564,
+    0.031,
+    0.531,
+    -0.152,
+    -0.069,
+    0.187,
+    0.214,
+    -0.164
+   ],
+   "toucan": [
+    0.132,
+    -0.168,
+    0.12,
+    0,
+    0.001,
+    0.133,
+    0.298,
+    -0.18
+   ],
+   "peacock": [
+    -0.009,
+    0.015,
+    0.181,
+    0.203,
+    -0.074,
+    0.305,
+    0.162,
+    -0.078
+   ],
+   "bat": [
+    0.305,
+    -0.386,
+    0.181,
+    -0.066,
+    -0.069,
+    -0.297,
+    -0.064,
+    0.026
+   ],
+   "penguin": [
+    -0.052,
+    0.032,
+    0.154,
+    0.04,
+    0.059,
+    0.091,
+    0.021,
+    0.022
+   ],
+   "cassowary": [
+    0.269,
+    0.711,
+    -0.734,
+    0.7,
+    -0.094,
+    0.9,
+    -0.103,
+    0.394
+   ],
+   "shark": [
+    0.02,
+    -0.148,
+    0.119,
+    -0.079,
+    -0.02,
+    -0.205,
+    -0.064,
+    0.001
+   ],
+   "orca": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "octopus": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "manta": [
+    -0.076,
+    -0.075,
+    -0.335,
+    0.016,
+    0.189,
+    -0.194,
+    -0.364,
+    0.104
+   ],
+   "walrus": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "lionfish": [
+    -0.349,
+    0.635,
+    -0.653,
+    0.276,
+    -0.217,
+    -0.194,
+    -0.382,
+    0.388
+   ],
+   "eel": [
+    -0.9,
+    0.151,
+    0.878,
+    0.85,
+    0.9,
+    -0.736,
+    -0.2,
+    -0.9
+   ],
+   "shrimp": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "snake": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "croc": [
+    0.305,
+    0.562,
+    0.686,
+    0.014,
+    -0.034,
+    -0.049,
+    -0.063,
+    -0.417
+   ],
+   "turtle": [
+    -0.122,
+    0.341,
+    0.257,
+    0.091,
+    0.046,
+    -0.038,
+    -0.085,
+    0.291
+   ],
+   "chameleon": [
+    -0.076,
+    -0.013,
+    0.049,
+    -0.001,
+    -0.009,
+    0.002,
+    -0.059,
+    -0.029
+   ],
+   "frilled": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "frog": [
+    -0.041,
+    0.002,
+    0.04,
+    0,
+    -0.001,
+    -0.044,
+    -0.04,
+    0.084
+   ],
+   "salamander": [
+    -0.021,
+    0.016,
+    -0.205,
+    0.184,
+    -0.348,
+    0.378,
+    0.165,
+    -0.411
+   ],
+   "thorny": [
+    -0.746,
+    -0.825,
+    -0.439,
+    -0.399,
+    0.265,
+    0.788,
+    0.521,
+    0.496
+   ],
+   "beetle": [
+    0.026,
+    0.013,
+    0.06,
+    -0.003,
+    0.18,
+    0.103,
+    0.098,
+    -0.125
+   ],
+   "moth": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "butterfly": [
+    -0.022,
+    0.04,
+    -0.038,
+    0,
+    0,
+    -0.021,
+    -0.062,
+    0.023
+   ],
+   "mantis": [
+    0.278,
+    -0.226,
+    -0.183,
+    0.163,
+    -0.44,
+    0.424,
+    0.414,
+    -0.136
+   ],
+   "scorpion": [
+    0.198,
+    -0.138,
+    -0.266,
+    -0.208,
+    -0.214,
+    0.024,
+    0.233,
+    -0.071
+   ],
+   "spider": [
+    0.317,
+    0.053,
+    -0.205,
+    0.003,
+    0.036,
+    -0.01,
+    0.246,
+    0.12
+   ],
+   "centipede": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "bee": [
+    0.027,
+    0.02,
+    0.03,
+    0.011,
+    0.097,
+    -0.007,
+    -0.058,
+    0.015
+   ]
+  },
+  "fails": 0,
+  "worst": 0.44166666666666665,
+  "side": {
+   "fox": 1.3694,
+   "wolf": 1.5314,
+   "cat": 1.2798,
+   "bear": 1.4293,
+   "rabbit": 1.3527,
+   "raccoon": 1.3987,
+   "hyena": 1.257,
+   "porcupine": 1.299,
+   "zebra": 1.3958,
+   "deer": 1.4014,
+   "goat": 1.4953,
+   "boar": 1.1382,
+   "rhino": 1.4243,
+   "elephant": 1.4698,
+   "giraffe": 1.3644,
+   "bison": 1.4723,
+   "owl": 1.2549,
+   "eagle": 1.2795,
+   "vulture": 1.2021,
+   "toucan": 1.2512,
+   "peacock": 1.3524,
+   "bat": 1.2403,
+   "penguin": 1.3554,
+   "cassowary": 1.4596,
+   "shark": 1.1064,
+   "orca": 1.4341,
+   "octopus": 1.3965,
+   "manta": 1.2381,
+   "walrus": 1.3463,
+   "lionfish": 1.3585,
+   "eel": 1.1817,
+   "shrimp": 1.2159,
+   "snake": 1.4752,
+   "croc": 1.2719,
+   "turtle": 1.1103,
+   "chameleon": 1.4537,
+   "frilled": 1.4083,
+   "frog": 1.2445,
+   "salamander": 1.3206,
+   "thorny": 1.2576,
+   "beetle": 1.4244,
+   "moth": 1.3409,
+   "butterfly": 1.1928,
+   "mantis": 1.403,
+   "scorpion": 1.1416,
+   "spider": 1.4099,
+   "centipede": 1.2073,
+   "bee": 1.4252
+  }
+ }
+}

@@ -1,0 +1,23 @@
+shader_type spatial;
+// Everything hard on a grown pet: horns and claws, feathers, glass wings, shells and drawn lines. UV2.x says which (pet_parts.gd hard_mesh).
+render_mode cull_disabled, depth_draw_opaque, specular_disabled, ambient_light_disabled;
+#include "res://shaders/made_pet.gdshaderinc"
+varying vec3 at; varying vec2 kd; varying float shine;
+void vertex() { at = CUSTOM0.xyz; kd = UV2; }
+float blade(float u) { return u < 0.28 ? mix(0.34, 1.0, u / 0.28) : (u < 0.72 ? mix(1.0, 0.86, (u - 0.28) / 0.44) : mix(0.86, 0.10, (u - 0.72) / 0.28)); }
+void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	float px = length(fwidth(at)) * 0.7071; float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float form = view_form(NORMAL); vec3 c = COLOR.rgb * COLOR.rgb; shine = 0.0; float ink = 0.0; float K = kd.x; float amt = 0.62;
+	if (K < 0.5) { c = c * mix(0.62, 1.12, smoothstep(0.50, 0.56, form)); c = mix(c, c * 1.5 + 0.06, smoothstep(0.80, 0.84, form) * 0.8); ink = smoothstep(0.20, 0.12, abs(fract(UV.y * 9.0 + n3(at * 20.0) * 0.5) - 0.5)) * smoothstep(0.55, 0.35, form) * 0.7; amt = 0.45; }
+	else if (K < 1.75) {                                  // each feather is a pane: deep at the root, clear toward the tip
+		float w = abs(UV.x - 0.5) * 2.0; float u = UV.y; float id = kd.y; float r = w; if (K < 1.25) { r = w / blade(u); if (r > 1.0) discard; } c = vivid(c, 1.45) * (0.66 + 0.62 * id) * mix(0.62, 1.30, smoothstep(0.10, 0.85, u)); c = mix(c, c * vec3(1.25, 0.92, 0.55), 0.55 * id);
+		ink = max(smoothstep(0.76, 0.90, r), smoothstep(0.90, 0.97, u)) * 0.97; ink = max(ink, smoothstep(0.09, 0.045, w) * step(u, 0.92) * 0.95); ink = max(ink, smoothstep(0.30, 0.10, abs(fract(u * 9.0 + w * 1.3) - 0.5)) * step(0.15, r) * 0.42 * step(px, 0.006)); form = mix(form, 0.80, 0.30); amt = 0.40;
+	} else if (K < 2.5) {                                 // GLASS: clear panes with dark lead along the veins, thinner toward the edge
+		float j = UV.x * 11.0; float r = UV.y; float vein = abs(fract(j) - 0.5) * 2.0; float ring = r * 3.4 + 0.35 * sin(j * 2.1); float cross_ = abs(fract(ring) - 0.5) * 2.0; float id = fract(sin(dot(vec2(floor(j), floor(ring) + kd.y * 7.0), vec2(12.99, 78.23))) * 43758.5); float width = mix(0.30, 0.13, r);
+		c = vivid(c, 1.55) * (0.74 + 0.52 * id) * 1.10; ink = max(smoothstep(1.0 - width, 1.0 - width * 0.45, vein) * step(0.02, r), smoothstep(1.0 - width * 0.55, 1.0 - width * 0.2, cross_) * step(0.18, r)); ink = max(ink, smoothstep(0.955, 0.98, r)); ink = max(ink, smoothstep(0.985, 0.998, abs(UV.x * 2.0 - 1.0)));
+		float sh = fract(id * 3.0 + at.z * 5.0 + at.x * 3.0); c = mix(c, min(c * 1.5 + 0.05, vec3(0.95)), (1.0 - ink) * smoothstep(0.62, 0.70, sh) * smoothstep(0.82, 0.74, sh) * 0.45); form = mix(0.52, 0.95, form); amt = 0.35;
+	} else if (K < 3.5) { c = INK; amt = 0.0; }
+	else { c = vivid(c, 1.3) * mix(0.75, 1.08, smoothstep(0.46, 0.52, form)); c = mix(c, min(c * 1.7 + 0.06, vec3(0.95)), smoothstep(0.88, 0.91, form) * 0.7); }
+	c *= min(1.0, 0.86 / max(max(c.r, c.g), max(c.b, 0.001))); float tone = clamp(form, 0.0, 1.0); c = mix(c, INK, dots(at, px, tone, face) * amt); c = mix(c, INK, clamp(ink, 0.0, 1.0) * 0.96); if (COLOR.a < 0.95) c = gild(c, abs(COLOR.a - 0.22) * 0.075, at, tone, shine); ALBEDO = c;
+}
+void light() { DIFFUSE_LIGHT += two_tone(NORMAL, LIGHT, ATTENUATION, shine) * LIGHT_COLOR / PI * 0.86; }
