@@ -9,7 +9,7 @@ const TUNE := {
 	"boar_hp": [40.0, 400.0], "boar_part_hp": [8.0, 100.0], "boar_speed": [0.5, 4.0], "boar_turn": [0.5, 6.0], "boar_size": [0.7, 2.0],
 	"pet_bite_tell": [0.02, 0.5], "pet_bite_live": [0.03, 0.4], "pet_bite_rest": [0.05, 0.8], "pet_bite_dmg": [1.0, 20.0], "pet_bite_part": [0.0, 30.0], "pet_bite_reach": [0.0, 2.0],
 	"pet_pounce_tell": [0.02, 0.8], "pet_pounce_live": [0.1, 0.8], "pet_pounce_rest": [0.05, 1.0], "pet_pounce_dmg": [1.0, 40.0], "pet_pounce_part": [0.0, 60.0], "pet_pounce_reach": [0.5, 6.0], "pet_pounce_wait": [0.0, 6.0], "pet_pounce_high": [0.1, 2.0],
-	"pet_strike_tell": [0.02, 0.8], "pet_strike_live": [0.03, 0.5], "pet_strike_rest": [0.05, 1.0], "pet_strike_dmg": [1.0, 40.0], "pet_strike_part": [0.0, 60.0], "pet_strike_reach": [0.0, 3.0], "pet_strike_wait": [0.0, 6.0],
+	"pet_strike_tell": [0.02, 0.8], "pet_strike_live": [0.03, 0.5], "pet_strike_rest": [0.05, 1.0], "pet_strike_dmg": [1.0, 40.0], "pet_strike_part": [0.0, 60.0], "pet_strike_back": [0.0, 0.8], "pet_strike_reach": [0.0, 3.0], "pet_strike_wait": [0.0, 6.0],
 	"pet_dive_tell": [0.1, 1.2], "pet_dive_live": [0.08, 0.6], "pet_dive_rest": [0.05, 1.2], "pet_dive_dmg": [1.0, 40.0], "pet_dive_part": [0.0, 60.0], "pet_dive_reach": [0.5, 6.0], "pet_dive_wait": [0.0, 8.0], "pet_dive_high": [0.5, 4.0],
 	"dodge_time": [0.1, 1.0], "dodge_safe": [0.05, 0.9], "dodge_far": [0.5, 5.0], "dodge_wait": [0.0, 2.0], "close_call": [0.0, 0.5], "close_call_slow": [0.0, 1.0],
 	"boar_shove_tell": [0.1, 1.5], "boar_shove_live": [0.05, 0.6], "boar_shove_rest": [0.1, 2.0], "boar_shove_dmg": [1.0, 40.0], "boar_shove_part": [0.0, 40.0], "boar_shove_reach": [0.0, 2.0],
@@ -19,6 +19,7 @@ const TUNE := {
 	"boar_pause": [0.0, 3.0], "boar_temper": [0.0, 1.0], "boar_angry_at": [0.0, 1.0], "boar_angry_speed": [1.0, 2.0],
 	"hurt_time": [0.05, 1.0], "break_stun": [0.2, 4.0], "break_dmg": [0.0, 80.0], "shove_back": [0.0, 4.0],
 	"spring_off": [0.0, 2.5],
+	"toss_time": [0.3, 1.5], "toss_high": [0.0, 2.0], "bowl_time": [0.3, 1.5], "bowl_high": [0.0, 1.0], "knock_far": [0.0, 6.0], "bite_hold": [0.0, 0.4],
 	"freeze_hit": [0.0, 0.3], "freeze_break": [0.0, 0.6], "buffer": [0.0, 0.6], "ground": [4.0, 20.0],
 }
 
@@ -52,6 +53,7 @@ var pet_strike_rest := 0.28
 var pet_strike_dmg := 7.0
 var pet_strike_part := 12.0
 var pet_strike_reach := 0.6
+var pet_strike_back := 0.25       # a strike is all neck: how far the body stays back from it
 var pet_strike_wait := 2.0
 var pet_dive_tell := 0.52
 var pet_dive_live := 0.20
@@ -105,6 +107,12 @@ var hurt_time := 0.26
 var break_dmg := 26.0            # breaking a part of the boar costs it this much health on top
 var break_stun := 1.5            # a broken part drops its owner for this long
 var shove_back := 1.1
+var toss_time := 0.72            # HOOK throws your pet: this long in the air...
+var toss_high := 0.95            # ...this high
+var bowl_time := 0.68            # CHARGE bowls it over: this long to roll and get up...
+var bowl_high := 0.22            # ...leaving the ground by this much
+var knock_far := 2.6             # and either way it lands this far off. Nothing can hit it until it's up
+var bite_hold := 0.17            # a bite that lands hangs on this long, shaking
 var spring_off := 0.95           # after a pounce or a dive lands, the pet hops back this far
 var freeze_hit := 0.055
 var freeze_break := 0.16
