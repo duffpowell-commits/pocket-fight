@@ -1103,7 +1103,8 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	check(g._save_line.text == G.CANT_SAVE, "and keeps up")
 	g.resume()
 	g.save_failed = false
-	check(g._forget() and g.kept._id > 0, "the browser is asked whether the old fight is gone")
+	var asked: int = g.kept._id
+	check(g._forget() and g.kept._id > asked, "the browser is asked again, whether the old fight is gone")
 	check(g._forget() and g.kept._id == 0 and g.kept.state() == K.YES, "with no old fight there is nothing to wait for")
 	g._saved_ms = Time.get_ticks_msec() - 2000
 	g._process(9.0)
