@@ -165,6 +165,11 @@ func still() -> void:
 	spin = Vector3.ZERO
 	held = 0.0
 	claw = 0.0
+	flash = 0.0
+	left_up = 0.0
+	reach_k = 0.0
+	reach_for = null
+	set_wing(0.0)
 	for k: String in _jolt:
 		_jolt[k] = Vector3.ZERO
 		_jolt_v[k] = Vector3.ZERO

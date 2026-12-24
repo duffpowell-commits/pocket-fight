@@ -534,6 +534,24 @@ func _painted_sheets(p: Node) -> Dictionary:
 	return out
 
 
+## The boar pays the same price as a pet: it's the other half of every fight.
+func test_boar_costs_no_more() -> void:
+	var p := Pet.new()
+	p.folder = "res://assets/pets/boar"
+	root.add_child(p)
+	var tris := 0
+	var names := []
+	for i in p.body.mesh.get_surface_count():
+		tris += p.body.mesh.surface_get_array_index_len(i) / 3
+		names.append(p.body.mesh.surface_get_name(i))
+	check(tris <= PET_TRIANGLES, "the boar has %d triangles, budget %d" % [tris, PET_TRIANGLES])
+	check(p.skeleton.get_bone_count() == 32, "and %d bones" % p.skeleton.get_bone_count())
+	check(names == ["body", "head", "claws", "tusks", "eye", "eye"], "and draws in %d parts: %s" % [names.size(), names])
+	var sheets := _painted_sheets(p)
+	check(sheets.size() == 2 and sheets.values().all(func(w): return w <= 2048), "and is painted on two sheets: %s" % [sheets])
+	p.free()
+
+
 ## All four pet buttons sit in one row on the narrowest wide screen: WINGS once ran off the edge (autoplay, Dec 23).
 func test_pet_buttons_fit() -> void:
 	var vp := SubViewport.new()
@@ -1134,6 +1152,154 @@ func test_brawl_knocked_off_its_feet() -> void:
 		check(s.pet.idle() and s.pet.b.spin == Vector3.ZERO and s.pet.air == 0.0, "%s: and it's back on its feet" % m)
 		check(s.pet.at.distance_to(stood) > 1.2, "%s sends it %.1f m" % [m, s.pet.at.distance_to(stood)])
 	s.free()
+
+
+## A thrown pet can't be hit again until it's up, even by a boar standing right over it, whichever way it was thrown. Once it's up it can.
+func test_brawl_no_second_blow_on_the_ground() -> void:
+	var s := _brawl()
+	for first: String in ["hook", "charge"]:
+		for second: String in ["shove", "hook", "charge"]:
+			for side: float in [1.0, -1.0]:
+				_pose_fight(s, 2.4, 0.15 * side)
+				s.boar.b.side = -side                                  # begin() swings the other way each time
+				s.begin(s.boar, first)
+				var hits := 0
+				var down_for := 0.0
+				for i in 400:
+					s._pause = 99.0
+					if s.pet.move in ["tossed", "bowled"]:
+						down_for += TICK
+						_stand_over(s, first, second)
+					elif down_for > 0.0:
+						break
+					s.step(TICK)
+					hits += s.events.filter(func(e): return e.kind == "hit" and e.who == "boar").size()
+					s.events.clear()
+				check(down_for > 0.3 and hits == 1, "%s, then %s while it's down, from side %d: %d blows landed in %.1f s" % [first, second, side, hits, down_for])
+	# On its feet again, it can be hit like before.
+	_pose_fight(s, 2.4, 0.0)
+	s.begin(s.boar, "hook")
+	for i in 400:
+		s._pause = 99.0
+		s.step(TICK)
+		if s.pet.idle() and s.boar.idle() and s.pet.f.hp < s.pet.f.max_hp:
+			break
+	s.events.clear()
+	var hp: float = s.pet.f.hp
+	s.boar.at = s.pet.at + Vector3(0, 0, 1.9)
+	s.boar.face = 0.0
+	s.boar.f.wait = {}
+	s.begin(s.boar, "hook")
+	for i in 90:
+		s._pause = 99.0
+		s.step(TICK)
+	check(s.pet.f.hp < hp, "up again, it can be hit again: %.0f, then %.0f" % [hp, s.pet.f.hp])
+	s.free()
+
+
+func _stand_over(s: Node, first: String, second: String) -> void:
+	if s.boar.idle() or s.boar.move == first and s.boar.landed:
+		s.boar.at = s.pet.at + Vector3(0, 0, 1.3)
+		s.boar.face = 0.0
+		s.boar.f.wait = {}
+		s.begin(s.boar, second)
+		s.boar.left = 0.05
+
+
+## The app closed in the middle of a throw: you come back standing, where you were, with the same health, and nothing left spinning.
+func test_brawl_saved_in_mid_throw() -> void:
+	var s := _brawl()
+	_pose_fight(s, 2.4, 0.0)
+	s.begin(s.boar, "hook")
+	for i in 200:
+		s._pause = 99.0
+		s.step(TICK)
+		if s.pet.move == "tossed" and s.pet.air > 0.4:
+			break
+	check(s.pet.move == "tossed" and s.pet.b.spin != Vector3.ZERO, "it's in the air")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	var hp: float = s.pet.f.hp
+	check(s.from_dict(kept), "the save opens")
+	check(s.pet.idle() and s.pet.air == 0.0 and s.pet.safe == 0.0 and s.pet.b.spin == Vector3.ZERO and is_equal_approx(s.pet.f.hp, hp), "standing, not safe, not spinning, %.0f health" % s.pet.f.hp)
+	s.free()
+
+
+## A strike is all neck: the body stops short of the boar, further back than for a bite, and the teeth still arrive.
+func test_brawl_strike_keeps_its_distance() -> void:
+	var s := _brawl()
+	for d: float in [2.0, 2.4, 2.8]:
+		for angle: float in [0.0, 0.5, -0.5]:
+			_pose_fight(s, d, angle)
+			s.press("strike")
+			var e := _first_hit(s)
+			var gap: float = Vector2(s.pet.at.x - s.pet.mark.x, s.pet.at.z - s.pet.mark.z).length()
+			check(e.get("part") == "tusks" and gap > s.MOUTH_AHEAD + s.t.pet_strike_back * 0.4, "from %.1f m at %.1f: hits %s with the body %.2f m from them" % [d, angle, e.get("part", "nothing"), gap])
+	s.free()
+
+
+## START OVER in the middle of a throw: the first picture of the new fight is the first picture of any fight.
+func test_brawl_restart_leaves_nothing_behind() -> void:
+	var G := load("res://scripts/brawl.gd")
+	G.pretend()
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	var clean := [g.cam.global_transform, g.cam.fov, g.cam.v_offset]
+	for m: String in ["hook", "dive"]:
+		g.sim._pause = 99.0
+		if m == "hook":
+			g.sim.boar.at = g.sim.pet.at + Vector3(0, 0, -2.2)
+			g.sim.begin(g.sim.boar, m)
+		else:
+			g.press(m)
+		for i in 60:
+			g._process(1.0 / 60.0)
+			if g.sim.pet.air > 0.5:
+				break
+		g.sim.pet.b.hit_flash()
+		g._shoved = Vector3(0.2, 0, 0.1)
+		check(g.sim.pet.air > 0.5, "%s: in the air when it starts over" % m)
+		g._begin()
+		var b: Node = g.sim.pet.b
+		check(g.cam.global_transform.is_equal_approx(clean[0]) and is_equal_approx(g.cam.fov, clean[1]) and is_equal_approx(g.cam.v_offset, clean[2]), "%s: the camera starts where it always does" % m)
+		check(b.flash == 0.0 and b.wing_open == 0.0 and b.spin == Vector3.ZERO and b.reach_k == 0.0 and g._shoved == Vector3.ZERO and g._up == 0.0, "%s: no flash, wings folded, nothing left of the throw" % m)
+	g.free()
+	G.save_path = "user://boar_fight.json"
+	G.tally_path = "user://brawl.cfg"
+
+
+## Filming a fight never touches the fight you have going, or your tally: byte for byte the same after.
+func test_brawl_tools_leave_your_fight_alone() -> void:
+	var G := load("res://scripts/brawl.gd")
+	var yours := {"user://boar_fight.json": "{\"fight\": {\"mine\": 1}}", "user://brawl.cfg": "[fights]\n\nall=41\nwon=7\n"}
+	var had := {}
+	for p: String in yours:
+		had[p] = FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else null
+		FileAccess.open(p, FileAccess.WRITE).store_string(yours[p])
+	G.pretend()
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	check(not g.paused, "it opens on a new fight, not on yours")
+	g._begin()
+	g.checkpoint()
+	G._tally(true)
+	g._forget()
+	g.free()
+	for p: String in yours:
+		check(FileAccess.get_file_as_string(p) == yours[p], "%s is as it was" % p)
+		if had[p] == null:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		else:
+			FileAccess.open(p, FileAccess.WRITE).store_buffer(had[p])
+	G.save_path = "user://boar_fight.json"
+	G.tally_path = "user://brawl.cfg"
+	for f in DirAccess.get_files_at("res://tools"):
+		if f.ends_with(".gd"):
+			var code := FileAccess.get_file_as_string("res://tools/" + f)
+			var opens := code.find("brawl.tscn")
+			check(opens < 0 or (code.find(".pretend()") > 0 and code.find(".pretend()") < opens and not "forget_fight" in code), "%s keeps to its own save" % f)
 
 
 ## The fight can be won by playing it, and not by mashing one button. Seeded, so it's the same every run.
