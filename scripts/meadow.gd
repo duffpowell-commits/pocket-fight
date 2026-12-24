@@ -58,7 +58,7 @@ static func build(parent: Node3D, low: bool) -> void:
 		var r := rng.randf_range(30.0, 38.0)
 		h.position = Vector3(cos(a) * r, -1.5, sin(a) * r)
 		h.scale = Vector3(rng.randf_range(16, 26), rng.randf_range(6, 13), rng.randf_range(16, 26))
-		h.material_override = Look.thing(Color("55692f").lerp(Color("77854a"), rng.randf()))
+		h.material_override = Look.thing(Color("4c5f2c").lerp(Color("687642"), rng.randf()))
 		parent.add_child(h)
 	_grass(parent, rng, low)
 

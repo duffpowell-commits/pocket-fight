@@ -8,7 +8,7 @@ float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 *
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 void fragment() {
 	float a = n(w * 0.55) * 0.62 + n(w * 1.9) * 0.30 + n(w * 8.0) * 0.08; float px = length(fwidth(w)); float near;
-	vec3 light = vec3(0.330, 0.400, 0.120); vec3 mid = vec3(0.185, 0.275, 0.085); vec3 deep = vec3(0.085, 0.140, 0.055); float m;
+	vec3 light = vec3(0.285, 0.350, 0.112); vec3 mid = vec3(0.185, 0.275, 0.085); vec3 deep = vec3(0.085, 0.140, 0.055); float m;
 	{ near = smoothstep(0.022, 0.009, px); vec2 q = w / 0.040; vec2 i = floor(q); float b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = i + vec2(float(x), float(y)); b = min(b, length(q - c - 0.2 - 0.6 * h2(c))); } m = clamp(1.0 - b * 1.3, 0.0, 1.0); }
 	vec3 c = mix(mid, light, smoothstep(0.52, 0.535, a)); float k = smoothstep(0.40, 0.18, a);              // k = how deep into a dark patch
 	float full = k * 0.85; c = mix(c, deep, mix(full * 0.6, step(1.0 - k * 0.95, m * 0.9 + 0.05) * 0.85, near)); ALBEDO = c;

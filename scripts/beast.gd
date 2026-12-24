@@ -36,7 +36,7 @@ const SNAP := {"tell": 13.0, "live": 42.0, "rest": 8.0}
 
 ## Where you can be hit: part -> balls on bones [bone, offset, radius]. "" is the trunk.
 const PET_BALLS := {
-	"neck": [["neck2", Vector3(0, -0.02, 0.0), 0.16], ["head", Vector3(0, 0.02, -0.12), 0.17], ["head", Vector3(0, -0.05, -0.30), 0.12]],
+	"neck": [["neck2", Vector3(0, -0.02, 0.0), 0.16], ["head", Vector3(0, 0.02, -0.12), 0.18], ["head", Vector3(0, -0.05, -0.30), 0.13]],
 	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13], ["FL1", Vector3(0, -0.06, 0), 0.13], ["FR1", Vector3(0, -0.06, 0), 0.13]],
 	"legs": [["HL1", Vector3(0, -0.04, 0.06), 0.16], ["HR1", Vector3(0, -0.04, 0.06), 0.16], ["HL2", Vector3(0, -0.06, -0.04), 0.14], ["HR2", Vector3(0, -0.06, -0.04), 0.14]],
 	"": [["chest", Vector3(0, 0, -0.03), 0.24], ["mid", Vector3(0, 0, 0), 0.23], ["hips", Vector3(0, 0, 0), 0.21]],
