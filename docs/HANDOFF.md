@@ -11,6 +11,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - **The look is locked:** `docs/style-guide.md` and `scripts/look.gd`. The pet is `assets/pets/fso_owl`, the boar `assets/pets/boar`.
 - Title: FIGHT THE BOAR, SPEED TEST (two animals, three amounts of detail), BLENDED PET, the old monster maker.
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
+- Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
 ## Next, in order
 1. A playable Forest: free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
@@ -36,6 +37,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 
 ## Log (newest first)
 - 2026-12-24 Claude: the locked look on the new fox, the boar and the field; fur is gone. Bigger attacks and a rebuilt boar (#16).
+- 2026-12-24 Claude: bigger attacks, a rebuilt boar, and the fixes from the second review of #16: restarts leave nothing behind, tools keep to
+  their own save, and tests for a pet hit while it is down, a save in mid-throw, strike distance and the boar's cost.
 - 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its own screen (WINGS, FUR). #14's branch is joined in, without its two other faces: Duff picked this one.
 - 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
 - 2026-12-23 Claude: Duff's pick: use the fox, snake and owl pet as it is, with the fur, and stop sculpting. A phone on LOW graphics
