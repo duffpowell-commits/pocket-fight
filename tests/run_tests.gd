@@ -21,8 +21,7 @@ func _initialize() -> void:
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
-	for i in 4:
-		await process_frame
+	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
@@ -1032,6 +1031,9 @@ class DyingSave extends "res://scripts/save_game.gd":
 		good_during_swap = int(read().get("n", 0)) == 1       # killed right here, the old save is still there
 		return FAILED if die == "swap" else super(from, to)
 
+	func _empty() -> bool:
+		return false if die == "empty" else die == "lies" or super()
+
 
 func test_save_never_loses_the_last_good_one() -> void:
 	var s := DyingSave.new()
@@ -1063,9 +1065,21 @@ func test_browser_empties_an_ended_save() -> void:
 	check(FileAccess.file_exists(s.path) and not s.exists() and s.read().is_empty(), "emptied: the file stays and counts as no save")
 	check(s.write({"n": 2}) and int(s.read().n) == 2, "and it can be written again")
 	s.empties = false
-	s.clear()
-	check(not FileAccess.file_exists(s.path), "on a phone it is removed")
+	check(s.clear() and not FileAccess.file_exists(s.path), "on a phone it is removed")
+	check(s.clear(), "nothing to clear is fine")
 	s.free()
+	var d := DyingSave.new()
+	d.path = "user://test_empties.json"
+	d.empties = true
+	d.write({"n": 1})
+	for how: String in ["empty", "lies"]:
+		d.die = how
+		check(not d.clear() and int(d.read().get("n", 0)) == 1, how + ": it says so, and the save is neither removed nor lost")
+	d.die = ""
+	check(d.clear() and not d.exists(), "and the next try works")
+	d.empties = false
+	d.clear()
+	d.free()
 
 
 ## The pause card says "Saved." only when the save would survive a kill. In a browser that takes a moment.
@@ -1073,6 +1087,7 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	const G = preload("res://scripts/brawl.gd")
 	const K = preload("res://scripts/kept.gd")
 	var k := K.new()
+	k.ask("user://x", "")
 	check(k.state() == K.YES, "on a phone a written save is a kept one")
 	k._id = 7
 	for pair: Array in [[0, K.PENDING], [6.0, K.PENDING], [-6.0, K.PENDING], [null, K.PENDING], [7.0, K.YES], [-7.0, K.NO]]:
@@ -1087,11 +1102,21 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	g._process(0.1)
 	check(g._save_line.text == G.CANT_SAVE, "and keeps up")
 	g.resume()
-	g._since_save = 0.0
 	g.save_failed = false
-	G.forget_fight()
-	g._process(3.5)                       # one very slow frame
-	check(not G.saved_fight().is_empty(), "three real seconds are enough for a save, however slow the phone")
+	check(g._forget() and g.kept._id > 0, "the browser is asked whether the old fight is gone")
+	check(g._forget() and g.kept._id == 0 and g.kept.state() == K.YES, "with no old fight there is nothing to wait for")
+	g._saved_ms = Time.get_ticks_msec() - 2000
+	g._process(9.0)
+	check(G.saved_fight().is_empty(), "two seconds by the clock are too soon, whatever a frame claims")
+	g._saved_ms = Time.get_ticks_msec() - 3100
+	g._process(0.01)                       # one frame is enough
+	check(not G.saved_fight().is_empty(), "three seconds by the clock are enough, however slow the phone")
+	var begun: int = g._begun
+	g._begin()
+	check(g._begun == begun + 1 and G.saved_fight().is_empty() and Time.get_ticks_msec() - g._saved_ms < 1000, "START OVER forgets the old fight and starts the clock again")
+	g.sim.over = "won"
+	g._card(false, [1, 0])
+	check(g._save_line != null and g._save_line.text == "Saved.", "the end card says it too")
 	g.free()
 	G.forget_fight()
 	G.save_path = "user://boar_fight.json"

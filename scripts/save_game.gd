@@ -72,15 +72,26 @@ func read() -> Dictionary:
 	return _migrate(j.data)
 
 
-func clear() -> void:
+## Forget the save. False, with the save left as it was, if that couldn't be done. An emptied file still has to reach the
+## browser's storage: ask scripts/kept.gd for "" to know when it has.
+func clear() -> bool:
 	if not FileAccess.file_exists(path):
-		return
+		return true
 	if empties:
-		var f := FileAccess.open(path, FileAccess.WRITE)      # opening it to write empties it, and tells the browser to copy it
-		if f != null:
-			f.close()
-			return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		if _empty() and FileAccess.get_file_as_bytes(path).is_empty():
+			return true
+		push_warning("couldn't empty the save, so it stays: %s" % error_string(FileAccess.get_open_error()))
+		return false                # never remove it instead: that is what trips the browser's copy
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+
+
+## Opening it to write empties it, and tells the browser to copy it.
+func _empty() -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.close()
+	return true
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.
