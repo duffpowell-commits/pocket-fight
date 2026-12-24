@@ -19,6 +19,9 @@
 - **Vig's review of e594212:** a save that failed halfway could take the last good one with it, and nobody was told. Now the
   new save is written beside the old one, read back, and takes its place in one step. If anything fails, the last good save
   stays and the pause card says so. Under 1 health came back as 1; now it comes back exactly.
+- **Vig's play test of a992b95 in a browser:** START OVER while the browser was still copying a save made that copy fail,
+  because the file had been removed. In a browser an ended save is now emptied, not removed. The pause card says Saving...
+  until the browser's own storage has the save, then Saved. Autosave counts real seconds now; on a slow phone it ran late.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-12-22: blend animals into one pet

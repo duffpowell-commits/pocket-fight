@@ -1053,6 +1053,50 @@ func test_save_never_loses_the_last_good_one() -> void:
 	s.free()
 
 
+## In a browser an ended save is emptied, never removed: the browser's own copy trips over a file that vanishes.
+func test_browser_empties_an_ended_save() -> void:
+	var s: Node = load("res://scripts/save_game.gd").new()
+	s.path = "user://test_empties.json"
+	s.empties = true
+	check(s.write({"n": 1}) and s.exists() and JSON.parse_string(s.last_text).n == 1, "a save")
+	s.clear()
+	check(FileAccess.file_exists(s.path) and not s.exists() and s.read().is_empty(), "emptied: the file stays and counts as no save")
+	check(s.write({"n": 2}) and int(s.read().n) == 2, "and it can be written again")
+	s.empties = false
+	s.clear()
+	check(not FileAccess.file_exists(s.path), "on a phone it is removed")
+	s.free()
+
+
+## The pause card says "Saved." only when the save would survive a kill. In a browser that takes a moment.
+func test_brawl_says_saved_only_when_kept() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	const K = preload("res://scripts/kept.gd")
+	var k := K.new()
+	check(k.state() == K.YES, "on a phone a written save is a kept one")
+	k._id = 7
+	for pair: Array in [[0, K.PENDING], [6.0, K.PENDING], [-6.0, K.PENDING], [null, K.PENDING], [7.0, K.YES], [-7.0, K.NO]]:
+		check(k.answer(pair[0]) == pair[1], "the browser says %s" % str(pair[0]))
+	G.save_path = "user://test_boar_kept.json"
+	G.forget_fight()
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.pause()
+	check(g._save_line.text == "Saved.", "the card says " + g._save_line.text)
+	g.save_failed = true
+	g._process(0.1)
+	check(g._save_line.text == G.CANT_SAVE, "and keeps up")
+	g.resume()
+	g._since_save = 0.0
+	g.save_failed = false
+	G.forget_fight()
+	g._process(3.5)                       # one very slow frame
+	check(not G.saved_fight().is_empty(), "three real seconds are enough for a save, however slow the phone")
+	g.free()
+	G.forget_fight()
+	G.save_path = "user://boar_fight.json"
+
+
 ## The same in the fight: it tells you, it goes on, and a kill brings back the last good save.
 func test_brawl_says_when_it_cannot_save() -> void:
 	const G = preload("res://scripts/brawl.gd")

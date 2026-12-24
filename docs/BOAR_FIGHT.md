@@ -16,6 +16,7 @@ five more fights without being asked and can say which part broke and what that 
 - The fight saves itself: when you pause, when a call comes in, when a part breaks and every three seconds. If the phone
   kills the app, the title says BACK TO THE BOAR and you come back to the same wounds, standing still.
   If a save fails (a full phone), the last good one stays, the pause card says so, and it tries again.
+  The pause card says Saved. only when a kill can't lose it. In a browser that takes a moment, so it says Saving... first.
 
 ## Where things are
 | File | What |
@@ -26,6 +27,7 @@ five more fights without being asked and can say which part broke and what that 
 | `scripts/beast.gd` | an animal that fights: move poses, where its teeth and parts are, how a break shows |
 | `scripts/brawl.gd`, `scripts/fight_pad.gd` | camera, HUD, sound, dirt, both thumbs |
 | `scripts/brawl_bot.gd`, `tools/brawl_bot.gd` | a player made of rules; the tool prints how often each kind of player wins |
+| `scripts/kept.gd`, `tools/web_save_check.mjs` | asks a browser whether it really kept the save; plays the browser build, kills it and looks |
 | `tools/fight_shots.gd`, `tools/fight_film.gd` | every move frozen in the real engine; a film played by fingers on the real buttons |
 
 A blow lands where you see it: hits are tested between the real bones of both animals (`touches`), and a bite or a
