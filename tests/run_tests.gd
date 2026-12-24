@@ -20,17 +20,15 @@ func _init() -> void:
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", OWN_FOLDER)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
-	if OS.get_user_data_dir().get_file() == OWN_FOLDER:
-		for f in DirAccess.get_files_at("user://"):              # what an interrupted run left there
-			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	if OS.get_user_data_dir().get_file() != OWN_FOLDER or not DirAccess.dir_exists_absolute(OS.get_user_data_dir()):
+		print("FAILED: the tests have no folder of their own, so nothing was run")
+		OS.kill(OS.get_process_id())                         # quit() would still let the autoloads open the player's files
+	for f in DirAccess.get_files_at("user://"):              # what an interrupted run left there
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
-	if OS.get_user_data_dir().get_file() != OWN_FOLDER:
-		print("FAILED: the tests have no folder of their own, so nothing was run")
-		quit(1)
-		return
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			n += 1
