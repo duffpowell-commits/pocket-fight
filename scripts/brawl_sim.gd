@@ -508,14 +508,17 @@ func step(dt: float) -> void:
 		s.at += s.push * dt * 5.0
 		s.push = s.push.move_toward(Vector3.ZERO, dt * (3.0 + s.push.length() * 6.0))
 	# A charge comes in low: its head goes under yours before the bodies stop each other, and backs out again after.
-	_under = 0.30 if boar.move == "charge" and boar.phase == "live" else move_toward(_under, 0.0, dt * 0.9)
-	_apart()
-	for s: Half in [pet, boar]:
-		var r := _flat(s.at)
-		if r.length() > t.ground:
-			s.at = r.normalized() * t.ground
-			if s.move == "charge" and s.phase == "live":
-				s.left = 0.0
+	_under = t.charge_under if boar.move == "charge" and boar.phase == "live" else move_toward(_under, 0.0, dt * t.charge_under_back)
+	if _fence(boar) and boar.move == "charge" and boar.phase == "live":
+		boar.left = 0.0
+	var room := 0.85                                          # the boar is the heavy one: you give way...
+	for i in 4:
+		_apart(room)
+		var pet_out := _fence(pet)
+		var boar_out := _fence(boar)
+		if not pet_out and not boar_out:
+			break
+		room = 1.0 if boar_out and not pet_out else 0.0       # ...unless the edge is behind you, then it does
 	_show(pet, dt)
 	_show(boar, bdt)
 	_blow(pet)
@@ -537,21 +540,34 @@ func _walk(dt: float) -> void:
 	pet.b.set_meta("turn", turn)
 
 
-## Two bodies can't share a spot, unless one is in the air.
-func _apart() -> void:
+## Nobody leaves the ring. True if it had to be held back.
+func _fence(s: Half) -> bool:
+	var r := _flat(s.at)
+	if r.length() <= t.ground + 0.0001:
+		return false
+	s.at = r.normalized() * t.ground
+	return true
+
+
+## How far into each other two of their circles are, in metres. A charging boar's lowered head may be under yours: head to head only.
+func _into(bi: int, pi: int) -> Vector3:
+	var x: Array = ROOM["boar"][bi]
+	var y: Array = ROOM["pet"][pi]
+	var d := _flat(pet.at + pet.fwd() * y[0] - boar.at - boar.fwd() * x[0] * t.boar_size)
+	var over_by: float = x[1] * t.boar_size + y[1] - (_under if bi == 0 and pi == 0 else 0.0) - d.length()
+	return (d.normalized() if d.length() > 0.01 else boar.fwd()) * maxf(0.0, over_by)
+
+
+## Two bodies can't share a spot, unless one is in the air. `room` = how much of the way the pet moves.
+func _apart(room: float) -> void:
 	if pet.air > 0.12 or over != "" or pet.phase == "live" and pet.move in ["pounce", "dive"]:
 		return
-	for i in 2:
-		for x: Array in ROOM["boar"]:
-			for y: Array in ROOM["pet"]:
-				var c: Vector3 = boar.at + boar.fwd() * x[0] * t.boar_size
-				var p: Vector3 = pet.at + pet.fwd() * y[0]
-				var d := _flat(p - c)
-				var need: float = x[1] * t.boar_size + y[1] - _under
-				if d.length() < need:
-					var out := (d.normalized() if d.length() > 0.01 else boar.fwd()) * (need - d.length())
-					pet.at += _flat(out) * 0.85
-					boar.at -= _flat(out) * 0.15
+	for i in 3:
+		for bi in ROOM["boar"].size():
+			for pi in ROOM["pet"].size():
+				var out := _into(bi, pi)
+				pet.at += out * room
+				boar.at -= out * (1.0 - room)
 
 
 func _pose_now(s: Half) -> void:

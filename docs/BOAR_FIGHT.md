@@ -35,8 +35,8 @@ five more fights without being asked and can say which part broke and what that 
 A blow lands where you see it: hits are tested between the real bones of both animals (`touches`), and a bite or a
 strike turns and stretches the neck until the teeth are on the part (`_reach` in `pet_3d.gd`).
 
-## Balance, by the bot (16 seeded fights each, `tools/brawl_bot.gd`)
-Reads every tell: wins 16 of 16, 32 s a fight. Dodges about half: 8 of 16. Only mashes BITE: 0 of 16.
+## Balance, by the bot (12 seeded fights each, `tools/brawl_bot.gd`)
+Reads every tell: wins 12 of 12, 31 s a fight. Dodges about half: 6 of 12. Only mashes BITE: 0 of 12.
 These are a bot's numbers. No person has played it on a phone yet.
 
 ## What the fight needs from a pet
@@ -45,8 +45,10 @@ These are a bot's numbers. No person has played it on a phone yet.
 - Surfaces named `body` and `head` (skin + fur shells). Anything that should come off when it breaks needs its own
   surface, like the boar's `tusks`.
 - Its parts sit where the balls in `beast.gd` `PET_BALLS` say: check them again if the legs or neck change much.
-- Cost: two animals are on screen, so keep a pet at or under 45,000 triangles and two 2048 sheets. Fur is drawn 6, 10 or 16
-  times over. The real budget is waiting for the first FPS number from Duff's phone.
+- Cost: two animals are on screen, so keep a pet at or under 45,000 triangles and two 2048 sheets, wings and all: a part
+  is painted onto a free square of the pet's own sheet (`tools/part_on_sheet.py`, `room` in `pet_part.gd`). Fur is drawn 6, 10 or 16
+  times over. Duff's phone (SM-S948U, Dec 24 2026) drew the older pet
+  twice at 120 FPS on every fur level, slowest moments 87 to 97.
 
 ## Installing a build
 Until `KEYSTONE_PASS` is set, CI signs its APK with a new throwaway key every time, so it won't install over another build
