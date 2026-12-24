@@ -12,6 +12,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
 const Kept = preload("res://scripts/kept.gd")
+const ClearNote = preload("res://scripts/clear_note.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
@@ -128,6 +129,8 @@ func _forget() -> bool:
 		kept.ask(save_path, "")
 	elif ok:
 		kept.rest()
+	if had:
+		Kept.clearing(kept, ok)
 	_note(ok)
 	return ok
 
@@ -149,6 +152,7 @@ func checkpoint() -> bool:
 	var ok := s.write({"fight": sim.to_dict()})
 	if ok:
 		kept.ask(save_path, s.last_text)
+		Kept.replaced()
 	s.free()
 	_note(ok)
 	return ok
@@ -239,6 +243,17 @@ func _build_hud() -> void:
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tell.size = Vector2(260, 40)
 	_tell.add_theme_color_override("font_color", UI.key("warn"))
+	var note := ClearNote.new()              # under your own bar, clear of the boar's
+	note.anchor_left = 1.0 if left else 0.0
+	note.anchor_right = note.anchor_left
+	var w := get_viewport().get_visible_rect().size.x
+	var wide := minf(330.0, (w - minf(420.0, w * 0.42)) * 0.5 - 28.0)
+	note.offset_left = -16.0 - wide if left else 16.0
+	note.offset_right = note.offset_left + wide
+	if left:
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	note.offset_top = 64
+	_hud.add_child(note)
 	_pause_btn = UI.button("PAUSE", func(): pause())
 	_pause_btn.anchor_left = 0.0 if left else 1.0
 	_pause_btn.anchor_right = _pause_btn.anchor_left

@@ -24,6 +24,8 @@
   until the browser's own storage has the save, then Saved. Autosave counts real seconds now; on a slow phone it ran late.
 - **Vig's review of 04a8858:** a save that can't be emptied stays, and the card says so; it is never removed instead. The card
   gives up on a browser after 20 seconds by the clock, and nothing late changes that answer. Autosave goes by the clock too.
+- **Vig's review of e667bbc:** START OVER closed the card that said so. Now `scripts/clear_note.gd` stands under your health bar
+  and on the title, from the moment an old fight is thrown away until the browser's storage has let it go.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-12-22: blend animals into one pet

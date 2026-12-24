@@ -76,3 +76,37 @@ func answer(v: Variant) -> int:
 func show(name: String, value: Variant) -> void:
 	if web:
 		JavaScriptBridge.eval("(window.wmShown = window.wmShown || {})[%s] = %s;" % [JSON.stringify(name), JSON.stringify(value)], true)
+
+
+# ---------------------------------------------------------------- a fight that is being forgotten
+# START OVER and the end of a fight throw the old one away. Until the browser's storage has let it go, closing the game brings
+# it back, so the screen says so, in the next fight and on the title too (scripts/clear_note.gd). That is why this is static.
+
+static var _clear: RefCounted = null
+static var _clear_ms := 0
+static var _refused := false        # the file itself couldn't be emptied
+
+
+static func clearing(k: RefCounted, worked: bool) -> void:
+	_clear = k
+	_clear_ms = Time.get_ticks_msec()
+	_refused = not worked
+
+
+## A newer save took the old fight's place. Once that one is kept, the old one is gone as well.
+static func replaced() -> void:
+	_refused = false
+
+
+## YES: gone, or nothing to forget. PENDING: wait. NO: it is still there after all that time, or couldn't be emptied.
+static func clear_state() -> int:
+	if _clear == null:
+		return YES
+	if _refused:
+		return NO
+	var s: int = _clear.state()
+	if s == YES:
+		_clear = null
+	elif Time.get_ticks_msec() - _clear_ms > GIVE_UP_MS:
+		return NO                      # each autosave asks anew, so the wait is counted from the clearing
+	return s
