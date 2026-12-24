@@ -26,7 +26,7 @@ const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "sho
 static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
 
 var cam_high := 0.40
-var cam_near := 4.0
+var cam_near := 4.3
 var cam_gap := 0.62
 var cam_side := 0.85             # how far round from straight behind the pet, radians
 var cam_fov := 40.0
@@ -49,6 +49,7 @@ var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
 var _trauma := 0.0
+var _up := 0.0                     # how high the pet is, as the camera has caught it
 var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
 var _tilt := 1.0
 var _shoved := Vector3.ZERO        # the camera knocked along with the body
@@ -445,10 +446,12 @@ func _camera(k: float, dt: float) -> void:
 		var want := line + (cam_side if a >= 0.0 else -cam_side)
 		var off := wrapf(want - _yaw, -PI, PI)
 		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * dt, -PI, PI)
-	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.62 * sim.pet.air, 0)
+	_up = lerpf(_up, sim.pet.air, 1.0 - exp(-14.0 * dt))        # it looks up as fast as the pet climbs
+	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up, 0)
 	_focus = _focus.lerp(mid, k)
-	_dist = lerpf(_dist, cam_near + d * cam_gap + sim.pet.air * 0.9, k * 0.7)
-	cam.v_offset = -0.06 * _dist * 0.5          # both animals sit above the thumbs
+	_focus.y = lerpf(_focus.y, mid.y, 1.0 - exp(-12.0 * dt))
+	_dist = lerpf(_dist, cam_near + d * cam_gap + sim.pet.air * 1.5, k * 0.7)
+	cam.v_offset = -0.010 * _dist * maxf(0.0, 1.0 - _up)          # both animals sit above the thumbs
 	_trauma = maxf(0.0, _trauma - dt * 2.2)
 	var s := _trauma * _trauma * shake
 	var jig := Vector3(sin(_t * 71.0), sin(_t * 83.0 + 1.0), sin(_t * 67.0 + 2.0)) * s * 1.6

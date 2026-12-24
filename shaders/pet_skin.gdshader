@@ -28,6 +28,6 @@ void fragment() {
 	ROUGHNESS = mix(0.85, 0.5, k.g);
 	SPECULAR = mix(0.2, 0.32, k.g);
 	EMISSION = c * rim_color * rim * pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(ALBEDO, vec3(1.0), flash * 0.45);
-	EMISSION += vec3(1.0, 0.92, 0.8) * flash * 0.30;
+	ALBEDO = mix(ALBEDO, vec3(1.0), flash * 0.20);
+	EMISSION += vec3(1.0, 0.92, 0.8) * flash * 0.10;
 }

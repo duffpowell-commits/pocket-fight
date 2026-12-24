@@ -14,6 +14,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(o["out"])
 	await process_frame
 	root.get_node("Settings").values["tier"] = 0
+	load("res://scripts/brawl.gd").forget_fight()                # a saved fight would open paused
 	change_scene_to_file("res://scenes/brawl.tscn")
 	for i in 3: await process_frame
 	var g := current_scene

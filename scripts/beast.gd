@@ -42,10 +42,11 @@ const PET_BALLS := {
 	"": [["chest", Vector3(0, 0, 0), 0.24], ["mid", Vector3(0, 0, 0), 0.24], ["hips", Vector3(0, 0, 0), 0.22]],
 }
 const BOAR_BALLS := {
-	"tusks": [["head", Vector3(0.13, -0.24, -0.42), 0.13], ["head", Vector3(-0.13, -0.24, -0.42), 0.13]],
-	"snout": [["head", Vector3(0, -0.10, -0.40), 0.12], ["head", Vector3(0, -0.24, -0.56), 0.10]],
-	"legs": [["FL1", Vector3(0, -0.02, 0), 0.14], ["FR1", Vector3(0, -0.02, 0), 0.14], ["FL3", Vector3(0, 0.02, 0), 0.11], ["FR3", Vector3(0, 0.02, 0), 0.11]],
-	"": [["head", Vector3(0, 0.02, -0.08), 0.20], ["chest", Vector3(0, 0.02, 0), 0.32], ["mid", Vector3(0, 0.02, 0), 0.28], ["hips", Vector3(0, 0, 0.02), 0.25]],
+	"tusks": [["head", Vector3(0.11, -0.24, -0.46), 0.13], ["head", Vector3(-0.11, -0.24, -0.46), 0.13]],
+	"snout": [["head", Vector3(0, -0.18, -0.44), 0.12], ["head", Vector3(0, -0.29, -0.62), 0.11]],
+	"legs": [["FL1", Vector3(0, -0.10, 0), 0.13], ["FR1", Vector3(0, -0.10, 0), 0.13], ["FL3", Vector3(0, 0.02, 0), 0.11], ["FR3", Vector3(0, 0.02, 0), 0.11]],
+	"": [["head", Vector3(0, 0.06, -0.02), 0.19], ["chest", Vector3(0, 0.02, 0.02), 0.30], ["mid", Vector3(0, 0.02, 0), 0.28], ["hips", Vector3(0, 0, 0.02), 0.25],
+		["HL1", Vector3(0, -0.02, 0.06), 0.15], ["HR1", Vector3(0, -0.02, 0.06), 0.15], ["HL2", Vector3(0, -0.08, 0), 0.12], ["HR2", Vector3(0, -0.08, 0), 0.12]],
 }
 ## Parts that come clean off when they break: nothing left to see, and nothing left to hit.
 const COMES_OFF := ["tusks"]

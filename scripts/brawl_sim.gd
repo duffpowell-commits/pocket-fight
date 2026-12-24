@@ -296,7 +296,7 @@ func _go_live(s: Half) -> void:
 			_dive_at(s, reach)
 		"bite", "strike":
 			s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
-			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD
+			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD - (0.25 if m == "strike" else 0.0)      # a strike is all neck: the body stays back
 			s.to = s.at + s.fwd() * clampf(need, -0.6, reach)
 		"charge", "shove", "hook":
 			s.to = s.at + s.fwd() * reach
@@ -363,10 +363,8 @@ func _act(s: Half, dt: float) -> void:
 
 ## Where a dive comes down: front paws on the part it's meant for, on top of it.
 func _dive_at(s: Half, reach: float) -> void:
-	s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.75 * t.boar_size, 0)
-	var way := _flat(s.mark - s.from)
-	var line := way.normalized() if way.length() > 0.3 else s.fwd()
-	s.to = _flat(s.from) + (way - line * PAWS_AHEAD).limit_length(reach)
+	s.mark = s.foe.b.part_at(s.aim) if s.aim != "" else s.foe.at + Vector3(0, 0.75 * t.boar_size, 0)
+	s.to = _flat(s.from) + (_flat(s.mark - s.from) - s.fwd() * PAWS_AHEAD).limit_length(reach)        # its paws are ahead of it, whichever way it slides
 	s.rest_on = clampf(s.mark.y - 0.05, 0.0, 1.0)
 
 
