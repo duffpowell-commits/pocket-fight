@@ -48,7 +48,7 @@ func _next(coarse: float) -> void:
 		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.build(want, coarse)
 	_busy = false
 	if _wish != want: _next(1.55); return
-	var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; add_child(p)
+	var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
 	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
 	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; grew.emit(coarse == 1.0)
 	if coarse > 1.0: _next(1.0)

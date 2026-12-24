@@ -34,3 +34,6 @@ var moves := Recipe.fighters(r).map(func(k): return Recipe.move(r, k))
 - Nothing here is on the title screen or in autoplay yet.
 - A browser build has no spare threads, so the screen stands still while a pet grows there (about 2 to 4 seconds on a cloud computer).
 - Threaded loops: no `%`, no calls on objects, no shared constant arrays. Any of them makes Godot's threads wait for each other.
+- Shells (turtle, beetle) are laid over the back they land on: the skin is felt out first, the dome stands off it and the lip turns under
+  into it. They and the penguin's flippers no longer match the quiz page's own drawing point for point; the rest of the body still does.
+- A wing carries only the skin near it. Before, a haunch wider than the chest folded with the wing and tore.

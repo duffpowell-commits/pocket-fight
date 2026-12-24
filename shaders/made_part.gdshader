@@ -17,7 +17,14 @@ void fragment() {
 		c = vivid(c, 1.55) * (0.74 + 0.52 * id) * 1.10; ink = max(smoothstep(1.0 - width, 1.0 - width * 0.45, vein) * step(0.02, r), smoothstep(1.0 - width * 0.55, 1.0 - width * 0.2, cross_) * step(0.18, r)); ink = max(ink, smoothstep(0.955, 0.98, r)); ink = max(ink, smoothstep(0.985, 0.998, abs(UV.x * 2.0 - 1.0)));
 		float sh = fract(id * 3.0 + at.z * 5.0 + at.x * 3.0); c = mix(c, min(c * 1.5 + 0.05, vec3(0.95)), (1.0 - ink) * smoothstep(0.62, 0.70, sh) * smoothstep(0.82, 0.74, sh) * 0.45); form = mix(0.52, 0.95, form); amt = 0.35;
 	} else if (K < 3.5) { c = INK; amt = 0.0; }
-	else { c = vivid(c, 1.3) * mix(0.75, 1.08, smoothstep(0.46, 0.52, form)); c = mix(c, min(c * 1.7 + 0.06, vec3(0.95)), smoothstep(0.88, 0.91, form) * 0.7); }
+	else {                                                // a shell: plates drawn in ink, or a beetle's two wing cases
+		vec2 q = UV + (vec2(n3(at * 14.0), n3(at * 14.0 + 7.0)) - 0.5) * 0.035; float r = length(UV); float w = 0.030; float ay = abs(q.y);
+		if (K < 4.5) {
+			float s = q.x * 2.4 + 0.5; float zig = abs(fract(s) - 0.5) * 2.0; float mid = 0.27 + 0.10 * (1.0 - zig); float across = abs(fract(s + 0.5) - 0.5) / 2.4; float seam = ay < mid ? min(across, mid - ay) : min(abs(fract(s) - 0.5) / 2.4, ay - mid);
+			if (r > 0.90) { float k = abs(fract(atan(q.y, q.x) * 3.5014) - 0.5) / 3.5014; seam = min(k, r - 0.90); } else seam = min(seam, 0.90 - r);
+			ink = smoothstep(w, w * 0.45, seam); ink = max(ink, smoothstep(0.012, 0.004, abs(seam - 0.075)) * 0.55 * step(px, 0.007)); c *= mix(0.80, 1.18, smoothstep(0.03, 0.12, seam));
+		} else { ink = smoothstep(w * 0.9, w * 0.4, ay); ink = max(ink, smoothstep(0.16, 0.08, abs(fract(ay * 6.0) - 0.5)) * 0.45 * step(0.08, ay)); ink = max(ink, smoothstep(0.96, 0.99, r)); }
+		c = vivid(c, 1.3) * mix(0.75, 1.08, smoothstep(0.46, 0.52, form)); c = mix(c, min(c * 1.7 + 0.06, vec3(0.95)), smoothstep(0.88, 0.91, form) * 0.7); }
 	c *= min(1.0, 0.86 / max(max(c.r, c.g), max(c.b, 0.001))); float tone = clamp(form, 0.0, 1.0); c = mix(c, INK, dots(at, px, tone, face) * amt); c = mix(c, INK, clamp(ink, 0.0, 1.0) * 0.96); if (COLOR.a < 0.95) c = gild(c, abs(COLOR.a - 0.22) * 0.075, at, tone, shine); ALBEDO = c;
 }
 void light() { DIFFUSE_LIGHT += two_tone(NORMAL, LIGHT, ATTENUATION, shine) * LIGHT_COLOR / PI * 0.86; }
