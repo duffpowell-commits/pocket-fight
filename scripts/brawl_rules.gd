@@ -44,9 +44,13 @@ class Fighter:
 		for m: String in wait:
 			wait[m] = maxf(0.0, wait[m] - dt)
 
+	## To the thousandth: many small blows leave crumbs, and a boar with an empty bar must be down.
+	func lose(dmg: float) -> void:
+		hp = snappedf(maxf(0.0, hp - dmg), 0.001)
+
 	## Take a blow. Returns the part that just broke, or "". A broken part takes nothing more; the body still does.
 	func take(dmg: float, part: String, part_dmg: float) -> String:
-		hp = maxf(0.0, hp - dmg)
+		lose(dmg)
 		if not parts.has(part) or parts[part] <= 0.0:
 			return ""
 		parts[part] = maxf(0.0, parts[part] - part_dmg)

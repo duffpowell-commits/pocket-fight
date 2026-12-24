@@ -31,7 +31,7 @@ vec3 wound(vec3 c, vec2 at, float grain) {
 
 void fragment() {
 	vec4 k = texture(coat_tex, UV);
-	float long_fur = smoothstep(0.10, 0.45, COLOR.r);     // short coats stay calm, long ones get depth
+	float long_fur = smoothstep(0.06, 0.32, COLOR.r);     // short coats stay calm, long ones get depth
 	float cut = layer * mix(0.62, 0.80, long_fur) + 0.04;
 	ALPHA = step(cut, k.r) * step(k.g, 0.55) * step(0.012, COLOR.r);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

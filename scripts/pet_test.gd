@@ -1,5 +1,6 @@
 extends Node3D
 ## BLENDED PET: a look test (Duff, Dec 22 2026). One pet made from fox, snake and owl, in a meadow.
+## WINGS and FUR change what it wears.
 ## Drag to walk around it, pinch or mouse wheel to zoom, tap the grass and it goes there.
 ## No fights, no saves: nothing here changes the player's monster.
 
@@ -23,7 +24,12 @@ var _moved := 0.0
 var _pinch := 0.0
 var _fps: Label
 var _face_btn: Button
+var _wing_btn: Button
+var _fur_btn: Button
+var _fur := 2                   # 0 off, 1 light, 2 full
+var _row: GridContainer
 var _hint: Label
+var _wings := 1                # 0 off, 1 folded, 2 open
 
 
 func _ready() -> void:
@@ -42,6 +48,21 @@ func _ready() -> void:
 	_camera(1.0)
 
 
+## Wings are a part: off, folded, open.
+func next_wings() -> void:
+	_wings = (_wings + 1) % 3
+	pet.wings_on = _wings > 0
+	pet.spread(_wings == 2)
+	_wing_btn.text = ["WINGS: OFF", "WINGS: FOLDED", "WINGS: OPEN"][_wings]
+
+
+## Fur off, light or full, to compare the look and the FPS on this phone.
+func next_fur() -> void:
+	_fur = (_fur + 1) % 3
+	pet.set_fur(_fur)
+	_fur_btn.text = "FUR: " + Pet.FUR_NAMES[_fur]
+
+
 func _hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -50,19 +71,27 @@ func _hud() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UI.GAP)
+	var row := GridContainer.new()
+	_row = row
+	row.add_theme_constant_override("h_separation", UI.GAP)
+	row.add_theme_constant_override("v_separation", UI.GAP)
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_left = UI.GAP
 	row.offset_right = -UI.GAP
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	row.offset_top = -UI.MIN_TOUCH - 28
 	row.offset_bottom = -28
 	root.add_child(row)
 	var back := UI.button("BACK", leave)
 	_face_btn = UI.button("SEE FACE", _toggle_face)
-	for b in [back, _face_btn]:
+	_wing_btn = UI.button("WINGS: FOLDED", next_wings)
+	_fur = 2 if pet.shell_count() > 6 else 1           # the graphics setting picks where it starts
+	_fur_btn = UI.button("FUR: " + Pet.FUR_NAMES[_fur], next_fur)
+	for b in [back, _face_btn, _wing_btn, _fur_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	_hint = UI.label("TAP THE GRASS", 24)
 	_hint.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_hint.offset_top = 56
@@ -77,6 +106,16 @@ func _hud() -> void:
 	_fps.add_theme_constant_override("outline_size", 6)
 	_fps.add_theme_color_override("font_outline_color", UI.BG)
 	root.add_child(_fps)
+	for l in [_fps, _hint]:              # top left, clear of the pet's ears
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.offset_left = 28
+
+
+## One row, or two when the biggest text doesn't leave room for four buttons side by side.
+func _fit() -> void:
+	_row.columns = 4
+	if _row.get_combined_minimum_size().x > get_viewport().get_visible_rect().size.x - 2 * UI.GAP:
+		_row.columns = 2
 
 
 func _toggle_face() -> void:

@@ -16,6 +16,8 @@ const ClearNote = preload("res://scripts/clear_note.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
+## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
+const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
@@ -293,7 +295,7 @@ func _draw_bars() -> void:
 		var gone: bool = sim.boar.f.broken(part)
 		_bars.draw_rect(r, Color(0.08, 0.09, 0.13, 0.82))
 		if not gone:
-			_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
+			_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
 		_bars.draw_rect(r, UI.key("bad") if gone else Color(1, 1, 1, 0.35), false, 2.0)
 		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(1, 1, 1, 0.55) if gone else Color.WHITE, cw)
 		if gone:
@@ -306,8 +308,13 @@ func _draw_bars() -> void:
 
 func _bar(r: Rect2, k: float, c: Color, title: String) -> void:
 	_bars.draw_rect(r.grow(3), Color(0.05, 0.06, 0.09, 0.85))
-	_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), c)
+	_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), c)
 	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 20, Color.WHITE, r.size.x)
+
+
+## An empty bar means down, and nothing else does: the last sliver of health still shows.
+static func bar_width(k: float, full: float) -> float:
+	return 0.0 if k <= 0.0 else clampf(full * k, minf(6.0, full), full)
 
 
 func _word(on: Control, text: String, at: Vector2, base: int, c: Color, room: float) -> void:
@@ -765,7 +772,9 @@ func _tell_save() -> void:
 
 ## What the pause card says about the save. "Saved." only once it would survive the app or the tab being killed.
 func save_words() -> String:
-	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
+	if save_failed:
+		return CANT_SAVE
+	return OVER_WORDS[Kept.clear_state()] if sim.over != "" else SAVE_WORDS[kept.state()]
 
 
 func resume() -> void:

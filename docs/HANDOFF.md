@@ -41,7 +41,40 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its own screen (WINGS, FUR). #14's branch is joined in, without its two other faces: Duff picked this one.
 - 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
+- 2026-12-23 Claude: Duff's pick: use the fox, snake and owl pet as it is, with the fur, and stop sculpting. A phone on LOW graphics
+  starts on LIGHT fur (6 layers), the others on FULL (10 or 16). Still open: which of the three faces, and the frame rate on a real
+  phone, which nobody has measured. Test: `test_pet_low_graphics_gets_light_fur`.
+- 2026-12-23 Claude: sixth pass, the folded wing. It was a slab, one height from end to end. Now it is deep and rounded over the shoulder and
+  narrows to a point by the tail, with rows of feathers laid one over the next and a muscle at the root when it opens. About 2,550
+  triangles a side. Three of three test readers preferred it to the old wing; the whole pet still scored 4 to 6 out of 10.
+  Test: `test_pet_folded_wing_has_a_shoulder`.
+- 2026-12-23 Claude: real fur, a trial waiting on Duff (fallback: a3ef376). Fox hair over the body and thighs, feathers only at the
+  wing's root, scales only in the diamonds, the belly plates and the lower legs. The pet screen has a FUR button (OFF, LIGHT, FULL;
+  `Pet.set_fur`); OFF draws no fur layers and shows hair painted on the skin. Same draw calls and triangles as a3ef376: the layers were
+  already drawn, with nothing on them. `tools/pet_cost.gd` compares two builds on one machine; it is not a phone number.
+  Tests: `test_pet_fur_turns_down`.
+- 2026-12-23 Claude: fifth pass. The snake is a diamondback now: diamonds that touch down the spine and tail, a few small ones on the
+  side, and wide belly plates from the throat to the hips (a band down the thigh had read as a tiger). Plain thighs. The tail tapers.
+  The folded wing is rounder, sits higher, points at the tail and has no gap at its front edge. The leg test now cuts through the mesh
+  instead of counting nearby points (it was off by chance); it still fails the straight legs of 887ea7a (1.22 to 1.25, needs 2.0).
+- 2026-12-23 Claude: fourth pass. The folded wing is slimmer, wears the body's own coat where it starts (vertex colours baked into
+  `wings.res`) and tucks its lower edge under side feathers that slip away when it opens. Smooth brow, lower and shorter neck, a wider
+  and darker zigzag that runs onto the thighs, and the head's coat turns into the neck's over a longer stretch. Fixed: the open wing was
+  drawn on top of the folded pose (blend shapes were added as offsets), so it opened the wrong shape; `build_part.gd` now marks them as
+  whole poses. An old `wings.res` has to be rebuilt. About 38,700 triangles with wings. Test: `test_pet_wings_start_in_the_coat`.
+- 2026-12-23 Claude: third pass on the pet, scored on the studio's seven-point blending guide. The fox owns the colours, the owl is a
+  barred cape from face to wing shoulders, the snake is a dark scaled zigzag down the back and tail (no green). Legs have elbows, wrists and hocks, each length
+  of leg follows its own bone, and a lifted foot trails instead of curling (`Pet._leg`). Neck and ears are shorter, so anything measured
+  from the old pet's head or feet needs a second look. Same 32 bones, names and order. Tests: `test_pet_legs_have_joints`,
+  `test_pet_has_one_palette`.
+- 2026-12-23 Claude: the pet's shape was rebuilt before its coat (shoulder blades, chest, hips, thicker legs), the snake is a saddle
+  pattern down the back, and wings are a part of their own (`scripts/pet_part.gd`, `tools/build_part.gd`, `wings.res`): two meshes on
+  the chest bone, fold as blend shapes, `Pet.wings_on` / `spread()`. Bones, names and facing are unchanged.
+- 2026-12-23 Claude: BLENDED PET is now fox + snake + owl, three versions (`assets/pets/fso_owl`, `fso_fox`, `fso_snake`); OTHER FACE
+  steps through them so Duff can pick one. The pet screen is widescreen on a phone. A pet's stride now fits its own legs
+  (`Pet._fit_stride`): the body sinks to reach, so blends with short legs don't slide. Pictures: `tools/face_shot.gd`, `tools/pet_shot.gd`.
 - 2026-12-22 Claude: scope changed on Duff's go-ahead: blend animals into one pet, then take on the world (docs/PITCH.md,
   docs/DECISIONS.md). No game code changed. Next: one blended pet as a phone test, on its own PR.
 - 2026-11-26 Claude: wrote this file (handoff refresh across every project). No code changed.
