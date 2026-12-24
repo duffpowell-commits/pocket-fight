@@ -114,15 +114,7 @@ static func back(k: Dictionary) -> void:
 					var an := deg_to_rad(-28.0 + j * 20.0); var q: Vector3 = k.P1 + Vector3(0, sd * f.cw * 0.8, -0.02); var e := q + Vector3(-cos(an) * 0.42 * 0.62, sd * 0.42 * 0.62, sin(an) * 0.42)
 					for v in 4: hard.append({"P": [q.lerp(e, v / 4.0), q.lerp(e, (v + 1) / 4.0)], "R": [0.013 - 0.002 * v, 0.011 - 0.002 * v], "col": c("f6e8d6" if v % 2 else "a22f1f"), "bone": 2})
 		"turtle", "beetle":
-			var tu: bool = w == "turtle"; var c0: Vector3 = k.mid.call(0.50); var rx: float = f.bl * 0.62 + 0.06; var ry: float = maxf(f.cw, maxf(f.ww, f.rw)) * (1.42 if tu else 1.24) + 0.02; var rz: float = maxf(f.ch, maxf(f.wh, f.rh)) * (1.42 if tu else 1.30)
-			var pts := PackedVector3Array(); var cl := PackedVector3Array(); var A := c("6b5630" if tu else "8a8a3c"); var E := c("b99a52" if tu else "a7a552"); var G := c("241c10" if tu else "15120d")
-			for i in 21:
-				for j in 37:
-					var e := PI * 0.5 * (1.0 - i / 20.0) - (0.10 if i == 20 else 0.0); var a := TAU * j / 36.0; var rim := 1.10 if tu and i >= 18 else 1.0; var x := cos(e) * cos(a) * rim; var y := cos(e) * sin(a) * rim; var z := sin(e)
-					pts.append(Vector3(c0.x + x * rx, y * ry, c0.z - rz * 0.10 + z * rz * (1.0 + (0.05 * cos(x * 9.0) * cos(y * 7.0) if tu else 0.0))))
-					var gx := absf(fposmod(x * 2.6 + 9.0, 1.0) - 0.5) * 2.0; var gy := absf(fposmod(y * 1.9 + 9.5, 1.0) - 0.5) * 2.0; var gr: bool = (maxf(gx, gy) > 0.86 or i == 17) if tu else (absf(y) < 0.035 or i >= 19); var sp := not tu and sin(x * 31.0 + y * 17.0) * sin(y * 29.0 - x * 13.0) > 0.72
-					cl.append(G if gr or sp else A.lerp(E, 1.0 - maxf(gx, gy) if tu else 0.4 + 0.3 * x))
-			hard.append({"sheet": pts, "rows": 21, "cl": cl, "bone": 1, "shell": 1})
+			shell(k, w == "turtle")
 		"frilled":
 			var c0: Vector3 = k.n2.lerp(k.n3, 0.72); var ax: Vector3 = (k.hf + Vector3(0, 0, 0.15)).normalized(); var up := (Z - ax * ax.z).normalized(); var R0: float = f.nt * 0.7; var R1: float = k.hs * 2.05; var pts := PackedVector3Array(); var cl := PackedVector3Array()
 			for i in 9:
@@ -130,6 +122,41 @@ static func back(k: Dictionary) -> void:
 					var t := i / 8.0; var a := deg_to_rad(-138.0 + 276.0 * j / 44.0); var g := 1.0 if j % 4 < 2 else -1.0; var rr := R0 + (R1 - R0) * t * (1.0 + 0.045 * g * (1.0 if t > 0.8 else 0.0)) * (1.0 - 0.18 * pow(absf(j / 22.0 - 1.0), 3.0))
 					pts.append(c0 + up * (cos(a) * rr) + Y * (sin(a) * rr) + ax * (-0.16 * t * t + 0.012 * g * t)); cl.append(c("3b2415") if t > 0.90 else c("d9702c").lerp(c("f0c878"), maxf(0.0, sin(t * 15.0 + (0.6 if j % 4 < 2 else 0.0))) * 0.75))
 			hard.append({"sheet": pts, "rows": 9, "cl": cl, "bone": 4, "glass": 1})
+
+
+## A shell laid over the back it's on. First the skin under it is felt out, spot by spot, then a sheet is pulled tight across the bumps
+## (shoulders, haunches), and the dome is raised from that. The rim turns under and into the skin all the way round, so no body, slim or wide,
+## can poke through it or leave a gap below it.
+static func shell(k: Dictionary, tu: bool) -> void:
+	var f: Dictionary = k.f; var Q: PackedFloat32Array = k.Q; const RO := 8; const AO := 12 # rings, and spots on half a ring: the other half mirrors it
+	var ic: int = k.near.call(k.mid.call(0.50)); var c0: Vector3 = Vector3(Q[ic * 5], 0, Q[ic * 5 + 2]); var rear: Vector3 = k.mid.call(0.0); var fore: Vector3 = k.mid.call(1.0); var ax := (fore - rear).normalized(); var len0: float = f.bl; var up := Y.cross(ax) * -1.0; var wide := 1.62
+	var base := PackedVector3Array(); var dir := PackedVector3Array(); var skin := PackedFloat32Array()
+	for i in RO + 1:
+		for j in AO + 1:
+			var e := PI * 0.5 * (1.0 - float(i) / RO); var a := PI * j / AO; var x := cos(e) * cos(a); var g := cos(e) * sin(a) * wide
+			var m := c0 + ax * (x * len0 * (0.50 if x > 0.0 else 0.68)); var d := (up * cos(g) + Y * sin(g)).normalized(); var r: float = f.cw * 0.9
+			for n in 12:
+				var o := Maker.field(k.s, m + d * r); r += -o * 0.9
+				if absf(o) < 0.002: break
+			base.append(m); dir.append(d); skin.append(r)
+	var taut := skin.duplicate()
+	for n in 14:
+		for i in RO + 1:
+			for j in AO + 1:
+				var c := i * (AO + 1) + j; var l := i * (AO + 1) + (j - 1 if j else 1); var r := i * (AO + 1) + (j + 1 if j < AO else AO - 1); var o := c + AO + 1 if i < RO else c; var u := c - AO - 1 if i else c
+				taut[c] = maxf(skin[c], (taut[l] + taut[r] + taut[o] + taut[u]) * 0.25 if i < RO else (taut[l] + taut[r]) * 0.5) # the rim hugs the skin, the middle spans the bumps
+	var tall: float = maxf(f.ch, maxf(f.wh, f.rh)) * (0.42 if tu else 0.26); var peak := taut[0]
+	for j in AO + 1: peak = maxf(peak, taut[RO * (AO + 1) + j] * 0.97)
+	peak += tall; var pts := PackedVector3Array(); var cl := PackedVector3Array(); var uv := PackedVector2Array(); var A := c("6b5630" if tu else "8a8a3c"); var E := c("b99a52" if tu else "a7a552")
+	var mixed := func(arr: Variant, i: int, ti: float, j: int, tj: float) -> Variant: var a := i * (AO + 1) + j; var b := a + AO + 1; return lerp(lerp(arr[a], arr[a + 1], tj), lerp(arr[b], arr[b + 1], tj), ti)
+	for i in 21:
+		for j in 37:
+			var u := minf(i, 19) / 19.0; var e := PI * 0.5 * (1.0 - u); var a := TAU * j / 36.0; var sd := 1.0 if j <= 18 else -1.0; var fi := minf(u * RO, RO - 0.001); var fj := minf((j if j <= 18 else 36 - j) / 18.0 * AO, AO - 0.001); var x := cos(e) * cos(a); var y := cos(e) * sin(a)
+			var r: float = maxf(mixed.call(taut, int(fi), fi - int(fi), int(fj), fj - int(fj)) + 0.014, lerpf(lerpf(taut[RO * (AO + 1) + int(fj)], taut[RO * (AO + 1) + int(fj) + 1], fj - int(fj)) + 0.014, peak, pow(sin(e), 0.85))) + (0.016 * smoothstep(0.80, 0.95, u) if tu else 0.0)
+			if i == 20: r = mixed.call(skin, int(fi), fi - int(fi), int(fj), fj - int(fj)) - 0.03 # the lip turns under, into the skin
+			var p: Vector3 = mixed.call(base, int(fi), fi - int(fi), int(fj), fj - int(fj)) + (mixed.call(dir, int(fi), fi - int(fi), int(fj), fj - int(fj)) as Vector3).normalized() * r
+			pts.append(Vector3(p.x, p.y * sd, p.z)); uv.append(Vector2(x, y) * (1.06 if i == 20 else 1.0)); cl.append(A.lerp(E, clampf(0.45 + 0.35 * sin(x * 5.0) * cos(y * 4.0), 0.0, 1.0)))
+	k.hard.append({"sheet": pts, "rows": 21, "cl": cl, "uv": uv, "bone": 1, "shell": 4.0 if tu else 5.0})
 
 
 ## The bone that carries this spot of the spine.
@@ -214,7 +241,8 @@ static func wings(k: Dictionary) -> void:
 		"butterfly", "moth", "bee": _sheet_wings(k, w)
 		"penguin":
 			for sd: float in SIDES:
-				var b := Vector3(P1.x + 0.02, sd * f.cw * 0.80, P1.z + f.ch * 0.15); k.s.tube([b + Vector3(0, -sd * 0.05, 0.02), b + Vector3(-0.06, sd * 0.12, -0.02), b + Vector3(-0.20, sd * 0.24, -0.10), b + Vector3(-0.36, sd * 0.30, -0.16)], [0.075, 0.080, 0.065, 0.018], [0.040, 0.028, 0.020, 0.010], 9, 0.05, Vector3(0.6, 0, 0.8), "wing")
+				var b := Vector3(P1.x + 0.02, sd * f.cw * 0.80, P1.z + f.ch * 0.15); var far: float = maxf(f.cw * 0.80, f.rw) # it hangs clear of the flank and the haunch, or the skin would join them and tear when it folds
+				k.s.tube([b + Vector3(0, -sd * 0.05, 0.02), Vector3(b.x - 0.05, sd * (f.cw * 0.80 + 0.15), b.z + 0.01), Vector3(b.x - 0.16, sd * (far + 0.27), b.z - 0.05), Vector3(b.x - 0.29, sd * (far + 0.37), b.z - 0.12)], [0.075, 0.085, 0.075, 0.034], [0.044, 0.034, 0.027, 0.020], 9, 0.05, Vector3(0.6, 0, 0.8), "wing")
 		"manta":
 			for sd: float in SIDES:
 				var b: Vector3 = k.mid.call(0.62); k.s.tube([Vector3(b.x, sd * f.cw * 0.35, b.z), Vector3(b.x + 0.02, sd * (f.cw + 0.13), b.z + 0.08), Vector3(b.x - 0.08, sd * (f.cw + 0.34), b.z + 0.24), Vector3(b.x - 0.28, sd * (f.cw + 0.50), b.z + 0.46)], [f.bl * 0.52, f.bl * 0.44, f.bl * 0.26, 0.03], [f.wh * 0.60, 0.066, 0.046, 0.022], 14, 0.09, Vector3(1, 0, 0), "fin")
@@ -329,16 +357,16 @@ static func sphere(P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32A
 			var a := s + i * (m + 1) + j; I.append_array(PackedInt32Array([a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1]))
 
 
-## uv2.x says how the shader draws a piece: 0 horn or claw, 1 a feather, 2 a glass wing, 3 a drawn line, 4 a shell. A minus uv2.y = too thin for an outline. Color alpha is the way to a join, in tenths of a metre: the gold sits at 0.22.
+## uv2.x says how the shader draws a piece: 0 horn or claw, 1 a feather, 2 a glass wing, 3 a drawn line, 4 a turtle's shell, 5 a beetle's (their uv is the spot on the dome, -1 to 1). A minus uv2.y = too thin for an outline. Color alpha is the way to a join, in tenths of a metre: the gold sits at 0.22.
 static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var bn := PackedInt32Array(); var U := PackedVector2Array(); var K := PackedVector2Array(); var ring := 9; var n_ := 0
 	for h: Dictionary in hard:
 		var s0 := P.size(); n_ += 1; var id := fposmod(n_ * 0.618, 1.0); var gold: bool = h.get("join", false)
 		if h.has("sheet"):
-			var q: PackedVector3Array = h.sheet; var rows: int = h.rows; var m := q.size() / rows; var kind := 2.0 if h.has("glass") else 4.0
+			var q: PackedVector3Array = h.sheet; var rows: int = h.rows; var m := q.size() / rows; var kind: float = h.get("shell", 2.0)
 			for i in rows:
 				for j in m:
-					var n := (q[mini(rows - 1, i + 1) * m + j] - q[maxi(0, i - 1) * m + j]).cross(q[i * m + mini(m - 1, j + 1)] - q[i * m + maxi(0, j - 1)]); P.append(q[i * m + j]); N.append(n.normalized() if n.length() > 1e-9 else Z); var v: Vector3 = h.cl[i * m + j]; C.append(Color(v.x, v.y, v.z, clampf(i * 0.22, 0.0, 1.0) if gold else 1.0)); U.append(Vector2(float(j) / (m - 1), float(i) / (rows - 1))); K.append(Vector2(kind, id))
+					var n := (q[mini(rows - 1, i + 1) * m + j] - q[maxi(0, i - 1) * m + j]).cross(q[i * m + mini(m - 1, j + 1)] - q[i * m + maxi(0, j - 1)]); P.append(q[i * m + j]); N.append(n.normalized() if n.length() > 1e-9 else Z); var v: Vector3 = h.cl[i * m + j]; C.append(Color(v.x, v.y, v.z, clampf(i * 0.22, 0.0, 1.0) if gold else 1.0)); U.append(h.uv[i * m + j] if h.has("uv") else Vector2(float(j) / (m - 1), float(i) / (rows - 1))); K.append(Vector2(kind, id))
 			for i in rows - 1:
 				for j in m - 1:
 					var a := s0 + i * m + j; I.append_array(PackedInt32Array([a, a + 1, a + m, a + 1, a + m + 1, a + m]) if h.has("shell") else PackedInt32Array([a, a + m, a + 1, a + 1, a + m, a + m + 1]))

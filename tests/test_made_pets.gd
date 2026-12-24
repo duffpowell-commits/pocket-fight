@@ -90,6 +90,39 @@ static func every_animal_grows(check: Callable) -> void:
 
 
 ## The whole screen: ten answers, a changed mind, an edit, the app closed half way, and one pet kept.
+## A shell's dome stays outside the skin and its lip turns under into it, all the way round, on slim bodies and wide ones.
+static func shells_sit_on_the_body(check: Callable) -> void:
+	for lead: String in ["fox", "wolf", "bear", "elephant", "giraffe", "snake", "turtle"]:
+		for who: String in ["turtle", "beetle"]:
+			var r := Recipe.fresh([lead] if lead == who else [lead, who], lead, lead); r.back = who; var g := Maker.build(r, 3.0); var x: Dictionary = g.extra; var first := -1; var poke := 0; var gap := 0
+			for i in x.P.size():
+				if x.uv2[i].x > 3.5: first = i; break
+			if first < 0: check.call(false, "%s has no %s shell" % [lead, who]); continue
+			for row in 21:
+				for j in 37:
+					var d := Maker.field(g.shapes, x.P[first + row * 37 + j])
+					if row < 19 and d < 0.0: poke += 1
+					if row == 20 and d > 0.0: gap += 1
+			check.call(poke == 0 and gap == 0, "%s shell on a %s: the body pokes through at %d spots and there is a gap at %d" % [who, lead, poke, gap])
+
+
+## Folding a wing moves the wing. A haunch wider than the chest once went with it and tore.
+static func wings_move_alone(check: Callable) -> void:
+	for q: Array in [["wolf", "penguin"], ["bear", "penguin"], ["fox", "owl"], ["elephant", "bat"]]:
+		var r := Recipe.fresh(q, q[0], q[0]); r.wings = q[1]; var g := Maker.build(r, 2.0); var B: PackedInt32Array = g.A.b; var W: PackedFloat32Array = g.A.w; var pull := PackedFloat32Array(); var far := 0
+		for i in g.P.size():
+			var w := 0.0
+			for k in 4: if B[i * 4 + k] == g.wb or B[i * 4 + k] == g.wb + 1: w += W[i * 4 + k]
+			pull.append(w)
+			if w > 0.02:
+				var near := 9.0
+				for t in g.shapes.tubes.size():
+					if g.shapes.ttag[t] == "wing":
+						for s in range(0, g.shapes.tubes[t].size() - 5, 5): near = minf(near, Maker.seg_d(g.P[i], g.shapes.tubes[t], s, g.shapes.tlat[t]))
+				if near > 0.08: far += 1
+		check.call(far == 0, "%s with %s wings: folding them drags %d points of the body along" % [q[0], q[1], far])
+
+
 static func new_pet_screen(check: Callable, tree: SceneTree) -> void:
 	var real := FileAccess.get_file_as_string("user://pet.json"); for f in ["user://new_pet.json", "user://pet.json"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	var S: PackedScene = load("res://scenes/new_pet.tscn"); var m: Node = S.instantiate(); tree.root.add_child(m); check.call(m.page == "ask", "it opens on the interview"); m.answer(Quiz.next(m.log), 1); m.answer(0, 2); check.call(m.log == [[0, 1]], "a double tap answers once"); m.back(); check.call(m.log.is_empty(), "BACK takes the last answer away")

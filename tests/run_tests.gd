@@ -39,6 +39,8 @@ func test_hand_edit_keeps_a_whole_pet() -> void: MadePets.hand_edit_keeps_a_whol
 func test_pet_file() -> void: MadePets.pet_file(check)
 func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
+func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
+func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
 func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
 
 
