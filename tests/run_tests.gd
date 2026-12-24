@@ -1063,6 +1063,9 @@ func test_browser_empties_an_ended_save() -> void:
 	check(s.write({"n": 1}) and s.exists() and JSON.parse_string(s.last_text).n == 1, "a save")
 	s.clear()
 	check(FileAccess.file_exists(s.path) and not s.exists() and s.read().is_empty(), "emptied: the file stays and counts as no save")
+	check(FileAccess.get_file_as_string(s.path) == s.NOTHING, "and something was written: a browser doesn't copy a file that was only emptied")
+	FileAccess.open(s.path, FileAccess.WRITE).close()
+	check(not s.exists() and s.read().is_empty(), "a file emptied by an older version is no save either")
 	check(s.write({"n": 2}) and int(s.read().n) == 2, "and it can be written again")
 	s.empties = false
 	check(s.clear() and not FileAccess.file_exists(s.path), "on a phone it is removed")
@@ -1126,7 +1129,7 @@ func test_brawl_says_saved_only_when_kept() -> void:
 ## Stands in for the browser page. `stored` is what its storage holds: the time and the text of the last copy that landed.
 class SlowPage extends RefCounted:
 	var asked := {}                    # question -> [number, text wanted or null, since]
-	var stored := {"at": 0, "text": ""}
+	var stored := {"at": 0, "text": "{}"}      # an ended save from before
 
 	func ask(key: String, id: int, _path: String, want: Variant, since: int, _give_up: int) -> void:
 		asked[key] = [id, want, since]

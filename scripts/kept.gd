@@ -89,7 +89,7 @@ static func show(name: String, value: Variant) -> void:
 var _id := 0                        # 0 = nothing asked, nothing to wait for
 
 
-## One answer per question: after YES or NO nothing late can change it. text "" asks for an emptied file.
+## One answer per question: after YES or NO nothing late can change it. Store.NOTHING (save_game.gd) asks for an ended one.
 func ask(path: String, text: String, since: int) -> void:
 	_count += 1
 	_id = _count
