@@ -1087,11 +1087,10 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	const G = preload("res://scripts/brawl.gd")
 	const K = preload("res://scripts/kept.gd")
 	var k := K.new()
-	k.ask("user://x", "")
+	k.ask("user://x", "", 0)
 	check(k.state() == K.YES, "on a phone a written save is a kept one")
-	k._id = 7
 	for pair: Array in [[0, K.PENDING], [6.0, K.PENDING], [-6.0, K.PENDING], [null, K.PENDING], [7.0, K.YES], [-7.0, K.NO]]:
-		check(k.answer(pair[0]) == pair[1], "the browser says %s" % str(pair[0]))
+		check(K._read(pair[0], 7) == pair[1], "the browser says %s" % str(pair[0]))
 	G.save_path = "user://test_boar_kept.json"
 	G.forget_fight()
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
@@ -1105,7 +1104,8 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	g.save_failed = false
 	var asked: int = g.kept._id
 	check(g._forget() and g.kept._id > asked, "the browser is asked again, whether the old fight is gone")
-	check(g._forget() and g.kept._id == 0 and g.kept.state() == K.YES, "with no old fight there is nothing to wait for")
+	asked = g.kept._id
+	check(g._forget() and g.kept._id == asked, "already emptied: that question stands, nothing new to wait for")
 	g._saved_ms = Time.get_ticks_msec() - 2000
 	g._process(9.0)
 	check(G.saved_fight().is_empty(), "two seconds by the clock are too soon, whatever a frame claims")
@@ -1123,51 +1123,97 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	G.save_path = "user://boar_fight.json"
 
 
-## START OVER hides the pause card, so the fight itself has to say that the old one isn't gone yet. The title too.
-class SlowKept extends "res://scripts/kept.gd":
-	var says := 0
+## Stands in for the browser page. `stored` is what its storage holds: the time and the text of the last copy that landed.
+class SlowPage extends RefCounted:
+	var asked := {}                    # question -> [number, text wanted or null, since]
+	var stored := {"at": 0, "text": ""}
 
-	func state() -> int:
-		return says
+	func ask(key: String, id: int, _path: String, want: Variant, since: int, _give_up: int) -> void:
+		asked[key] = [id, want, since]
+
+	func answer(key: String) -> Variant:
+		var a: Array = asked.get(key, [0, null, 0])
+		return float(a[0]) if stored.at >= a[2] and (a[1] == null or a[1] == stored.text) else 0.0
+
+	func show(_name: String, _value: Variant) -> void:
+		pass
+
+	func lands(path: String) -> void:
+		stored = {"at": roundi(Time.get_unix_time_from_system() * 1000.0), "text": FileAccess.get_file_as_string(path)}
 
 
+## START OVER hides the pause card, so the fight itself has to say that the old one isn't gone yet. The title too, and the
+## next fight after that: it's one wait, and neither autosaves nor changing screens can lose it or drag it out.
 func test_brawl_says_until_the_old_fight_is_gone() -> void:
 	const G = preload("res://scripts/brawl.gd")
 	const K = preload("res://scripts/kept.gd")
 	const N = preload("res://scripts/clear_note.gd")
 	G.save_path = "user://test_boar_clear.json"
 	G.forget_fight()
-	K._clear = null
-	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	K._clear_id = 0
+	K._refused = false
+	var web := SlowPage.new()
+	K.page = web
+	var scene: PackedScene = load("res://scenes/brawl.tscn")
+	var g: Node = scene.instantiate()
 	root.add_child(g)
 	g.set_process(false)
 	var note: Label = g._hud.get_node("ClearNote")
 	check(note.text == "", "a first fight has nothing to clear")
-	var slow := SlowKept.new()
-	g.kept = slow
+	g.sim.step(TICK)
 	g.checkpoint()
+	OS.delay_msec(5)
 	g.pause()
-	g._begin()                             # START OVER
+	g._begin()                             # START OVER. Storage still has the empty file of the clear before this one
 	note._process(0.0)
 	check(g._sheet == null and note.is_visible_in_tree() and note.text == N.WORDS[K.PENDING], "after START OVER the fight says: " + note.text)
-	g.checkpoint()                         # an autosave asks a new question, the old wait goes on
+	var wait: int = web.asked["clear"][0]
+	check(g.kept.state() == K.PENDING, "an older empty file doesn't count as this one kept either")
+	g.sim.step(TICK)
+	for i in 3:
+		g.checkpoint()                     # autosaves ask new questions, the old wait goes on
+	check(web.asked["clear"][0] == wait and web.asked["save"][0] > wait, "autosaves leave the wait alone")
 	K._clear_ms = Time.get_ticks_msec() - K.GIVE_UP_MS - 1
 	note._process(0.0)
 	check(note.text == N.WORDS[K.NO], "too long: " + note.text)
+	g.free()                               # TITLE
 	var t: Node = load("res://scenes/title.tscn").instantiate()
 	root.add_child(t)
 	var other: Label = t.find_child("ClearNote", true, false)
 	check(other != null and other.text == N.WORDS[K.NO], "the title says it as well")
-	slow.says = K.YES
-	other._process(0.0)
-	note._process(0.0)
-	check(note.text == "" and other.text == "" and K.clear_state() == K.YES, "gone: nothing left to say")
-	K.clearing(slow, false)
-	check(K.clear_state() == K.NO, "a save that couldn't be emptied is said at once")
-	g.checkpoint()
-	check(K.clear_state() == K.YES, "until a newer save has taken its place")
 	t.free()
-	g.free()
+	var h: Node = scene.instantiate()      # BACK TO THE BOAR
+	root.add_child(h)
+	h.set_process(false)
+	note = h._hud.get_node("ClearNote")
+	check(note.text == N.WORDS[K.NO] and web.asked["clear"][0] == wait, "and so does the fight you come back to")
+	check(h.paused and h._save_line.text == G.SAVE_WORDS[K.PENDING], "whose own save isn't called saved yet: " + h._save_line.text)
+	web.lands(G.save_path)                 # one copy of the new fight lands, and then the storage falls behind again
+	OS.delay_msec(5)
+	h.sim.step(TICK)
+	h.checkpoint()
+	note._process(0.0)
+	check(h.kept.state() == K.PENDING and note.text == "" and K.clear_state() == K.YES, "the new fight has taken its place: nothing left to clear, even with a newer save on its way")
+	h.sim.over = "won"
+	h.checkpoint()                         # the fight ends, and FIGHT AGAIN
+	h._begin()
+	h.sim.step(TICK)
+	h.checkpoint()
+	note._process(0.0)
+	check(note.text == N.WORDS[K.PENDING], "a finished fight has to go too")
+	web.lands(G.save_path)
+	note._process(0.0)
+	check(note.text == "", "and is gone once the next one is kept")
+	OS.delay_msec(5)
+	K.clearing(G.save_path, K.now(), false)
+	check(K.clear_state() == K.NO, "a save that couldn't be emptied is said at once")
+	OS.delay_msec(5)
+	h.checkpoint()
+	check(K.clear_state() == K.PENDING, "until a newer save has taken its place")
+	web.lands(G.save_path)
+	check(K.clear_state() == K.YES, "and that one is kept")
+	h.free()
+	K.page = null
 	G.forget_fight()
 	G.save_path = "user://boar_fight.json"
 

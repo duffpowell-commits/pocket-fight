@@ -26,6 +26,10 @@
   gives up on a browser after 20 seconds by the clock, and nothing late changes that answer. Autosave goes by the clock too.
 - **Vig's review of e667bbc:** START OVER closed the card that said so. Now `scripts/clear_note.gd` stands under your health bar
   and on the title, from the moment an old fight is thrown away until the browser's storage has let it go.
+- **Vig's review of 7cc7153:** that note waited on whichever save was asked about last, so on a slow browser it could stay up
+  after the old fight was gone, and leaving for the title could leave it up for good. "Is this save kept?" and "is the old
+  fight gone?" are two questions now (`scripts/kept.gd`). The second is asked once per thrown-away fight and answered by the
+  file's own time in the browser's storage: anything written after the fight was thrown away means it's gone.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-12-22: blend animals into one pet
