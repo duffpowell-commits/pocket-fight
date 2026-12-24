@@ -11,6 +11,8 @@
 - **Backbones only for now:** ant + horse failed in the look test. Insects need their own body plan.
 - **Also asked for:** straighter eyes, and blends based on real animal photos. Only CC0 or public domain photos, each
   listed with its source and licence.
+- **The pet test:** title -> BLENDED PET (`scenes/pet_test.tscn`). One skin on 32 bones, all motion from code
+  (`scripts/pet_3d.gd`), fur as thin shells (6 / 10 / 16 by graphics tier) because real strands are far too heavy for a phone.
 - **Orientation:** stays upright. Duff said the widescreen change waits for Wildmade.
 - **Open:** the kill rules ran out Nov 30 and need new dates (Duff's call). KEYSTONE_PASS is still not set.
 

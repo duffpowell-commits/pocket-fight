@@ -46,6 +46,7 @@ func _build() -> void:
 		var who := str((d.get("monster", {}) as Dictionary).get("name", "your monster")) if d.get("monster") is Dictionary else "your monster"
 		col.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true), 88))
 	col.add_child(UI.button("NEW MONSTER", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
+	col.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
 	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	col.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)

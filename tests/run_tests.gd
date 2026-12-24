@@ -462,3 +462,276 @@ func test_duel_rules() -> void:
 	g.play("Attack")
 	g.play("Attack")
 	check(g.player_hp == g.max_hp, "god mode takes no damage")
+
+
+const Pet = preload("res://scripts/pet_3d.gd")
+const PetTest = preload("res://scripts/pet_test.gd")
+const PET_TRIANGLES := 45778
+
+
+## Middle of every vertex in one named surface (nth = which one, when two share a name).
+func _middle(m: ArrayMesh, nm: String, nth: int) -> Vector3:
+	var seen := 0
+	for i in m.get_surface_count():
+		if m.surface_get_name(i) == nm:
+			if seen == nth:
+				var v: PackedVector3Array = m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				var c := Vector3.ZERO
+				for p in v:
+					c += p
+				return c / v.size()
+			seen += 1
+	return Vector3.INF
+
+
+## Duff, Dec 22 2026: "They look a little lopsided". Both eyes sit level, the same way out from the middle.
+func test_pet_eyes_level() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		var a := _middle(p.body.mesh, "eye", 0)
+		var b := _middle(p.body.mesh, "eye", 1)
+		check(a.is_finite() and b.is_finite(), "%s has two eyes" % f[0])
+		check(absf(a.y - b.y) < 0.002 and absf(a.z - b.z) < 0.002, "%s eyes level: %s %s" % [f[0], a, b])
+		check(absf(a.x + b.x) < 0.002 and absf(a.x) > 0.02, "%s eyes the same way out: %s %s" % [f[0], a, b])
+		p.free()
+
+
+## No version may cost a phone more than the first pet did (Dec 22: 45,778 triangles, 32 bones, two 2048 sheets).
+func test_pet_costs_no_more() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		var tris := 0
+		for i in p.body.mesh.get_surface_count():
+			tris += p.body.mesh.surface_get_array_index_len(i) / 3
+		for w in p._wings:
+			tris += (w.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+		check(tris <= PET_TRIANGLES, "%s has %d triangles, budget %d" % [f[0], tris, PET_TRIANGLES])
+		check(p.skeleton.get_bone_count() <= 32, "%s has %d bones" % [f[0], p.skeleton.get_bone_count()])
+		var t: Texture2D = load(f[1] + "/pet_1_color.png")
+		check(t.get_width() <= 2048, "%s sheet is %d wide" % [f[0], t.get_width()])
+		p.free()
+
+
+## All four pet buttons fit on an upright screen: WINGS once ran off the edge (autoplay, Dec 23).
+func test_pet_buttons_fit() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(540, 960)
+	root.add_child(vp)
+	var s: Node = load("res://scenes/pet_test.tscn").instantiate()
+	vp.add_child(s)
+	s._row.columns = 2
+	s._row.queue_sort()
+	check(s._row.get_combined_minimum_size().x <= 540 - 40, "buttons need %d of 540" % s._row.get_combined_minimum_size().x)
+	check(s._row.get_child_count() == 5, "five buttons")
+	vp.free()
+
+
+## Duff, Dec 23 2026: the owl needs wings, and parts are picked on their own. Every version has a pair that folds,
+## opens, comes off and goes back on without touching the face or the coat.
+func test_pet_wings_are_a_part() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		check(p._wings.size() == 2, "%s has two wings" % f[0])
+		check(p._wings.all(func(w): return (w.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED), "%s wings open to the pose they were drawn in, not that pose on top of the folded one" % f[0])
+		if p._wings.size() == 2:
+			var a := _span(p._wings[0], 0.0, p)
+			var b := _span(p._wings[0], 1.0, p)
+			check(b > a + 0.15, "%s wing opens: %.2f to %.2f out" % [f[0], a, b])
+			var l: AABB = p._wings[0].mesh.get_aabb()
+			var r: AABB = p._wings[1].mesh.get_aabb()
+			check(absf(l.get_center().x + r.get_center().x) < 0.02, "%s wings mirror each other" % f[0])
+		p.wings_on = false
+		check(p._wings.all(func(w): return not w.visible) and p.body.visible, "%s wings come off alone" % f[0])
+		p.free()
+
+
+## Duff, Dec 23 2026: keep sculpting. The folded wing looked stuck on, so its first feathers wear the coat they grow
+## from: the points nearest the shoulder match the body's russet, not one owl tan for the whole wing.
+func test_pet_wings_start_in_the_coat() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		for w in p._wings:
+			var c: Variant = (w.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			check(c != null and (c as PackedColorArray).size() > 0, "%s wing carries the coat's colours" % f[0])
+			if c == null:
+				continue
+			var shades := {}
+			for k in c:
+				shades[Color(snappedf(k.r, 0.1), snappedf(k.g, 0.1), snappedf(k.b, 0.1))] = true
+			check(shades.size() > 6, "%s wing runs from coat to owl in %d shades" % [f[0], shades.size()])
+			check((w.material_override as StandardMaterial3D).vertex_color_use_as_albedo, "%s wing shows them" % f[0])
+		p.free()
+
+
+## Duff, Dec 23 2026: keep sculpting. Folded, a wing is deep over the shoulder and narrows to a point by the tail. The
+## old one was a slab, one height from end to end, and every reader called it stuck on.
+func test_pet_folded_wing_has_a_shoulder() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		for w in p._wings:
+			var ends := [Vector2(9, -9), Vector2(9, -9)]
+			var pts: PackedVector3Array = (w.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var z0 := INF
+			var z1 := -INF
+			for v in pts:
+				z0 = minf(z0, v.z)
+				z1 = maxf(z1, v.z)
+			for v in pts:
+				var u := (v.z - z0) / (z1 - z0)
+				if u > 0.15 and u < 0.3 or u > 0.7 and u < 0.85:
+					var e := 0 if u < 0.5 else 1
+					ends[e] = Vector2(minf(ends[e].x, v.y), maxf(ends[e].y, v.y))
+			var a: float = ends[0].y - ends[0].x
+			var b: float = ends[1].y - ends[1].x
+			check(maxf(a, b) > 1.8 * minf(a, b), "%s folded wing is %.2f deep at one end and %.2f at the other" % [f[0], a, b])
+		p.free()
+
+
+## Duff, Dec 23 2026: real fur, with a way out for weaker phones. OFF draws no fur layers at all, LIGHT fewer than FULL.
+func test_pet_fur_turns_down() -> void:
+	var p := Pet.new()
+	p.folder = PetTest.FACES[0][1]
+	root.add_child(p)
+	var layers := []
+	for level in 3:
+		p.set_fur(level)
+		layers.append(p.shell_count())
+		var skin: ShaderMaterial = p.body.get_surface_override_material(0)
+		check((skin.next_pass == null) == (level == 0), "%s fur draws %d layers" % [Pet.FUR_NAMES[level], p.shell_count()])
+	check(layers[0] == 0 and layers[1] < layers[2], "fur steps down: %s" % [layers])
+	var fur := 0
+	var c: PackedColorArray = p.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	for k in c:
+		if k.r > 0.12:
+			fur += 1
+	check(fur > c.size() * 0.45, "hair grows on %d%% of the body" % (100 * fur / c.size()))
+	p.free()
+
+
+## Duff, Dec 23 2026: the pet keeps its fur. A phone on LOW graphics starts on LIGHT fur, the others on FULL.
+func test_pet_low_graphics_gets_light_fur() -> void:
+	var s := root.get_node("Settings")
+	var was: int = s.get_value("tier")
+	for tier in 3:
+		s.set_value("tier", tier)
+		var p := Pet.new()
+		p.folder = PetTest.FACES[0][1]
+		root.add_child(p)
+		var got := p.shell_count()
+		var level := 1 if tier == 0 else 2
+		p.set_fur(level)
+		check(got > 0 and got == p.shell_count(), "graphics %d starts on %s fur: %d layers, %d expected" % [tier, Pet.FUR_NAMES[level], got, p.shell_count()])
+		p.free()
+	s.set_value("tier", was)
+
+
+## How far out from the shoulder a wing reaches at this much open.
+func _span(w: MeshInstance3D, open: float, p: Node) -> float:
+	p.set_wing(open)
+	var m := w.mesh as ArrayMesh
+	var base: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var full: PackedVector3Array = m.surface_get_blend_shape_arrays(0)[1][Mesh.ARRAY_VERTEX]
+	var far := 0.0
+	for i in base.size():
+		var v := base[i].lerp(full[i], w.get_blend_shape_value(1))
+		far = maxf(far, Vector2(v.x, v.y).length())
+	return far
+
+
+## Duff, Dec 23 2026: another pass on the studio's blending guide. A front leg is not a post: the forearm is twice as
+## deep at the elbow as just above the wrist. And one animal owns the coat's colours: no patches of the snake's green.
+func test_pet_legs_have_joints() -> void:
+	for f in PetTest.FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		for side in ["L", "R"]:
+			var elbow: float = _leg_depth(p, "F" + side, 0.88)
+			var wrist: float = _leg_depth(p, "F" + side, 0.22)
+			check(wrist > 0.0 and elbow > wrist * 2.0, "%s front leg %s: %.3f m deep at the elbow, %.3f above the wrist" % [f[0], side, elbow, wrist])
+		p.free()
+
+
+## Front to back size of a leg at a height between the wrist (0) and the elbow (1), cut through the mesh's edges,
+## so it doesn't depend on where the points happen to fall.
+func _leg_depth(p: Node, leg: String, k: float) -> float:
+	var ix: int = p._ix[leg + "1"]
+	var y := lerpf((p._rest[leg + "2"] as Vector3).y, (p._rest[leg + "1"] as Vector3).y, k)
+	var lo := 9.0
+	var hi := -9.0
+	var a: Array = p.body.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var on := func(i: int) -> bool:
+		for j in 4:
+			if bones[i * 4 + j] == ix and w[i * 4 + j] > 0.15:
+				return true
+		return false
+	for i in tri.size():
+		var m := tri[i]
+		var n := tri[i + 1 if i % 3 < 2 else i - 2]
+		if (v[m].y - y) * (v[n].y - y) < 0.0 and on.call(m) and on.call(n):
+			var z := lerpf(v[m].z, v[n].z, (y - v[m].y) / (v[n].y - v[m].y))
+			lo = minf(lo, z)
+			hi = maxf(hi, z)
+	return maxf(0.0, hi - lo)
+
+
+func test_pet_has_one_palette() -> void:
+	for f in PetTest.FACES:
+		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
+		img.decompress()
+		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+		var green := 0
+		for y in 256:
+			for x in 256:
+				var c := img.get_pixel(x, y)
+				if c.g > c.r * 1.03 and c.g > c.b * 1.15:
+					green += 1
+		check(green < 256 * 256 / 100, "%s body is %.1f%% green" % [f[0], green * 100.0 / 65536.0])
+
+
+## It gets where it is sent, and a planted foot stays where it was put.
+func test_pet_walks_without_sliding() -> void:
+	for f in PetTest.FACES:
+		_walks_without_sliding(f[1])
+
+
+func _walks_without_sliding(folder: String) -> void:
+	var p := Pet.new()
+	p.folder = folder
+	root.add_child(p)
+	p.go_to(Vector3(0, 0, -3))
+	var sk: Skeleton3D = p.skeleton
+	var foot := sk.find_bone("FL3")
+	var put: Variant = null
+	var slip := 0.0
+	var planted := 0
+	for i in 400:
+		p._process(0.02)
+		var u := fposmod(p._phase + Pet.LEGS["FL"], 1.0)
+		if p._pace > 0.99 and u > 0.04 and u < Pet.DUTY - 0.04:
+			var at: Vector3 = p.global_transform * sk.get_bone_global_pose(foot).origin
+			if put != null:
+				slip = maxf(slip, absf(at.z - (put as Vector3).z))
+				planted += 1
+			else:
+				put = at
+		else:
+			put = null
+	check(planted > 20, "the foot was planted for a while (%d frames)" % planted)
+	check(slip < 0.02, "a planted foot slid %.3f m" % slip)
+	check(not p.walking() and p.global_position.distance_to(Vector3(0, 0, -3)) < 0.2, "arrived, at %s" % p.global_position)
+	p.free()

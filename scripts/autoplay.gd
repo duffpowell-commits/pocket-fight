@@ -70,6 +70,7 @@ func _run() -> void:
 	_check(_has_label("Published by 3 Eyed Fox Studios"), "PUBLISHER CREDITS PASS")
 	await _click("DONE")
 	await _click("DONE")
+	await _pet_checks()
 	await _click("NEW MONSTER")
 	await _wait_scene("Game")
 	var game := get_tree().current_scene
@@ -828,6 +829,58 @@ func _tune_checks(ct: Node) -> void:
 	_check(moved and kept and shared and all_kinds and dm.tune_panel == null
 		and is_equal_approx(ct.hero.max_speed, was) and Tune.saved("character3d", "max_speed") == null,
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
+
+
+## BLENDED PET (Dec 22, 2026): open it, tap the grass, see it walk there, look at its face, come back.
+func _pet_checks() -> void:
+	var Q = preload("res://scripts/quality.gd")
+	Q.apply(get_tree(), 0)                       # a CI box draws in software: LOW keeps this step short
+	await _click("BLENDED PET")
+	await _wait_scene("PetTest")
+	var s := get_tree().current_scene
+	s._camera(1.0)
+	await _shot("pet")
+	var vp := get_viewport().get_visible_rect().size
+	var at: Vector2 = Vector2(vp.x * 0.2, vp.y * 0.68)
+	var w := get_viewport().get_final_transform() * at
+	for down in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.pressed = down
+		e.position = w
+		Input.parse_input_event(e)
+		await _frames(2)
+	var went: bool = s.pet.walking()
+	var from: Vector3 = s.pet.global_position
+	for i in 60:
+		s.pet._process(0.05)
+	s._camera(1.0)
+	await _shot("pet_walk")
+	var moved := from.distance_to(s.pet.global_position)
+	await _click("SEE FACE")
+	s._camera(1.0)
+	await _shot("pet_face")
+	var first: String = s.pet.folder
+	await _click("OTHER FACE")
+	s._camera(1.0)
+	await _shot("pet_other")
+	var swapped: bool = s.pet.folder != first
+	await _click("WINGS: FOLDED")
+	for i in 12:
+		s.pet._process(0.05)
+	await _shot("pet_wings")
+	var opened: bool = s.pet.wing_open > 0.99
+	await _click("WINGS: OPEN")
+	opened = opened and not s.pet._wings[0].visible
+	var layers: int = s.pet.shell_count()
+	await _click("FUR: FULL" if _find("FUR: FULL") != null else "FUR: LIGHT")
+	if _find("FUR: FULL") != null:
+		await _click("FUR: FULL")
+	await _shot("pet_fur_off")
+	var bare: bool = layers > 0 and s.pet.shell_count() == 0
+	_check(went and swapped and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, OTHER FACE swaps it, wings open and come off, fur turns off)" % moved)
+	await _click("BACK")
+	await _wait_scene("Title")
+	Q.apply(get_tree(), 2)
 
 
 func _check(ok: bool, line: String) -> void:
