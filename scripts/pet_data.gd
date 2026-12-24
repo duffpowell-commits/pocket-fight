@@ -5,3 +5,4 @@ extends Resource
 @export var bone_names: PackedStringArray = []
 @export var bone_parents: PackedInt32Array = []
 @export var bone_pos: PackedVector3Array = []
+@export var look := {}                 # how its eyes and wings are drawn (scripts/look.gd). Empty = an old bake with fur and no ink sheets

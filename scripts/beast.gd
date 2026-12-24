@@ -105,6 +105,9 @@ func set_shells(n: int) -> void:
 		while m is ShaderMaterial:
 			_mats.append(m)
 			m = m.next_pass
+	for w in _wings:                        # a blow lights up the wings with the rest of it
+		if w.material_override is ShaderMaterial:
+			_mats.append(w.material_override)
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
 	for p: String in shown_broken:          # new fur, same wounds: what came off stays off

@@ -1,5 +1,6 @@
 extends Node3D
-## The player's one blended pet, in 3D: a single skin on one skeleton, with fur made of thin shells.
+## The player's one blended pet, in 3D: a single skin on one skeleton, drawn in the game's locked look (look.gd).
+## An old bake without ink sheets still wears fur made of thin shells.
 ## Faces -z. Every joint is moved by code (walk, breath, tail, ears, look), so any blend that shares
 ## these bone names moves without new animation.
 ##
@@ -10,8 +11,9 @@ const PetData = preload("res://scripts/pet_data.gd")
 const MadePet = preload("res://scripts/pets/made_pet.gd")
 const SKIN = preload("res://shaders/pet_skin.gdshader")
 const FUR = preload("res://shaders/pet_fur.gdshader")
+const Look := preload("res://scripts/look.gd")                   # the locked art style
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
-	"fur_len": [0.0, 0.4], "tail_swing": [0.0, 1.0]}
+	"mark": [0.6, 3.0], "fur_len": [0.0, 0.4], "tail_swing": [0.0, 1.0]}
 const LEGS := {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}      # when each foot starts its step
 const GALLOP := {"HL": 0.0, "FL": 0.42, "HR": 0.12, "FR": 0.56}  # the same at a run: hind pair, then front pair
 const DUTY := 0.64                                                # share of a step the foot is planted
@@ -22,13 +24,17 @@ var walk_speed := 0.85
 var turn_speed := 2.6
 var stride := 0.42
 var step_height := 0.10
-var mark := 1.0                  # how big the ink marks are: 1 up close, more for a camera further off
 var fur_len := 0.16:
 	set(v):
 		fur_len = v
 		for m in _fur:
 			m.set_shader_parameter("fur_len", v)
 var tail_swing := 0.35
+var mark := 1.5:                 # how big its ink marks and gold are drawn: 1 up close, 1.5 from the fight's camera
+	set(v):
+		mark = v
+		if is_node_ready() and (made != null or not _look.is_empty()):
+			set_shells(_layers)
 
 ## The owl's wings are their own part, on or off whatever the face or coat is (Duff, Dec 23 2026).
 @export var wings_on := true:
@@ -67,6 +73,8 @@ var _turn := 0.0
 var _rest := {}                  # bone name -> rest position on the skeleton
 var _ix := {}
 var _fur: Array[ShaderMaterial] = []
+var _look := {}                  # PetData.look; empty = an old bake that wears fur
+var _layers := 0                 # what set_shells was last asked for
 var _ear := 0.0
 var _crouch := 0.0               # how far the body sinks at a full walk
 var _reach_far := 9.0            # the longest stride these legs can plant without dragging a foot
@@ -90,13 +98,16 @@ func _ready() -> void:
 		skeleton.set_bone_pose_position(i, at)
 	_fit_stride()
 	body = MeshInstance3D.new()
+	_look = d.look
 	body.mesh = _prepare(d.mesh)
+	if not _look.is_empty():
+		body.mesh = Look.with_rest(body.mesh)
 	body.skin = skeleton.create_skin_from_rest_transforms()
 	skeleton.add_child(body)
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
-	set_shells(shells_for_tier())
 	_add_wings()
+	set_shells(shells_for_tier())
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
@@ -116,7 +127,8 @@ func _add_wings() -> void:
 	skeleton.add_child(at)
 	at.bone_name = part.bone
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(folder + "/" + (part.sheet if part.sheet != "" else "wings_color.png"))
+	if _look.is_empty():
+		m.albedo_texture = load(folder + "/" + (part.sheet if part.sheet != "" else "wings_color.png"))
 	m.uv1_scale = Vector3(part.room.size.x, part.room.size.y, 1)
 	m.uv1_offset = Vector3(part.room.position.x, part.room.position.y, 0)
 	m.vertex_color_use_as_albedo = true         # small feathers wear the coat they grow from
@@ -126,8 +138,9 @@ func _add_wings() -> void:
 	m.metallic_specular = 0.2
 	for mesh in part.meshes:
 		var w := MeshInstance3D.new()
-		w.mesh = mesh
-		w.material_override = m
+		w.mesh = mesh if _look.is_empty() else Look.with_rest(mesh)
+		if _look.is_empty():
+			w.material_override = m
 		w.visible = wings_on
 		w.extra_cull_margin = 1.0
 		at.add_child(w)
@@ -177,8 +190,13 @@ static func shells_for_tier() -> int:
 	return [6, 10, 16][clampi(tier if tier >= 0 else 1, 0, 2)]
 
 
-## More shells = thicker fur and more work for the phone.
+## More = more drawing and more work for the phone. An inked animal has no fur layers: 10 and up is the full look, 6 and under leaves out the dots,
+## 2 and under the outline too. Those are the steps a fight takes when it can't keep up.
 func set_shells(n: int) -> void:
+	_layers = n
+	if not _look.is_empty():
+		Look.dress(body, _wings, folder, _look, Look.INKED if n >= 10 else Look.OUTLINED if n > 2 else Look.BARE, mark)
+		return
 	_fur.clear()
 	if made != null:                 # drawn in ink, not grown in layers
 		MadePet.dress(body, made.get_meta("made"), mark)
@@ -229,7 +247,7 @@ var treadmill := false
 
 
 func shell_count() -> int:
-	return _fur.size() / 2
+	return _layers
 
 
 func go_to(p: Vector3) -> void:
@@ -337,6 +355,7 @@ func _pose(dt: float) -> void:
 	for i in 8:
 		var lag := _t * lerpf(1.3, 2.6, g) - i * 0.55
 		_turn_bone("tail%d" % i, Vector3(sin(lag * 0.6) * 0.04 + ch("tail") / 8.0, sin(lag) * tail_swing * (0.10 + 0.045 * i) - _turn * 0.05, 0))
+	_tail_off_ground()
 	# an ear flicks now and then
 	_ear = maxf(0.0, _ear - dt * 4.0)
 	if randf() < dt * 0.35:
@@ -345,6 +364,28 @@ func _pose(dt: float) -> void:
 	_turn_bone("earR", Vector3(ch("flat") - g * 0.05, 0, sin(_ear * PI * 2.0) * 0.08))
 	for l in LEGS:
 		_leg(l, g)
+
+
+## A long tail in a crouch would go through the ground: lift it from the root until none of it does, and let it lie back down past the bend.
+func _tail_off_ground() -> void:
+	if absf(skeleton.basis.y.y) < 0.8:                # rolled over: there is no such thing as under it
+		return
+	for pass_ in 2:
+		var at: Array[Vector3] = []
+		for i in 8:
+			at.append((skeleton.global_transform * skeleton.get_bone_global_pose(_ix["tail%d" % i])).origin)
+		at.append(at[7] + (at[7] - at[6]) * 1.6)         # the rattle, past the last joint
+		var up := 0.0
+		for i in range(1, 9):
+			var far := Vector2(at[i].x - at[0].x, at[i].z - at[0].z).length()
+			var under := global_position.y + 0.07 * scale.y - at[i].y
+			if under > 0.0:
+				up = maxf(up, atan2(at[i].y + under - at[0].y, far) - atan2(at[i].y - at[0].y, far))
+		if up <= 0.0:
+			return
+		for i in 2:
+			var ix: int = _ix["tail%d" % i]
+			skeleton.set_bone_pose_rotation(ix, skeleton.get_bone_pose_rotation(ix) * Quaternion(Vector3.RIGHT, -minf(up * 0.55, 0.9)))
 
 
 var _aim := Vector2.ZERO
