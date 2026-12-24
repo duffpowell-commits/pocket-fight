@@ -862,11 +862,6 @@ func _pet_checks() -> void:
 	await _click("SEE FACE")
 	s._camera(1.0)
 	await _shot("pet_face")
-	var first: String = s.pet.folder
-	await _click("OTHER FACE")
-	s._camera(1.0)
-	await _shot("pet_other")
-	var swapped: bool = s.pet.folder != first
 	await _click("WINGS: FOLDED")
 	for i in 12:
 		s.pet._process(0.05)
@@ -880,7 +875,7 @@ func _pet_checks() -> void:
 		await _click("FUR: FULL")
 	await _shot("pet_fur_off")
 	var bare: bool = layers > 0 and s.pet.shell_count() == 0
-	_check(went and swapped and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, OTHER FACE swaps it, wings open and come off, fur turns off)" % moved)
+	_check(went and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, fur turns off)" % moved)
 	await _click("BACK")
 	await _wait_scene("Title")
 	Q.apply(get_tree(), 2)

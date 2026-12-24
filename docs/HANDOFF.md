@@ -41,7 +41,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
-- 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its screen: OTHER FACE, WINGS, FUR. #14's branch is joined in.
+- 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its own screen (WINGS, FUR). #14's branch is joined in, without its two other faces: Duff picked this one.
 - 2026-12-23 Claude: widescreen, Godot 4.8, speed test, the boar fight, the fox-snake-owl in the game.
 - 2026-12-23 Claude: Duff's pick: use the fox, snake and owl pet as it is, with the fur, and stop sculpting. A phone on LOW graphics
   starts on LIGHT fur (6 layers), the others on FULL (10 or 16). Still open: which of the three faces, and the frame rate on a real

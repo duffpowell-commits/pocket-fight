@@ -467,7 +467,7 @@ func test_duel_rules() -> void:
 
 
 const Pet = preload("res://scripts/pet_3d.gd")
-const PetTest = preload("res://scripts/pet_test.gd")
+const FACES := [["the pet", "res://assets/pets/fso_owl"]]      # every pet that ships goes in here
 const PET_TRIANGLES := 45778
 
 
@@ -488,7 +488,7 @@ func _middle(m: ArrayMesh, nm: String, nth: int) -> Vector3:
 
 ## Duff, Dec 22 2026: "They look a little lopsided". Both eyes sit level, the same way out from the middle.
 func test_pet_eyes_level() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -502,7 +502,7 @@ func test_pet_eyes_level() -> void:
 
 ## No version may cost a phone more than the first pet did (Dec 22: 45,778 triangles, 32 bones, two 2048 sheets).
 func test_pet_costs_no_more() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -526,14 +526,14 @@ func test_pet_buttons_fit() -> void:
 	var s: Node = load("res://scenes/pet_test.tscn").instantiate()
 	vp.add_child(s)
 	check(s._row.get_combined_minimum_size().x <= 960 - 40, "buttons need %d of 960" % s._row.get_combined_minimum_size().x)
-	check(s._row.get_child_count() == 5, "five buttons")
+	check(s._row.get_child_count() == 4, "four buttons")
 	vp.free()
 
 
 ## Duff, Dec 23 2026: the owl needs wings, and parts are picked on their own. Every version has a pair that folds,
 ## opens, comes off and goes back on without touching the face or the coat.
 func test_pet_wings_are_a_part() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -554,7 +554,7 @@ func test_pet_wings_are_a_part() -> void:
 ## Duff, Dec 23 2026: keep sculpting. The folded wing looked stuck on, so its first feathers wear the coat they grow
 ## from: the points nearest the shoulder match the body's russet, not one owl tan for the whole wing.
 func test_pet_wings_start_in_the_coat() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -574,7 +574,7 @@ func test_pet_wings_start_in_the_coat() -> void:
 ## Duff, Dec 23 2026: keep sculpting. Folded, a wing is deep over the shoulder and narrows to a point by the tail. The
 ## old one was a slab, one height from end to end, and every reader called it stuck on.
 func test_pet_folded_wing_has_a_shoulder() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -600,7 +600,7 @@ func test_pet_folded_wing_has_a_shoulder() -> void:
 ## Duff, Dec 23 2026: real fur, with a way out for weaker phones. OFF draws no fur layers at all, LIGHT fewer than FULL.
 func test_pet_fur_turns_down() -> void:
 	var p := Pet.new()
-	p.folder = PetTest.FACES[0][1]
+	p.folder = FACES[0][1]
 	root.add_child(p)
 	var layers := []
 	for level in 3:
@@ -625,7 +625,7 @@ func test_pet_low_graphics_gets_light_fur() -> void:
 	for tier in 3:
 		s.set_value("tier", tier)
 		var p := Pet.new()
-		p.folder = PetTest.FACES[0][1]
+		p.folder = FACES[0][1]
 		root.add_child(p)
 		var got := p.shell_count()
 		var level := 1 if tier == 0 else 2
@@ -651,7 +651,7 @@ func _span(w: MeshInstance3D, open: float, p: Node) -> float:
 ## Duff, Dec 23 2026: another pass on the studio's blending guide. A front leg is not a post: the forearm is twice as
 ## deep at the elbow as just above the wrist. And one animal owns the coat's colours: no patches of the snake's green.
 func test_pet_legs_have_joints() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -690,7 +690,7 @@ func _leg_depth(p: Node, leg: String, k: float) -> float:
 
 
 func test_pet_has_one_palette() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
 		img.decompress()
 		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
@@ -705,7 +705,7 @@ func test_pet_has_one_palette() -> void:
 
 ## It gets where it is sent, and a planted foot stays where it was put.
 func test_pet_walks_without_sliding() -> void:
-	for f in PetTest.FACES:
+	for f in FACES:
 		_walks_without_sliding(f[1])
 
 

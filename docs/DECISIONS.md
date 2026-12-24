@@ -3,6 +3,8 @@
 ## 2026-12-24: the pet Duff picked goes into the boar fight
 - **Duff, Dec 23:** use the fox, snake and owl pet as it is, with the fur (9:04 PM CT). Asked which pet goes in the fight:
   "The last one" (10:35 PM). That is ab4c9ee, pull request #14. The snake-tail version stays saved.
+- **One face.** #14 carried three so Duff could pick. The two others are out of the game (they're in #14's history): together they
+  added 100 MB to a browser build.
 - **It stands 0.2 m taller**, so the spots you can hit were measured again on its body (`PET_BALLS` in `scripts/beast.gd`).
 - **A charge hurts when it touches you.** The two bodies used to stop each other before the tusks arrived, so the boar pushed a pet
   that stood still a good two metres first. Its lowered head now goes 0.3 m under yours (`_under` in `scripts/brawl_sim.gd`).
