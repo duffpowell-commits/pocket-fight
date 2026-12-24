@@ -8,6 +8,7 @@ extends Node3D
 
 const PetData = preload("res://scripts/pet_data.gd")
 const Look = preload("res://scripts/look.gd")
+const MadePet = preload("res://scripts/pets/made_pet.gd")
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
 	"tail_swing": [0.0, 1.0]}
 const LEGS := {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}      # when each foot starts its step
@@ -15,6 +16,7 @@ const GALLOP := {"HL": 0.0, "FL": 0.42, "HR": 0.12, "FR": 0.56}  # the same at a
 const DUTY := 0.64                                                # share of a step the foot is planted
 
 @export var folder := "res://assets/pets/fso_owl"             # Duff's fox, snake and owl. Swap the pet here
+var made: Resource = null        # a pet grown on this device (pets/made_pet.gd data()). Set it before adding to the scene: `folder` is then ignored
 var walk_speed := 0.85
 var turn_speed := 2.6
 var stride := 0.42
@@ -66,7 +68,7 @@ var _reach_far := 9.0            # the longest stride these legs can plant witho
 
 func _ready() -> void:
 	add_to_group("tunable")
-	var d: PetData = load(folder + "/pet.res")
+	var d: PetData = made if made != null else load(folder + "/pet.res")
 	skeleton = Skeleton3D.new()
 	add_child(skeleton)
 	for i in d.bone_names.size():
@@ -96,6 +98,9 @@ func _ready() -> void:
 
 
 func _add_wings() -> void:
+	if made != null:                 # its wings are in the mesh, on bones of their own
+		set_wing(0.0)
+		return
 	var path := folder + "/wings.res"
 	if not ResourceLoader.exists(path):
 		return
@@ -117,6 +122,10 @@ func _add_wings() -> void:
 ## 0 folded, 1 open. Two blend shapes carry it (half, open), so feathers keep their length on the way.
 func set_wing(v: float) -> void:
 	wing_open = clampf(v, 0.0, 1.0)
+	if made != null and _ix.has("wingL"):
+		var fold := (1.0 - wing_open) * 0.38
+		_turn_bone("wingL", Vector3(fold * 0.9, 0, fold))
+		_turn_bone("wingR", Vector3(fold * 0.9, 0, -fold))
 	for w in _wings:
 		w.set_blend_shape_value(0, 1.0 - absf(wing_open * 2.0 - 1.0))
 		w.set_blend_shape_value(1, maxf(0.0, wing_open * 2.0 - 1.0))
@@ -135,6 +144,8 @@ func _notification(what: int) -> void:
 
 
 func _prepare(m: ArrayMesh) -> ArrayMesh:
+	if made != null:                 # it brings its own rest shape
+		return m
 	return Look.with_rest(m)         # beast.gd adds a wound map
 
 
@@ -147,6 +158,9 @@ static func detail_for_tier() -> int:
 
 func set_detail(n: int) -> void:
 	detail = clampi(n, 0, 2)
+	if made != null:                 # a grown pet has its own shaders; on LOW it goes without outline and little marks
+		MadePet.dress(body, made.get_meta("made"), mark, detail > 0)
+		return
 	Look.dress(body, _wings, folder, mark, detail)
 
 

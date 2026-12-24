@@ -7,6 +7,7 @@ const Config = preload("res://scripts/config.gd")
 const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
+const MadePets = preload("res://tests/test_made_pets.gd")
 
 const OWN_FOLDER := "WildmadeTests"
 
@@ -45,6 +46,15 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		bad += 1
 		print("  failed: " + what)
+
+
+func test_quiz_matches_the_page() -> void: MadePets.quiz_matches_the_page(check)
+func test_recipes_stay_in_the_rules() -> void: MadePets.recipes_stay_in_the_rules(check)
+func test_hand_edit_keeps_a_whole_pet() -> void: MadePets.hand_edit_keeps_a_whole_pet(check)
+func test_pet_file() -> void: MadePets.pet_file(check)
+func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
+func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
+func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
 
 
 func test_save_roundtrip() -> void:

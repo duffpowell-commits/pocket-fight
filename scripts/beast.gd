@@ -339,6 +339,8 @@ func _wound(part: String) -> void:
 ## Every point of skin learns how close it sits to a part, once, so the shader can turn a broken part raw:
 ## UV2.x above 0 = legs, below 0 = neck, UV2.y = claws or snout.
 func _prepare(m: ArrayMesh) -> ArrayMesh:
+	if made != null:                 # a grown pet already knows where its legs and neck are
+		return m
 	if _made.has(folder):
 		return _made[folder]
 	var out := ArrayMesh.new()
