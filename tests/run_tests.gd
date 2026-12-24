@@ -1493,6 +1493,85 @@ func test_brawl_detail_drops_when_slow() -> void:
 	g.free()
 
 
+## Codex on #17: the detail can drop in the frozen moment of a hit, when nothing else touches the paint. The flash, the wounds and the
+## missing tusks have to be on the new paint too.
+func test_brawl_detail_drop_keeps_the_hit() -> void:
+	var tier_was: int = root.get_node("Settings").get_value("tier")
+	root.get_node("Settings").set_value("tier", 2)
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	for b: Node in [g.sim.pet.b, g.sim.boar.b]:
+		b.show_break("legs")
+		b.hit_flash()
+		b.drive(0.0, 0.0, 0.0)
+	g.sim.boar.b.show_break("tusks")
+	g.sim.freeze = 0.2
+	g._slow_t = 0.01
+	g._slow_n = 3
+	for i in 8:
+		if g.sim.pet.b.detail < 2:
+			break
+		g._last_us = Time.get_ticks_usec() - 400000
+		g._keep_up()
+	for b: Node in [g.sim.pet.b, g.sim.boar.b]:
+		var paint: Array = [b.body.get_surface_override_material(0)] + b._wings.map(func(w): return w.material_override)
+		check(b.detail == 1, "%s went from FULL to MEDIUM in the frozen moment" % b.kind)
+		check(paint.all(func(m): return is_equal_approx(m.get_shader_parameter("flash"), b.flash) and b.flash > 0.9), "%s still flashes, wings too: %s" % [b.kind, paint.map(func(m): return m.get_shader_parameter("flash"))])
+		check(paint[0].get_shader_parameter("raw") == b.raw and b.raw.x == 1.0, "%s still has its raw legs" % b.kind)
+	check(not g.sim.boar.b.shows("tusks"), "and the tusks are still gone")
+	g.free()
+	root.get_node("Settings").set_value("tier", tier_was)
+
+
+## Codex on #17: GRAPHICS changed from the pause card did nothing to the animals already there. Through the real card and the real button.
+func test_brawl_graphics_setting_reaches_the_animals() -> void:
+	var st: Node = root.get_node("Settings")
+	var was := [st.get_value("tier"), st.get_value("low_graphics"), root.scaling_3d_scale]
+	preload("res://scripts/quality.gd").apply(self, 2)
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	var both := func() -> Array: return [g.sim.pet.b.detail, g.sim.boar.b.detail]
+	var lined := func() -> bool: return g.sim.pet.b.body.get_surface_override_material(0).next_pass != null
+	check(both.call() == [2, 2] and lined.call(), "HIGH: both on FULL")
+	var press := func(text: String) -> void:
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b.text.begins_with(text) and not b.is_queued_for_deletion():
+				b.pressed.emit()
+				return
+		check(false, "there is a %s button" % text)
+	g.pause()
+	press.call("SETTINGS")
+	press.call("GRAPHICS")
+	check(int(st.get_value("tier")) == 0 and both.call() == [0, 0] and not lined.call(), "one tap, HIGH to LOW: both on LOW, no outline: %s" % [both.call()])
+	press.call("GRAPHICS")
+	press.call("GRAPHICS")
+	check(both.call() == [2, 2], "round to HIGH again: both back on FULL")
+	press.call("GRAPHICS")
+	press.call("DONE")
+	press.call("RESUME")
+	check(both.call() == [0, 0] and not g.paused, "still LOW after RESUME")
+	g.pause()
+	press.call("START OVER")
+	check(both.call() == [0, 0], "and after START OVER")
+	# A phone that couldn't keep up doesn't get its detail back in the middle of a fight, only in the next one.
+	st.set_value("tier", 2)
+	g._most = 1
+	g._dress()
+	st.set_value("tier", 0)
+	st.set_value("tier", 2)
+	check(both.call() == [1, 1], "stepped down by itself, then HIGH picked again: stays on MEDIUM in this fight: %s" % [both.call()])
+	g._begin()
+	check(both.call() == [2, 2], "the next fight starts at what was picked")
+	g.free()
+	st.set_value("tier", was[0])
+	st.set_value("low_graphics", was[1])
+	root.scaling_3d_scale = was[2]
+
+
 ## Vig's review, Dec 23: tusks that broke came back when the animal was redrawn, and could still be hit while hidden.
 ## Break them, land a blow, let the detail drop by itself: they stay gone, and nothing touches where they were.
 func test_brawl_broken_tusks_stay_gone() -> void:
