@@ -37,6 +37,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 
 ## Log (newest first)
 - 2026-12-24 Claude: the locked look on the new fox, the boar and the field; fur is gone. Bigger attacks and a rebuilt boar (#16).
+- 2026-12-24 Claude: the rule tests save in a folder of their own (`WildmadeTests`), however they're started, so they never open a player's
+  files. The downed-pet test now also proves each second blow reaches the pet when nothing keeps it safe.
 - 2026-12-24 Claude: bigger attacks, a rebuilt boar, and the fixes from the second review of #16: restarts leave nothing behind, tools keep to
   their own save, and tests for a pet hit while it is down, a save in mid-throw, strike distance and the boar's cost.
 - 2026-12-24 Claude: the pet Duff picked is in the boar fight (see docs/DECISIONS.md), with its own screen (WINGS, FUR). #14's branch is joined in, without its two other faces: Duff picked this one.

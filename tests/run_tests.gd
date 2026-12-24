@@ -8,12 +8,29 @@ const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 
+const OWN_FOLDER := "WildmadeTests"
+
 var n := 0
 var bad := 0
 
 
+## Everything these tests save goes in a folder of their own, however they're started and wherever they stop: the game's folder,
+## with a player's fight, tally and settings in it, is never opened. This runs before the first autoload reads or writes a file.
+func _init() -> void:
+	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
+	ProjectSettings.set_setting("application/config/custom_user_dir_name", OWN_FOLDER)
+	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
+	if OS.get_user_data_dir().get_file() == OWN_FOLDER:
+		for f in DirAccess.get_files_at("user://"):              # what an interrupted run left there
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+
+
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
+	if OS.get_user_data_dir().get_file() != OWN_FOLDER:
+		print("FAILED: the tests have no folder of their own, so nothing was run")
+		quit(1)
+		return
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			n += 1
@@ -1213,22 +1230,10 @@ func test_brawl_no_second_blow_on_the_ground() -> void:
 	for first: String in ["hook", "charge"]:
 		for second: String in ["shove", "hook", "charge"]:
 			for side: float in [1.0, -1.0]:
-				_pose_fight(s, 2.4, 0.15 * side)
-				s.boar.b.side = -side                                  # begin() swings the other way each time
-				s.begin(s.boar, first)
-				var hits := 0
-				var down_for := 0.0
-				for i in 400:
-					s._pause = 99.0
-					if s.pet.move in ["tossed", "bowled"]:
-						down_for += TICK
-						_stand_over(s, first, second)
-					elif down_for > 0.0:
-						break
-					s.step(TICK)
-					hits += s.events.filter(func(e): return e.kind == "hit" and e.who == "boar").size()
-					s.events.clear()
-				check(down_for > 0.3 and hits == 1, "%s, then %s while it's down, from side %d: %d blows landed in %.1f s" % [first, second, side, hits, down_for])
+				var got := _blows_while_down(s, first, second, side, true)
+				check(got[1] > 0.3 and got[0] == 1, "%s, then %s while it's down, from side %d: %d blows landed in %.1f s" % [first, second, side, got[0], got[1]])
+				got = _blows_while_down(s, first, second, side, false)          # the very same blows with nothing keeping it safe
+				check(got[0] > 1, "that %s did reach it: %d blows land when it isn't safe on the ground" % [second, got[0]])
 	# On its feet again, it can be hit like before.
 	_pose_fight(s, 2.4, 0.0)
 	s.begin(s.boar, "hook")
@@ -1460,13 +1465,38 @@ func test_forest_restart_leaves_nothing_behind() -> void:
 	F.forest_path = "user://forest.json"
 
 
+## Throws your pet and has the boar stand over it with a second blow. [blows that landed, seconds it was down]
+func _blows_while_down(s: Node, first: String, second: String, side: float, keep_safe: bool) -> Array:
+	_pose_fight(s, 2.4, 0.15 * side)
+	s.boar.b.side = -side                                  # begin() swings the other way each time
+	s.begin(s.boar, first)
+	var hits := 0
+	var down_for := 0.0
+	for i in 400:
+		s._pause = 99.0
+		if s.pet.move in ["tossed", "bowled"]:
+			down_for += TICK
+			_stand_over(s, first, second)
+			if not keep_safe:
+				s.pet.safe = 0.0
+		elif down_for > 0.0:
+			break
+		s.step(TICK)
+		hits += s.events.filter(func(e): return e.kind == "hit" and e.who == "boar").size()
+		s.events.clear()
+		if hits > 1:
+			break
+	return [hits, down_for]
+
+
+## The boar keeps right over it wherever it tumbles, and tries again as soon as it can.
 func _stand_over(s: Node, first: String, second: String) -> void:
 	if s.boar.idle() or s.boar.move == first and s.boar.landed:
-		s.boar.at = s.pet.at + Vector3(0, 0, 1.3)
-		s.boar.face = 0.0
 		s.boar.f.wait = {}
 		s.begin(s.boar, second)
 		s.boar.left = 0.05
+	s.boar.at = s.pet.at + Vector3(0, 0, 1.0)
+	s.boar.face = 0.0
 
 
 ## The app closed in the middle of a throw: you come back standing, where you were, with the same health, and nothing left spinning.
@@ -1532,15 +1562,17 @@ func test_brawl_restart_leaves_nothing_behind() -> void:
 	G.tally_path = "user://brawl.cfg"
 
 
-## Filming a fight never touches the fight you have going, or your tally: byte for byte the same after.
+## Filming a fight never touches the fight you have going, or your tally: byte for byte the same after. The files stand in for a
+## player's, at paths only this test uses.
 func test_brawl_tools_leave_your_fight_alone() -> void:
 	var G := load("res://scripts/brawl.gd")
-	var yours := {"user://boar_fight.json": "{\"fight\": {\"mine\": 1}}", "user://brawl.cfg": "[fights]\n\nall=41\nwon=7\n"}
-	var had := {}
+	var yours := {"user://test_yours.json": "{\"fight\": {\"mine\": 1}}", "user://test_yours.cfg": "[fights]\n\nall=41\nwon=7\n"}
 	for p: String in yours:
-		had[p] = FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else null
 		FileAccess.open(p, FileAccess.WRITE).store_string(yours[p])
+	G.save_path = "user://test_yours.json"
+	G.tally_path = "user://test_yours.cfg"
 	G.pretend()
+	check(not G.save_path in yours and not G.tally_path in yours, "it films to files of its own")
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)
@@ -1552,10 +1584,7 @@ func test_brawl_tools_leave_your_fight_alone() -> void:
 	g.free()
 	for p: String in yours:
 		check(FileAccess.get_file_as_string(p) == yours[p], "%s is as it was" % p)
-		if had[p] == null:
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
-		else:
-			FileAccess.open(p, FileAccess.WRITE).store_buffer(had[p])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	G.save_path = "user://boar_fight.json"
 	G.tally_path = "user://brawl.cfg"
 	for f in DirAccess.get_files_at("res://tools"):
