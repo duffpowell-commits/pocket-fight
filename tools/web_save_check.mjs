@@ -8,6 +8,8 @@
 //                                          saying it once it has taken the old one's place, and not before
 //   node web_save_check.mjs title URL      START OVER, TITLE and back in while the browser is still copying: all three say it, and it clears
 //   node web_save_check.mjs again URL      a boar on its last legs (health under 1), beaten by touch: the end card and FIGHT AGAIN
+//   node web_save_check.mjs quiet URL      START OVER when the browser already holds the last save and no autosave follows: the old fight still goes
+//   node web_save_check.mjs end URL        a fight won by touch, and then nobody touches the end card: it settles on "Saved.", and the fight is gone
 //   node web_save_check.mjs stalled URL    storage that never answers: the card gives up by the clock, and a late answer can't change it
 //   node web_save_check.mjs miss URL       taps beside START OVER. This one has to FAIL, or "restart" proves nothing
 // Prints WEB SAVE PASS or what went wrong. Software graphics run at about a frame a second, so every step waits to see
@@ -34,7 +36,7 @@ const kept = () => p.evaluate((file) => new Promise((r) => {
     const q = o.result.transaction('FILE_DATA').objectStore('FILE_DATA').get(file);
     q.onsuccess = () => { o.result.close(); r(q.result ? new TextDecoder().decode(q.result.contents) : null); };
   };
-}), FILE).then((t) => (t === null ? null : t === '' ? {} : JSON.parse(t).fight));
+}), FILE).then((t) => (t === null ? null : t === '' ? {} : JSON.parse(t).fight || {}));
 const shown = (name) => p.evaluate((n) => (window.wmShown || {})[n], name);
 const until = async (test, ms, name) => {
   for (const t = Date.now(); Date.now() - t < ms; await nap(100)) { const v = await test(); if (v) return v; }
@@ -189,7 +191,7 @@ if (what === 'kept') {
   await kill();
   await open();
   if (hurt(await kept())) bad.push('the fight you left came back');
-} else if (what === 'again') {
+} else if (what === 'again' || what === 'end') {
   await pause();
   await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'a quiet start');
   await kill();
@@ -211,20 +213,40 @@ if (what === 'kept') {
   const low = (await kept()).boar.hp;
   if (low !== 0.4) bad.push('health under 1 came back as ' + low);
   await tap(421, 168, 1500);      // RESUME
-  await p.evaluate(() => { window.wmHold = true; });
+  await p.evaluate((h) => { window.wmHold = h; }, what === 'again');
   await fresh('clear');
   for (let i = 0; i < 40 && await shown('clear') !== CLEARING; i++) await tap(...(i % 2 ? [782, 325] : [680, 265]), 1200);      // BITE, STRIKE
   await until(() => shown('clear').then((t) => t === CLEARING), 5000, 'the last blow');
-  await until(() => shown('save').then((t) => t === 'Saving...'), 15000, 'the end card to wait for the browser');
-  await p.screenshot({ path: '/tmp/web_save_again.png', timeout: 60000 });
-  for (let y = 150; y < 340 && await shown('fights') !== 2; y += 15) await tap(421, y, 1500);       // FIGHT AGAIN, wherever the story leaves it
-  await until(() => shown('fights').then((n) => n === 2), 15000, 'FIGHT AGAIN to land');
-  if (await shown('clear') !== CLEARING && !/isn't cleared yet/.test(await shown('clear'))) bad.push('the next fight says nothing about the one that is still there');
-  if (!(await kept())?.boar) bad.push('the browser had already let the old fight go, so this proves nothing');
-  await p.evaluate(() => window.wmGo());
-  await until(() => shown('clear').then((t) => t === ''), 40000, 'it to stop saying so');
-  const left = await kept();
-  if (left?.boar?.hp < 1) bad.push('it stopped saying so while the old fight was still there');
+  if (what === 'end') {
+    await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the end card to settle');
+    if (await shown('clear') !== '') bad.push('it still says the old fight is there');
+    if ((await kept())?.boar) bad.push('it says Saved. while the old fight is still there');
+    await kill();
+    await open();
+    if ((await kept())?.boar) bad.push('the fight you finished came back');
+  } else {
+    await until(() => shown('save').then((t) => t === 'Saving...'), 15000, 'the end card to wait for the browser');
+    await p.screenshot({ path: '/tmp/web_save_again.png', timeout: 60000 });
+    for (let y = 150; y < 340 && await shown('fights') !== 2; y += 15) await tap(421, y, 1500);       // FIGHT AGAIN, wherever the story leaves it
+    await until(() => shown('fights').then((n) => n === 2), 15000, 'FIGHT AGAIN to land');
+    if (await shown('clear') !== CLEARING && !/isn't cleared yet/.test(await shown('clear'))) bad.push('the next fight says nothing about the one that is still there');
+    if (!(await kept())?.boar) bad.push('the browser had already let the old fight go, so this proves nothing');
+    await p.evaluate(() => window.wmGo());
+    await until(() => shown('clear').then((t) => t === ''), 40000, 'it to stop saying so');
+    const left = await kept();
+    if (left?.boar?.hp < 1) bad.push('it stopped saying so while the old fight was still there');
+  }
+} else if (what === 'quiet') {
+  await pause();
+  await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'a quiet start');
+  await nap(3000);
+  await p.evaluate(() => window.wmClock(0.05));      // the new fight's first autosave is a minute away
+  await tap(311, 239, 0);         // START OVER
+  await until(() => shown('fights').then((n) => n === 2), 15000, 'START OVER to land');
+  await until(() => kept().then((f) => f && !f.boar), 30000, 'the browser to let the old fight go');
+  await kill();
+  await open();
+  if (hurt(await kept())) bad.push('the fight you left came back');
 } else if (what === 'stuck') {
   await pause();
   await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'a quiet start');
@@ -250,7 +272,7 @@ if (what === 'kept') {
   const last = await shown('save');
   console.log(`first "${first}", gave up after ${secs.toFixed(0)} s, after the late answer "${last}"`);
   if (first !== 'Saving...' || secs < 18 || !/isn't keeping/.test(last)) bad.push('the card did not hold to its answer');
-} else bad.push('kept, restart, stuck, lag, title, again, stalled or miss?');
+} else bad.push('kept, restart, stuck, lag, title, again, quiet, end, stalled or miss?');
 
 await c.close();
 fs.rmSync(dir, { recursive: true, force: true });

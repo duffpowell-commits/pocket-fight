@@ -10,13 +10,15 @@ extends Node
 const VERSION := 1
 var path := "user://run.json"
 ## A browser copies files to its storage a moment later, and trips over one that vanished in between: the copy fails and the
-## old save comes back next time. So there an ended save is emptied, not removed. An empty file counts as no save.
+## old save comes back next time. So there an ended save is overwritten with NOTHING, not removed. That counts as no save.
+## It has to be written: just emptying a file leaves its time as it was there, and the browser only copies files whose time changed.
+const NOTHING := "{}"
 var empties := OS.has_feature("web")
 var last_text := ""                 # what the last good write() put in the file
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path) and not FileAccess.get_file_as_bytes(path).is_empty()
+	return FileAccess.file_exists(path) and not FileAccess.get_file_as_string(path) in ["", NOTHING]
 
 
 ## Returns false, and leaves the last good save alone, if anything goes wrong on the way.
@@ -73,25 +75,25 @@ func read() -> Dictionary:
 
 
 ## Forget the save. False, with the save left as it was, if that couldn't be done. An emptied file still has to reach the
-## browser's storage: ask scripts/kept.gd for "" to know when it has.
+## browser's storage: ask scripts/kept.gd for NOTHING to know when it has.
 func clear() -> bool:
 	if not FileAccess.file_exists(path):
 		return true
 	if empties:
-		if _empty() and FileAccess.get_file_as_bytes(path).is_empty():
+		if _empty() and not exists():
 			return true
 		push_warning("couldn't empty the save, so it stays: %s" % error_string(FileAccess.get_open_error()))
 		return false                # never remove it instead: that is what trips the browser's copy
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
 
 
-## Opening it to write empties it, and tells the browser to copy it.
 func _empty() -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
+	var ok := _put(f, NOTHING)
 	f.close()
-	return true
+	return ok
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.

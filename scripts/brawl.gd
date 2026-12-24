@@ -127,7 +127,7 @@ func _forget() -> bool:
 	var since := Kept.now()
 	var ok := forget_fight()
 	if old:
-		kept.ask(save_path, "", since)
+		kept.ask(save_path, Store.NOTHING, since)
 		Kept.clearing(save_path, since, ok)
 	_note(ok)
 	return ok

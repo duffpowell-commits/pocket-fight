@@ -37,6 +37,10 @@
   after the old fight was gone, and leaving for the title could leave it up for good. "Is this save kept?" and "is the old
   fight gone?" are two questions now (`scripts/kept.gd`). The second is asked once per thrown-away fight and answered by the
   file's own time in the browser's storage: anything written after the fight was thrown away means it's gone.
+- **Vig's play of 06ce802:** the storage warning after a defeat was right. Emptying a file doesn't change its time in the browser
+  build, and the browser only copies files whose time changed, so a finished fight could stay in its storage and come back. An
+  ended save is now overwritten with `{}` (`NOTHING` in `scripts/save_game.gd`). `quiet` and `end` in `tools/web_save_check.mjs`
+  keep their hands off afterwards; the older checks missed it because the next fight's autosave covered it.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-12-22: blend animals into one pet
