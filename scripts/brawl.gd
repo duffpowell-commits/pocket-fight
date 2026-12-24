@@ -123,14 +123,12 @@ static func forget_fight() -> bool:
 
 ## The same from inside a fight: it knows whether that worked, and the browser is asked until the old fight is really gone.
 func _forget() -> bool:
-	var had := FileAccess.file_exists(save_path)
+	var old := not saved_fight().is_empty()        # already empty: whatever is being waited for stays the question
+	var since := Kept.now()
 	var ok := forget_fight()
-	if had and ok:
-		kept.ask(save_path, "")
-	elif ok:
-		kept.rest()
-	if had:
-		Kept.clearing(kept, ok)
+	if old:
+		kept.ask(save_path, "", since)
+		Kept.clearing(save_path, since, ok)
 	_note(ok)
 	return ok
 
@@ -149,9 +147,10 @@ func checkpoint() -> bool:
 		return _forget()
 	var s := Store.new()
 	s.path = save_path
+	var since := Kept.now()
 	var ok := s.write({"fight": sim.to_dict()})
 	if ok:
-		kept.ask(save_path, s.last_text)
+		kept.ask(save_path, s.last_text, since)
 		Kept.replaced()
 	s.free()
 	_note(ok)
@@ -165,7 +164,7 @@ func _begin(from: Dictionary = {}) -> void:
 		_forget()
 	_saved_ms = Time.get_ticks_msec()
 	_begun += 1
-	kept.show("fights", _begun)
+	Kept.show("fights", _begun)
 	for b in _bits:
 		b[0].queue_free()
 	_bits.clear()
@@ -626,7 +625,7 @@ func _close_sheet() -> void:
 	UI.close_sheet(_sheet)
 	_sheet = null
 	_save_line = null
-	kept.show("save", "")
+	Kept.show("save", "")
 
 
 static func _tally(won: bool) -> Array:
@@ -760,7 +759,7 @@ func _tell_save() -> void:
 	if _save_line == null or _save_line.text == save_words():
 		return
 	_save_line.text = save_words()
-	kept.show("save", _save_line.text)
+	Kept.show("save", _save_line.text)
 
 
 ## What the pause card says about the save. "Saved." only once it would survive the app or the tab being killed.

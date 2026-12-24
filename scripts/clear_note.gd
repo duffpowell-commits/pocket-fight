@@ -6,8 +6,6 @@ const UI = preload("res://scripts/ui.gd")
 const WORDS := {Kept.YES: "", Kept.PENDING: "Clearing the last fight...",
 	Kept.NO: "The last fight isn't cleared yet. Close the game now and it can come back."}
 
-var _page := Kept.new()
-
 
 func _init() -> void:
 	name = "ClearNote"
@@ -27,4 +25,4 @@ func _process(_dt: float) -> void:
 	var now: String = WORDS[Kept.clear_state()]
 	if now != text:
 		text = now
-		_page.show("clear", now)
+		Kept.show("clear", now)

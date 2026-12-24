@@ -17,7 +17,8 @@ five more fights without being asked and can say which part broke and what that 
   kills the app, the title says BACK TO THE BOAR and you come back to the same wounds, standing still.
   If a save fails (a full phone), the last good one stays, the pause card says so, and it tries again.
   The pause card says Saved. only when a kill can't lose it. In a browser that takes a moment, so it says Saving... first.
-  After START OVER the fight itself says Clearing the last fight... until the browser has let the old one go. The title does too.
+  After START OVER the fight itself says Clearing the last fight... until the browser has let the old one go. The title and the next
+  fight do too, and it goes away as soon as the browser holds the emptied file or the new fight.
 
 ## Where things are
 | File | What |
