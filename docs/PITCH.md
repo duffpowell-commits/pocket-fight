@@ -15,6 +15,7 @@ due **Nov 30, 2026**. The test answers one question: *is making a monster fun en
 ## Core loop
 - Every 30 seconds, while you make it: swap an animal or change who leads, and see the whole pet change. After that,
   only colours, markings and its name change by hand.
+- You are on screen too: your own person walks beside the pet and stands by its fights (Duff, Dec 24, 2026; not built yet).
 - Every 5 minutes: walk your one pet into the next region, beat what rules there, and it grows. You make it and
   name it once.
 - Every session: leave with a monster you'd show someone.
@@ -35,7 +36,7 @@ Android APK first (dev release + in-app updates). Price is undecided until the t
 
 ## Not in this game
 - The Flooded Mill and its story. (From the first plan: docs/GAME_DESIGN_PLAN.md. Parked, not deleted.)
-- The player-character creator. One creator has to be fun first.
+- A creator for your own person. One creator has to be fun first; who you see on screen until then is open (Duff's call).
 - Photo or sketch to monster. It needs a paid image service: Duff decides after the test (QUEUE NEXT).
 - PvP, online, levels, shops, more than one monster slot.
 
