@@ -1153,6 +1153,34 @@ func test_brawl_knocked_off_its_feet() -> void:
 	s.free()
 
 
+## A thrown pet can't be hit again until it's up, even by a boar standing right over it (Codex's review of #16).
+func test_brawl_no_second_blow_on_the_ground() -> void:
+	var s := _brawl()
+	for first: String in ["hook", "charge"]:
+		for second: String in ["shove", "hook", "charge"]:
+			_pose_fight(s, 2.4, 0.0)
+			s.begin(s.boar, first)
+			var hits := 0
+			var down_for := 0.0
+			for i in 400:
+				s._pause = 99.0
+				if s.pet.move in ["tossed", "bowled"]:
+					down_for += TICK
+					if s.boar.idle() or s.boar.move == first:          # it stands over your pet and tries at once
+						s.boar.at = s.pet.at + Vector3(0, 0, 1.3)
+						s.boar.face = 0.0
+						s.boar.f.wait = {}
+						s.begin(s.boar, second)
+						s.boar.left = 0.05
+				elif down_for > 0.0:
+					break
+				s.step(TICK)
+				hits += s.events.filter(func(e): return e.kind == "hit" and e.who == "boar").size()
+				s.events.clear()
+			check(down_for > 0.3 and hits == 1, "%s, then %s while it's down: %d blows landed in %.1f s" % [first, second, hits, down_for])
+	s.free()
+
+
 ## The fight can be won by playing it, and not by mashing one button. Seeded, so it's the same every run.
 func test_brawl_skill_wins_and_mashing_loses() -> void:
 	var s := _brawl()

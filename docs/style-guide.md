@@ -1,6 +1,52 @@
-# Style guide (template defaults; each game replaces these)
+# Style guide: Wildmade's look (locked)
 
-## Colours
+**Duff, Dec 24, 2026:** "Lock that in to theres our art style for the game". It's look number 6, and he said "Yes, keep the gold" about
+the wild boar. Only Duff changes the look. Everything under this line is a written version of the pictures he approved: if a line and a
+picture disagree, the picture wins (`docs/renders/look/`).
+
+## In one line
+A cartoon animal inked like a tattoo, with stained glass wings and gold where its animals join.
+
+## The layers, bottom to top
+1. **Cartoon light:** flat color, two tones, calm shapes. No soft shine.
+2. **Tattoo dots:** ink dots build the shadow. They touch in the dark and thin out toward the light, in soft steps.
+3. **Brush lines:** draw the coat, thick in shadow, thin and a little dry in the light.
+4. **Pen:** the outline, heavier underneath, plus folds, toes, eyelids, mouth and whisker spots.
+5. **Glass:** wings are clear color panes with dark lead along the veins, or one pane a feather.
+6. **Gold:** a raised seam with an ink rim, a bright ridge and a few cracks running out.
+
+## Rules by part
+- **Fur:** pointed locks with inked tips. Long on chest, cheeks and tail, short on face and legs. A few locks break the outline.
+- **Scales:** full diamonds with a keel line, smaller toward the tail tip, wide plates underneath.
+- **Feathers:** rounded blades with a shaft and barbs, small at the neck, long at the wing tip.
+- **Each mark only where that animal is on the body.** Never one pattern over everything.
+- **Eyes:** an ink ring, short strokes in the iris, a crisp pupil in that animal's shape, one small light.
+- **Gold:** wherever two animals meet on a blended animal. A wild one gets it where its own coat changes: the boar's mane and dark legs. It must read from the fight camera.
+- **Dark coats:** their lines turn light, or they vanish.
+- **Marks ride on the body.** They're placed on the standing animal and never swim when it moves.
+
+## Colors
+- Ink #2F242F, never pure black. Gold #815219, #DDA23C, #FFE7A2.
+- Each animal keeps two or three strong colors plus cream #FBECCB. Fox #DD5A1E, owl #9A6A3E and #E9C48A, snake #3F7A52 with #F0C65A.
+- Field: #9BAA61, #778F52, #526942, with ink-rooted grass.
+
+## Places
+- Same ink and dots, fewer of them. Flat color patches with hand-cut edges, dots only where a patch goes dark.
+- Plants, rocks and water get the outline and brush lines. The animals are always the brightest, busiest thing on screen.
+- Glass suits thin things light passes through: leaves, water, insect wings. Keep gold off scenery, so it keeps its meaning.
+
+## Never
+- No glow, neon or halo. No shiny anime style. No photo-real fur.
+- No other overlay stacked on top. Comic dots, engraving, block print and map lines were tried and passed over.
+
+## In the code
+- `scripts/look.gd` dresses every animal (`Look.dress`) and every thing in the place (`Look.thing`). Nothing else picks a material.
+- `shaders/pet_look.gdshader` body and wings, `pet_line` the outline, `pet_eye`, `thing`, `meadow`, `grass_tuft`.
+- An animal's folder holds `pet.res`, `pet_0/1_color`, `pet_0/1_ink`, `pet_0/1_ink2`, `look.json` and its wings. The ink sheets are baked
+  outside the game with the animal. All of an animal's sheets together stay under two 2048 sheets' worth.
+- Detail steps down for slow phones: FULL, MEDIUM (no dots), LOW (no outline either). A fight steps down by itself under 45 FPS.
+
+## Buttons, bars and words: colours
 - Background `#12161f`, panels `#1d2433`, ink `#e9e4d8`, dim `#9aa3b5`, accent `#e8a33d` (scripts/ui.gd).
 - Gameplay meaning always goes through `UI.key("good"|"bad"|"info"|"warn")`; colorblind mode swaps
   to Okabe-Ito. Never let colour be the only cue: add a shape, icon or position difference.
@@ -13,13 +59,3 @@
 ## Screens
 - Menus are sheets (`UI.sheet`): dimmed game behind, one column of buttons, primary first and tallest.
 - Labels say what happens: RESUME, QUIT TO TITLE, TRY AGAIN. All caps on buttons.
-
-## Art
-- Placeholder art is drawn in code. Real art comes through Foxboard (docs/ART.md).
-
-## 3D characters (house standard, docs/MOVEMENT_3D.md)
-- The full range of movement the engine supports: real skeleton, real clips, physics. Never a bobbing
-  or tilting still.
-- Toon shading (3 bands, shade floor 0.35), 3 px ink outline on every character, warm rim light on
-  the hero only. Low-poly (~5k tris) so several fit on a phone.
-- Camera high three-quarter (~50 degrees), floating stick on one half, actions on the other thumb.
