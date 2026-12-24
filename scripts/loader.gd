@@ -13,6 +13,8 @@ var frames_while_loading := 0           # frames drawn during the last load (scr
 var _path := ""
 var _t := 0.0
 var _card: CanvasLayer
+var _first := Callable()                # slow work that has to be done before the new scene opens, behind the card
+var _card_frames := 0
 
 
 func _ready() -> void:
@@ -23,9 +25,10 @@ func busy() -> bool:
 	return _path != ""
 
 
-func go(path: String) -> void:
+func go(path: String, first := Callable()) -> void:
 	if busy():
 		return
+	_first = first
 	if ResourceLoader.load_threaded_request(path, "PackedScene", true) != OK:
 		get_tree().change_scene_to_file(path)       # fallback: plain load
 		return
@@ -44,6 +47,8 @@ func _process(dt: float) -> void:
 		if _t > SHOW_AFTER and _card == null:
 			_show_card()
 		return
+	if not _first_step():
+		return
 	var p := _path
 	_path = ""
 	if _card != null:
@@ -55,6 +60,21 @@ func _process(dt: float) -> void:
 		loaded.emit(p)
 	else:
 		get_tree().change_scene_to_file(p)
+
+
+## The slow work before a scene opens. The card has to be on the screen before the screen stands still. True = done.
+func _first_step() -> bool:
+	if not _first.is_valid():
+		return true
+	if _card == null:
+		_show_card()
+		_card_frames = 0
+	_card_frames += 1
+	if _card_frames < 3:
+		return false
+	_first.call()
+	_first = Callable()
+	return true
 
 
 func _show_card() -> void:

@@ -9,6 +9,7 @@ const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const Quiz = preload("res://scripts/pets/pet_quiz.gd")
 const Stage = preload("res://scripts/pets/pet_stage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
+const Kept = preload("res://scripts/kept.gd")
 const MyPet = preload("res://scripts/pets/my_pet.gd")
 const DRAFT := "user://new_pet.json"
 const NAMES := {"body": "Body", "face": "Face", "eyes": "Eyes", "ears": "Ears", "horns": "Horns", "wings": "Wings", "back": "Back", "arms": "Arms", "coat": "Coat", "tail": "Tail", "feet": "Feet"}
@@ -33,7 +34,7 @@ var _name: LineEdit
 
 
 func _ready() -> void:
-	stage = Stage.new(); add_child(stage); var layer := CanvasLayer.new(); add_child(layer)
+	stage = Stage.new(); stage.grew.connect(func(real: bool): Kept.show("grown", int(real))); add_child(stage); var layer := CanvasLayer.new(); add_child(layer)
 	_root = Control.new(); _root.theme = UI.theme(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.mouse_filter = Control.MOUSE_FILTER_STOP; _root.gui_input.connect(_drag); layer.add_child(_root)
 	_dim = ColorRect.new(); _dim.set_anchors_preset(Control.PRESET_FULL_RECT); _dim.color = Color(0.02, 0.07, 0.05, 0.80); _dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_dim)
 	_left = Control.new(); _left.set_anchors_preset(Control.PRESET_FULL_RECT); _left.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_left)
@@ -90,7 +91,7 @@ func _drag(e: InputEvent) -> void:
 
 
 func _clear(to: String, panel := true) -> void:
-	page = to
+	page = to; Kept.show("page", "%s %d" % [to, log.size()])
 	for c in _left.get_children(): _left.remove_child(c); c.queue_free()
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	_panel.visible = panel; _dim.visible = to == "ask"; stage.shift = 0.46 if to != "ask" else 0.0

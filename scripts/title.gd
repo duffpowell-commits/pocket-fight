@@ -70,13 +70,13 @@ func _build() -> void:
 	# A new game starts with the interview. Once there's an animal, the Forest comes first.
 	var has: Dictionary = MyPet.recipe()
 	var meet := func(): NewPet.own = not has.is_empty(); NewPet.after = "res://scenes/title.tscn" if NewPet.own else "res://scenes/forest.tscn"; get_node("/root/Loader").go("res://scenes/new_pet.tscn")
-	var woods := func(): get_node("/root/Loader").go("res://scenes/forest.tscn")
+	var woods := func(): get_node("/root/Loader").go("res://scenes/forest.tscn", MyPet.first())
 	var back := Forest.saved()
 	var first := has.is_empty() and not back
 	col.add_child(UI.button("MEET YOUR ANIMAL" if first else "BACK TO THE FOREST" if back else "THE FOREST", meet if first else woods, 88))
 	var grid := UI.columns()
 	col.add_child(grid)
-	grid.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn")))
+	grid.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn", MyPet.first())))
 	if not first:
 		grid.add_child(UI.button("MEET YOUR ANIMAL" if has.is_empty() else (has.name.to_upper() if has.name != "" else "YOUR ANIMAL"), meet))
 	grid.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))

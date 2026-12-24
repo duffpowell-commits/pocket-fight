@@ -96,6 +96,30 @@ func test_kept_pet_fights_with_any_body() -> void:
 	plain.free()
 
 
+## A pet that still has to grow does it behind the LOADING card, not in a frozen title.
+func test_pet_grows_behind_the_loading_card() -> void:
+	_no_pet()
+	check(not MyPet.first().is_valid(), "no pet, nothing to wait for")
+	var r: Dictionary = MyPet.Recipe.fresh(["frog", "bee"], "frog", "frog")
+	MyPet.Recipe.store(r, MyPet.path)
+	var ld: Node = load("res://scripts/loader.gd").new()
+	root.add_child(ld)
+	ld.set_process(false)
+	var seen := []
+	ld._path = "res://scenes/none.tscn"
+	ld._first = func() -> void: seen.append([ld._card != null and ld._card.is_inside_tree(), ld._card_frames])
+	check(MyPet.first().is_valid(), "a pet that isn't grown yet has to be waited for")
+	for i in 2:
+		ld._first_step()
+	check(seen.is_empty(), "the card gets two frames to be drawn")
+	ld._first_step()
+	check(seen == [[true, 3]], "then the pet grows, once, with the card up: %s" % [seen])
+	ld.free()
+	MyPet.body()
+	check(not MyPet.first().is_valid(), "and once it's grown there's nothing to wait for")
+	_no_pet()
+
+
 ## A new game starts with the interview. Somebody who was already in the Forest goes on there and can make their animal when they like.
 func test_title_knows_your_animal() -> void:
 	var F := load("res://scripts/forest.gd")

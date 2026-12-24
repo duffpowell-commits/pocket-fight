@@ -41,6 +41,12 @@ static func adopt(r: Dictionary, grown: Resource) -> void:
 	_of = _id(r)
 
 
+## Something to do before a place with your pet in it opens, or nothing when it's ready to walk in.
+static func first() -> Callable:
+	var r := recipe()
+	return Callable() if r.is_empty() or _body != null and _of == _id(r) else func() -> void: body()
+
+
 static func warm() -> void:
 	if _thread != null or not OS.has_feature("threads"):
 		return
