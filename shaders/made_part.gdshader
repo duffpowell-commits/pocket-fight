@@ -2,14 +2,15 @@ shader_type spatial;
 // Everything hard on a grown pet: horns and claws, feathers, glass wings, shells and drawn lines. UV2.x says which (pet_parts.gd hard_mesh).
 render_mode cull_disabled, depth_draw_opaque, specular_disabled, ambient_light_disabled;
 #include "res://shaders/made_pet.gdshaderinc"
-uniform vec3 main[8]; uniform vec3 second[8]; uniform vec3 dark[8]; uniform vec3 span[8];   // the pet's own colors for each group of pieces, and how dark, middling and light the pieces were made
+uniform sampler2D swap : filter_nearest, repeat_disable;   // what a group's colors turn into, by lightness (made_pet.gd, swaps)
+float lightness(vec3 c) { vec3 m = pow(max(vec3(dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)), dot(c, vec3(0.2119034982, 0.6806995451, 0.1073969566)), dot(c, vec3(0.0883024619, 0.2817188376, 0.6299787005))), 0.0), vec3(1.0 / 3.0)); return dot(m, vec3(0.2104542553, 0.7936177850, -0.0040720468)); }
 varying vec3 at; varying vec2 kd; varying float shine;
 void vertex() { at = CUSTOM0.xyz; kd = UV2; }
 float blade(float u) { return u < 0.28 ? mix(0.34, 1.0, u / 0.28) : (u < 0.72 ? mix(1.0, 0.86, (u - 0.28) / 0.44) : mix(0.86, 0.10, (u - 0.72) / 0.28)); }
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float px = length(fwidth(at)) * 0.7071; float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float form = view_form(NORMAL); vec3 c = COLOR.rgb * COLOR.rgb; shine = 0.0; float ink = 0.0; int g = int(kd.x * 0.1 + 0.02); float K = kd.x - 10.0 * float(g); float amt = 0.62;
-	if (g > 0) { float l = sqrt(dot(c, LUM)); vec3 s = span[g]; if (g == 2) c = mix(dark[g], second[g], smoothstep(min(s.x, s.z - 0.25), s.z, l)); else { c = mix(dark[g], main[g], smoothstep(min(s.x, s.y - 0.15), s.y - 0.02, l)); c = mix(c, second[g], smoothstep(s.y + 0.02, max(s.z, s.y + 0.18), l) * 0.8); } }
+	if (g > 0) { float l = clamp(lightness(c), 0.0, 1.0) * 31.0; int i = min(int(l), 30); vec4 q = mix(texelFetch(swap, ivec2(i, g), 0), texelFetch(swap, ivec2(i + 1, g), 0), l - float(i)); if (q.a > 0.5) c = q.rgb * q.rgb; }
 	if (K < 0.5) { c = c * mix(0.62, 1.12, smoothstep(0.50, 0.56, form)); c = mix(c, c * 1.5 + 0.06, smoothstep(0.80, 0.84, form) * 0.8); ink = smoothstep(0.20, 0.12, abs(fract(UV.y * 9.0 + n3(at * 20.0) * 0.5) - 0.5)) * smoothstep(0.55, 0.35, form) * 0.7; amt = 0.45; }
 	else if (K < 1.75) {                                  // each feather is a pane: deep at the root, clear toward the tip
 		float w = abs(UV.x - 0.5) * 2.0; float u = UV.y; float id = kd.y; float r = w; if (K < 1.25) { r = w / blade(u); if (r > 1.0) discard; } c = vivid(c, 1.08) * (0.66 + 0.62 * id) * mix(0.62, 1.30, smoothstep(0.10, 0.85, u));

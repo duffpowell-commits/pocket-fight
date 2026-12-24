@@ -126,14 +126,21 @@ static func wings_move_alone(check: Callable) -> void:
 ## The lead animal's colors all over, then whatever the player changed, one part at a time, and back again.
 static func colors_follow_the_lead(check: Callable) -> void:
 	var r := Recipe.fresh(["fox", "owl", "snake"], "fox", "fox"); var c := Maker.colors_of(r); var fox := Maker.colors_of(Recipe.fresh(["fox", "cat"], "fox", "fox"))
-	for t: String in ["face", "tail", "wings"]: check.call(c[t] == fox.all, "the %s starts in the fox's colors" % t)
-	check.call(c.eyes != fox.eyes, "eyes keep their own color"); var b := Maker.colors_of(Recipe.paint(r, "all", 0, "Blue")); check.call(b.tail[0] == b.all[0] and b.all[0] != c.all[0] and b.all[1] == c.all[1], "a new main color goes everywhere and leaves the second alone")
-	var w := Recipe.paint(Recipe.paint(r, "wings", 0, "Teal"), "all", 0, "Plum"); var d := Maker.colors_of(w); check.call(d.wings[0] == Maker.hexc(Maker.COLORS.Teal) and d.wings[1] == d.all[1] and d.tail[0] == d.all[0], "one part can keep a color of its own"); check.call(Recipe.match_again(w, "wings").colors == {"all": ["Plum", "", ""]} and r.colors.is_empty(), "and go back to matching")
+	check.call(c.all == fox.all and c.face == c.all and c.how.face == Maker.OWN and c.how.wings == Maker.MATCH, "the fox's own skin keeps its own colors")
+	for i in 3:
+		var h := Maker.Rule.lab(Maker.screen(c.tail[i])); var near := 9.0
+		for q: Vector3 in fox.all: var f := Maker.Rule.lab(Maker.screen(q)); near = minf(near, absf(angle_difference(atan2(h.z, h.y), atan2(f.z, f.y))))
+		check.call(near < 0.35, "color %d of the snake's tail is a fox color" % i)
+	check.call(c.eyes != fox.eyes, "eyes keep their own color"); var b := Maker.colors_of(Recipe.paint(r, "all", 0, "Blue")); check.call(b.tail[0] != c.tail[0] and b.all[0] != c.all[0] and b.all[1] == c.all[1], "a new main color goes everywhere and leaves the second alone")
+	var w := Recipe.paint(Recipe.paint(r, "wings", 0, "Teal"), "all", 0, "Plum"); var d := Maker.colors_of(w); check.call(d.wings[0] == Maker.hexc(Maker.COLORS.Teal) and d.wings[1] == d.all[1] and d.how.tail == Maker.MATCH and d.how.wings == Maker.PICKED, "one part can keep a color of its own"); check.call(Recipe.match_again(w, "wings").colors == {"all": ["Plum", "", ""]} and r.colors.is_empty(), "and go back to matching")
 	check.call(Recipe.paint(r, "all", 0, "zz") == r and Recipe.paint(r, "nose", 0, "Red") == r and Recipe.paint(r, "eyes", 1, "Red") == r, "only colors from the box, only on parts that take them"); check.call(Recipe.clean(JSON.parse_string(JSON.stringify(w))) == w, "colors are saved with the pet")
 	for k: String in Recipe.order(): var q := Maker.colors_of(Recipe.fresh([k, "fox" if k != "fox" else "owl"], k, k)); check.call(absf(Maker.light_of(q.all[0]) - Maker.light_of(q.all[2])) >= 0.10, "you can see markings on a %s" % k)
+	var gray := 0; for l: String in Recipe.order(): # as vivid as the leader, never grayer: the art lane's stag with red wings
+		var m := Maker.colors_of(Recipe.fresh([l, "moth" if l != "moth" else "fox"], l, l)); var red := Maker.Rule.lab(Maker.Rule.move(Color("a83a2c"), m.rule, Vector3(0.25, 0.75, 0.5))); var own := Maker.Rule.lab(Maker.screen(m.all[0])); if Vector2(own.y, own.z).length() > 0.03 and Vector2(red.y, red.z).length() < Vector2(own.y, own.z).length() * 0.6: gray += 1
+	check.call(gray == 0, "%d leaders turn a borrowed wing gray" % gray)
 	for part: String in ["wings", "horns", "back", "arms"]: # what the screen offers is what the maker can color
 		for k: String in Recipe.gives(part):
-			var lead := "fox" if k != "fox" else "cat"; var p := Recipe.fresh([lead, k], lead, lead); p[part] = k; var g := Maker.build(p, 4.0); var id: int = {"wings": 1, "horns": 2, "back": 3, "arms": 4}[part]; check.call((g.extra.span[id].z > 0.0) == (part in Recipe.targets(p)), "%s from a %s: offered %s" % [part, k, part in Recipe.targets(p)])
+			var lead := "fox" if k != "fox" else "cat"; var p := Recipe.fresh([lead, k], lead, lead); p[part] = k; var g := Maker.build(p, 4.0); var id: int = {"wings": 1, "horns": 2, "back": 3, "arms": 4}[part]; check.call((g.extra.span[id].y > 0.0) == (part in Recipe.targets(p)), "%s from a %s: offered %s" % [part, k, part in Recipe.targets(p)])
 
 
 static func new_pet_screen(check: Callable, tree: SceneTree) -> void:

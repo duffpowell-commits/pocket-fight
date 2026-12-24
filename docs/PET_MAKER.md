@@ -39,11 +39,14 @@ var moves := Recipe.fighters(r).map(func(k): return Recipe.move(r, k))
 - A wing carries only the skin near it. Before, a haunch wider than the chest folded with the wing and tore.
 
 ## Colors (Duff, Dec 24 2026: "1, all over", "And customizable at the pet screen")
-- `PetMaker.colors_of(recipe)` is the whole rule. The animal that gives the coat owns three colors: main, second, markings. Every other
-  part keeps its shape and markings and wears those three. Eyes keep their own animal's color.
-- The player's changes are saved as names in `recipe.colors`, for example `{"all": ["Blue", "", ""], "wings": ["Violet", "", ""]}`. "" matches.
-- Skin takes the three colors straight. Feathers, glass, shells, horns and spare arms are built in their animal's own colors, and
-  made_part.gdshader swaps dark, middle and light for the pet's markings, main and second. Horns skip the main color.
+- The rule and its numbers are the art lane's: `scripts/color_rule.gd`, copied unchanged from files/wildmade/locked-look/color-rule. Baked
+  pets use it on their sheets. A grown pet has no sheets, so `PetMaker.colors_of` reads the leader from its three colors (main 60, second
+  28, markings 12) and moves each borrowed part's own colors with it. The leader is the animal that gives the coat.
+- A borrowed part keeps its own light and dark: an eagle's pale head stays pale. The leader's own parts are left alone. Eyes too.
+- Feathers, glass, shells, horns and spare arms go through a small table a group, made with the same rule (`MadePet.swaps`), so a new
+  color is instant.
+- The player's changes are saved as names in `recipe.colors`, for example `{"all": ["Blue", "", ""], "wings": ["Violet", "", ""]}`. ""
+  matches. A part they pick colors for wears exactly those: dark goes to markings, middle to main, light to second.
 - `MadePet.color(body, colors)` changes a standing pet at once. Nothing grows again.
 - Penguin and manta wings, shark and orca fins, the croc's ridge and the zebra's mane are part of the skin, so they wear the coat's colors.
 - Beaks, noses, whiskers, claws and gold never change.
