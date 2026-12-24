@@ -28,7 +28,7 @@ func _ready() -> void:
 			clip = a.trim_prefix("--clip=")
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
-	get_tree().create_timer(240.0).timeout.connect(func(): _fail("timeout"))
+	get_tree().create_timer(400.0).timeout.connect(func(): _fail("timeout"))
 	_run.call_deferred()
 
 
@@ -70,6 +70,9 @@ func _run() -> void:
 	_check(_has_label("Published by 3 Eyed Fox Studios"), "PUBLISHER CREDITS PASS")
 	await _click("DONE")
 	await _click("DONE")
+	await _pet_checks()
+	await _speed_checks()
+	await _brawl_checks()
 	await _click("NEW MONSTER")
 	await _wait_scene("Game")
 	var game := get_tree().current_scene
@@ -454,6 +457,7 @@ func _movement_checks(ct: Node) -> void:
 	await _shot("char_crouch")
 	ct.bot_stick = Vector2.ZERO
 	ct.toggle_crouch()
+	await _frames(2)          # the scene hands the stick over once a frame: on a slow one the old stick walked him on for up to 8 ticks
 	# Aim: turn in place, strafe (chest on target, legs sideways), backpedal, head looks at it.
 	_place(hero, Vector3(0, 0.05, 2), 0.0)
 	await _physics(5)
@@ -462,7 +466,7 @@ func _movement_checks(ct: Node) -> void:
 	await _physics(60)
 	var start_pos: Vector3 = hero.global_position
 	var to_d: Vector3 = (dummy.global_position - hero.global_position).normalized()
-	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot)")
+	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot: %.2f rad, drifted %.2f m)" % [hero.turned - turned0, start_pos.distance_to(Vector3(0, 0, 2))])
 	var head_fwd: Vector3 = await _bone(hero, "head_fwd")
 	_check(Vector2(head_fwd.x, head_fwd.z).normalized().dot(Vector2(to_d.x, to_d.z)) > 0.85, "LOOKAT PASS (head on target)")
 	ct.bot_stick = Vector2(1, 0)
@@ -828,6 +832,211 @@ func _tune_checks(ct: Node) -> void:
 	_check(moved and kept and shared and all_kinds and dm.tune_panel == null
 		and is_equal_approx(ct.hero.max_speed, was) and Tune.saved("character3d", "max_speed") == null,
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
+
+
+## BLENDED PET (Dec 22, 2026): open it, tap the grass, see it walk there, look at its face, come back.
+func _pet_checks() -> void:
+	var Q = preload("res://scripts/quality.gd")
+	Q.apply(get_tree(), 0)                       # a CI box draws in software: LOW keeps this step short
+	await _click("BLENDED PET")
+	await _wait_scene("PetTest")
+	var s := get_tree().current_scene
+	s._camera(1.0)
+	await _shot("pet")
+	var vp := get_viewport().get_visible_rect().size
+	var at: Vector2 = Vector2(vp.x * 0.2, vp.y * 0.68)
+	var w := get_viewport().get_final_transform() * at
+	for down in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.pressed = down
+		e.position = w
+		Input.parse_input_event(e)
+		await _frames(2)
+	var went: bool = s.pet.walking()
+	var from: Vector3 = s.pet.global_position
+	for i in 60:
+		s.pet._process(0.05)
+	s._camera(1.0)
+	await _shot("pet_walk")
+	var moved := from.distance_to(s.pet.global_position)
+	await _click("SEE FACE")
+	s._camera(1.0)
+	await _shot("pet_face")
+	_check(went and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens)" % moved)
+	await _click("BACK")
+	await _wait_scene("Title")
+	Q.apply(get_tree(), 2)
+
+
+## SPEED TEST: all three amounts of fur get a number, and the card shows them.
+func _speed_checks() -> void:
+	await _click("SPEED TEST")
+	await _wait_scene("SpeedTest")
+	var s := get_tree().current_scene
+	await _frames(3)
+	await _shot("speed_test")
+	var uncapped: bool = get_node("/root/Battery").state == "measure" and Engine.max_fps == 0
+	s.run(0.2)
+	var t := Time.get_ticks_msec()
+	while s.running and Time.get_ticks_msec() - t < 60000:
+		await _frames(1)
+	await _frames(2)
+	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
+		"SPEED TEST PASS (uncapped; %s)" % [s.results])
+	await _click("CLOSE")
+	await _click("BACK")
+	await _wait_scene("Title")
+
+
+## A real finger: down, drag or up, at a canvas point.
+func _finger(id: int, at: Vector2, what: String) -> void:
+	var w := get_viewport().get_final_transform() * at
+	var e: InputEvent
+	if what == "drag":
+		e = InputEventScreenDrag.new()
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = what == "down"
+	e.index = id
+	e.position = w
+	Input.parse_input_event(e)
+
+
+## FIGHT THE BOAR, start to finish: two fingers at once, a call in the middle, a whole fight, the card, again.
+func _brawl_checks() -> void:
+	const Bot = preload("res://scripts/brawl_bot.gd")
+	const Rules = preload("res://scripts/brawl_rules.gd")
+	var Q = preload("res://scripts/quality.gd")
+	Q.apply(get_tree(), 0)
+	await _click("FIGHT THE BOAR")
+	await _wait_scene("Brawl")
+	var g := get_tree().current_scene
+	g.sim.rng.seed = 21
+	await _frames(4)
+	await _shot("boar_start")
+	# left thumb drags the stick away from you, right thumb bites, at the same time
+	var from: Vector3 = g.sim.pet.at
+	var gap: float = from.distance_to(g.sim.boar.at)
+	_finger(0, g.pad.home(), "down")
+	_finger(0, g.pad.home() + Vector2(30, -80), "drag")
+	await _frames(8)
+	_finger(1, g.pad.spot("bite"), "down")
+	await _frames(2)
+	var both: bool = g.pad.vec.length() > 0.8 and (g.sim.pet.move == "bite" or g.sim.pet.f.hp > 0 and g.pad._lit.has("bite"))
+	_finger(1, g.pad.spot("bite"), "up")
+	await _frames(4)
+	_finger(0, g.pad.home(), "up")
+	await _frames(3)
+	_check(both and g.sim.pet.at.distance_to(from) > 0.4 and g.pad.vec == Vector2.ZERO,
+		"TWO THUMBS PASS (moved %.1f m and bit at the same time, stopped on letting go)" % g.sim.pet.at.distance_to(from))
+	# a finger on STRIKE takes health off the boar and its tusks
+	g.sim.reset()
+	g.sim._pause = 99.0
+	g.sim.boar.at = Vector3(0, 0, -1.2)
+	g.sim.pet.at = Vector3(0, 0, 1.2)
+	await _frames(2)
+	var tusks: float = g.sim.boar.f.parts["tusks"]
+	_finger(1, g.pad.spot("strike"), "down")
+	await _frames(2)
+	_finger(1, g.pad.spot("strike"), "up")
+	for i in 40:
+		if g.sim.boar.f.parts["tusks"] < tusks:
+			break
+		await _frames(1)
+	_check(g.sim.boar.f.parts["tusks"] < tusks and g.sim.boar.f.hp < g.sim.boar.f.max_hp,
+		"TOUCH HITS PASS (STRIKE by finger: tusks %d to %d, boar %d of %d)" % [tusks, g.sim.boar.f.parts["tusks"], g.sim.boar.f.hp, g.sim.boar.f.max_hp])
+	# a wind-up on screen: words and ground marks
+	g.sim.reset()
+	g.sim.begin(g.sim.boar, "charge")
+	for i in 60:
+		if g.sim.boar.phase == "tell" and g.sim.boar.left < 0.35:
+			break
+		await _frames(1)
+	await _shot("boar_charge")
+	_check(g._mark.visible and g._tell.visible and g._tell.text == "CHARGE!", "WARNING PASS (CHARGE! over the boar, its path on the ground)")
+	# a call mid-fight pauses it and nothing moves; back resumes
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _frames(5)
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	var t0: float = g.sim.time
+	await _frames(5)
+	var held: bool = g.paused and g.sim.time == t0 and _find("RESUME") != null
+	await _shot("boar_pause")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	_check(held and not g.paused and g.sim.time > t0, "BOAR PAUSE PASS (a call stops the fight, back carries on)")
+	# a whole fight by the bot (stepped without drawing), then the last blow on screen
+	g.sim.reset()
+	var bot := Bot.new("good", 5)
+	var broke: Array = []
+	g.set_process(false)
+	while g.sim.over == "" and g.sim.time < 200.0:
+		bot.think(g.sim, 1.0 / 60.0)
+		g.sim.step(1.0 / 60.0)
+		for e: Dictionary in g.sim.events.duplicate():
+			if e.kind == "broke":
+				broke.append(e.part)
+				if broke.size() == 1:
+					g._react(e)
+					g._camera(1.0, 0.0)
+					g._words(0.0)
+					await _shot("boar_broken")
+			if e.kind == "over":
+				g._react(e)
+		g.sim.events.clear()
+	var secs: float = g.sim.time
+	g.set_process(true)
+	# a thumb still on the stick when the card comes up, and lifted over the card
+	_finger(0, g.pad.home(), "down")
+	_finger(0, g.pad.home() + Vector2(30, -80), "drag")
+	await _frames(2)
+	var holding: bool = g.pad.vec.length() > 0.8 and _find("FIGHT AGAIN") == null
+	await get_tree().create_timer(2.0).timeout
+	await _frames(3)
+	_finger(0, g.pad.home() + Vector2(30, -80), "up")
+	await _frames(2)
+	await _shot("boar_card")
+	var told := broke.filter(func(p): return Rules.BOAR.values().has(p)).all(func(p): return _has_words(Rules.WORDS[p].to_lower()))
+	_check(g.sim.over == "won" and broke.size() >= 2 and told and _find("FIGHT AGAIN") != null,
+		"BOAR FIGHT PASS (won in %.0f s, broke %s, and the card says so)" % [secs, broke])
+	await _click("FIGHT AGAIN")
+	await _frames(3)
+	_check(g.sim.over == "" and g.sim.boar.f.hp == g.sim.boar.f.max_hp and g.sim.boar.f.broken_parts().is_empty() and _find("FIGHT AGAIN") == null,
+		"AGAIN PASS (one tap and a whole new boar)")
+	var still: bool = g.pad.vec == Vector2.ZERO and g.sim.stick == Vector2.ZERO
+	_finger(2, g.pad.home(), "down")
+	_finger(2, g.pad.home() + Vector2(80, 0), "drag")
+	await _frames(3)
+	var taken: bool = g.pad.vec.x > 0.8 and g.sim.stick != Vector2.ZERO
+	_finger(2, g.pad.home() + Vector2(80, 0), "up")
+	await _frames(3)
+	_check(holding and still and taken and g.pad.vec == Vector2.ZERO,
+		"LET GO PASS (stick held into the card and lifted there: the new fight starts still, and another finger can steer)")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(3)
+	# leave in the middle, hurt: the title offers the same boar back, and it's still hurt
+	g.sim.boar.f.hp = 123.0
+	await _click("TITLE")
+	await _wait_scene("Title")
+	await _click("BACK TO THE BOAR")
+	await _wait_scene("Brawl")
+	g = get_tree().current_scene
+	await _frames(3)
+	await _shot("boar_back")
+	_check(g.paused and is_equal_approx(g.sim.boar.f.hp, 123.0) and _find("RESUME") != null, "BACK TO IT PASS (the same hurt boar, waiting)")
+	await _click("START OVER")
+	await _frames(2)
+	var whole: bool = g.sim.boar.f.hp == g.sim.boar.f.max_hp and not g.paused
+	g.forget_fight()
+	g.sim.over = "lost"
+	g.leave()
+	await _wait_scene("Title")
+	_check(whole and _find("FIGHT THE BOAR") != null, "START OVER PASS (a fresh boar, nothing left behind)")
+	Q.apply(get_tree(), 2)
+
+
+func _has_words(text: String) -> bool:
+	return get_tree().root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains(text))
 
 
 func _check(ok: bool, line: String) -> void:

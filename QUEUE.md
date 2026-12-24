@@ -3,6 +3,8 @@ Work only on NOW. New asks go under IDEAS with a date until Duff swaps them into
 This repo is a **one-week side test** (verdict Nov 30, 2026). Lethemoor is the active game.
 
 ## NOW
+- **The boar fight test (Duff, on his phone).** docs/BOAR_FIGHT.md. Passes if he starts five more fights without being asked and
+  can say which part broke and what that changed. The Forest waits for it.
 - **One blended pet on Duff's phone (Duff, Dec 22, 2026: "Yes, go ahead").** Cat + snake + zebra as one animal, based
   on real photos, that you can turn around and walk. A look test on its own screen: no new fights, no regions yet.
   Scope: docs/PITCH.md. Why: docs/DECISIONS.md.

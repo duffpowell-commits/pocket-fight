@@ -53,6 +53,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UI.theme()
 	add_to_group("tunable")
+	add_to_group("cover")              # hides the creator under it
 	get_node("/root/DebugMenu").apply_tune(self)
 	rng.randomize()
 	_build()
@@ -67,19 +68,19 @@ func _build() -> void:
 	add_child(bg)
 	them = View.new()
 	them.flip = true
-	_place(them, 0.34, 1.0, 100, 360)
+	_place(them, 0.34, 0.68, 96, 330)
 	me = View.new()
-	_place(me, 0.0, 0.66, 300, 600)
+	_place(me, 0.0, 0.38, 200, 500)
 	var still: bool = get_node("/root/Settings").get_value("low_graphics")
 	me.animate = not still
 	them.animate = not still
 	var left: bool = get_node("/root/Settings").get_value("left_handed")
 	hp_them = UI.label("", 22)
-	_place(hp_them, 0.03, 0.47, 118, 150)
-	bar_them = _hp_bar(0.03, 0.47, 154)
+	_place(hp_them, 0.38, 0.64, 338, 370)
+	bar_them = _hp_bar(0.38, 0.64, 374)
 	hp_me = UI.label("", 22)
-	_place(hp_me, 0.53, 0.97, 452, 484)
-	bar_me = _hp_bar(0.53, 0.97, 488)
+	_place(hp_me, 0.06, 0.32, 120, 152)
+	bar_me = _hp_bar(0.06, 0.32, 156)
 	# what just happened: small, up top beside PAUSE
 	log_line = UI.label("", 18, UI.DIM)
 	_place(log_line, 0.0, 1.0, 30, 30 + UI.MIN_TOUCH)
@@ -90,7 +91,7 @@ func _build() -> void:
 	intent = UI.label("", 30, UI.key("warn"))
 	intent.anchor_top = 1.0
 	intent.anchor_bottom = 1.0
-	_place(intent, 0.0, 1.0, -330, -272)
+	_place(intent, 0.66, 0.98, -372, -314)
 	intent.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var pause_b := UI.button("PAUSE", func(): get_parent().pause())
 	pause_b.anchor_left = 0.0 if left else 1.0
@@ -101,11 +102,11 @@ func _build() -> void:
 	pause_b.offset_bottom = 30 + UI.MIN_TOUCH
 	add_child(pause_b)
 	var col := VBoxContainer.new()
-	col.anchor_left = 0.06
-	col.anchor_right = 0.94
+	col.anchor_left = 0.68              # wide: the three moves under the right thumb
+	col.anchor_right = 0.97
 	col.anchor_top = 1.0
 	col.anchor_bottom = 1.0
-	col.offset_top = -264
+	col.offset_top = -300
 	col.offset_bottom = -24
 	col.add_theme_constant_override("separation", UI.GAP - 6)
 	add_child(col)
@@ -113,6 +114,9 @@ func _build() -> void:
 	b_guard = UI.button("", func(): play("Guard"))
 	b_move = UI.button("", func(): play("Move"))
 	for b in [b_attack, b_guard, b_move]:
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", mini(UI.font_size(22), 22))
 		col.add_child(b)
 
 

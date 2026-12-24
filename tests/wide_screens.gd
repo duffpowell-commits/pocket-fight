@@ -1,0 +1,57 @@
+extends RefCounted
+## Every screen a player can reach, by name, each built into a given node. test_wide_screens_fit
+## (tests/run_tests.gd) measures them at wide phone shapes. A new screen goes in here.
+## Wide since Dec 22 2026: height is what a wide phone lacks.
+
+const Sheet = preload("res://scripts/settings_sheet.gd")
+
+
+static func _root() -> Window:
+	return (Engine.get_main_loop() as SceneTree).root
+
+
+static func _scene(v: Node, path: String) -> Node:
+	var s: Node = load(path).instantiate()
+	v.add_child(s)
+	return s
+
+
+static func all() -> Dictionary:
+	return {
+		"title": func(v): _scene(v, "res://scenes/title.tscn"),
+		"title with a save": func(v):
+			_root().get_node("Save").write({"monster": preload("res://scripts/monster.gd").fresh()})
+			_scene(v, "res://scenes/title.tscn"),
+		"intro": func(v): _scene(v, "res://scenes/intro.tscn"),
+		"creator": func(v): _scene(v, "res://scenes/game.tscn"),
+		"creator shape": func(v): _scene(v, "res://scenes/game.tscn").pick_field("shape"),
+		"describe": func(v): _scene(v, "res://scenes/game.tscn").describe_sheet(),
+		"rename": func(v): _scene(v, "res://scenes/game.tscn")._name_sheet(),
+		"old fight": func(v): _scene(v, "res://scenes/game.tscn").open_fight(),
+		"creator pause": func(v): _scene(v, "res://scenes/game.tscn").pause(),
+		"blended pet": func(v): _scene(v, "res://scenes/pet_test.tscn"),
+		"speed test": func(v): _scene(v, "res://scenes/speed_test.tscn"),
+		"speed test card": func(v):
+			var s := _scene(v, "res://scenes/speed_test.tscn")
+			s.results = [["LIGHT", 120, 98], ["MEDIUM", 90, 60], ["FULL", 61, 44]]
+			s._done(),
+		"boar fight": func(v): _scene(v, "res://scenes/brawl.tscn"),
+		"boar fight pause": func(v): _scene(v, "res://scenes/brawl.tscn").pause(),
+		"boar fight card": func(v):
+			var s := _scene(v, "res://scenes/brawl.tscn")
+			for f: Variant in [s.sim.pet.f, s.sim.boar.f]:
+				for part: String in f.parts:
+					f.parts[part] = 0.0                  # everything broke: the longest card there is
+			s._card(true, [12, 7]),
+		"settings": func(v): Sheet.open(v),
+		"settings credits": func(v): Sheet._open_credits(v),
+		"controls": func(v): Sheet.open_controls(v),
+		"bug report": func(v): preload("res://scripts/bug_report.gd").open(v),
+		"dev menu": func(v):
+			var m: Node = load("res://scripts/debug_menu.gd").new()
+			v.add_child(m)
+			m.enabled = true
+			m.open(),
+		"tune": func(v): preload("res://scripts/tune_panel.gd").open(v, {}, func(): pass),
+		"character test": func(v): _scene(v, "res://scenes/character_test.tscn"),
+	}

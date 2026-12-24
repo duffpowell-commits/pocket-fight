@@ -1,5 +1,48 @@
 # Decisions (newest first)
 
+## 2026-12-23 (night): a stick let go over a card stays let go
+- Codex's review of c173bed: hold the stick through the last blow, lift it over the result card, tap FIGHT AGAIN, and the
+  pet walked by itself, with no way for another finger to take the stick. The card swallowed the lift.
+- **Now:** the result card lets go of the stick when it opens, like the pause card did, and the pad counts any touch over
+  an open sheet as letting go, so the dev menu and later sheets can't do it either.
+- Checks: `test_brawl_stick_let_go_over_a_card` and autoplay's `LET GO PASS`, both red on c173bed first.
+
+## 2026-12-23: widescreen, Godot 4.8 and the boar fight
+- **Duff, Dec 22, 11:53 PM CT:** "Lock it, widescreen" (the full game scope doc). The project is 1280x720, sensor
+  landscape, on Godot 4.8. `test_opens_widescreen_on_4_8` and `test_wide_screens_fit` keep it that way.
+- **The fight test comes before the Forest.** docs/BOAR_FIGHT.md says how it plays and what it needs from a pet.
+- **Builder's picks, easy to change:** POUNCE goes for legs, STRIKE for tusks, DIVE for the snout, so each of your moves
+  has a job; the boar's moves are CHARGE (legs), HOOK (tusks), MUD (snout) and SHOVE (nothing stops it); your own parts
+  are legs, neck and claws; breaking a part also costs the boar 26 health; from behind you only reach its body.
+- **The old monster maker** still opens from the title and fits a wide screen. The scope doc says typing words goes
+  away; that waits for the quiz that replaces it.
+- **Sounds are synthesized:** the free sound sites can't be reached from the build machine.
+- **Vig's review of 0753192:** broken tusks could come back when the fur was redrawn and could still be hit while hidden; a
+  killing blow that also broke a part left you 1 health; a fight was lost if Android killed the app. All three fixed, each with
+  a test that fails on the old code.
+- **Found while fixing those:** STRIKE missed about half the time against a boar that was walking or turning, because hits
+  were tested before the two bodies were pushed apart. Hits are now tested where both animals are drawn, a dive steers on the
+  way down and lands on top of the head, and every move goes for the nearer tusk or leg.
+- **Vig's review of e594212:** a save that failed halfway could take the last good one with it, and nobody was told. Now the
+  new save is written beside the old one, read back, and takes its place in one step. If anything fails, the last good save
+  stays and the pause card says so. Under 1 health came back as 1; now it comes back exactly.
+- **Vig's play test of a992b95 in a browser:** START OVER while the browser was still copying a save made that copy fail,
+  because the file had been removed. In a browser an ended save is now emptied, not removed. The pause card says Saving...
+  until the browser's own storage has the save, then Saved. Autosave counts real seconds now; on a slow phone it ran late.
+- **Vig's review of 04a8858:** a save that can't be emptied stays, and the card says so; it is never removed instead. The card
+  gives up on a browser after 20 seconds by the clock, and nothing late changes that answer. Autosave goes by the clock too.
+- **Vig's review of e667bbc:** START OVER closed the card that said so. Now `scripts/clear_note.gd` stands under your health bar
+  and on the title, from the moment an old fight is thrown away until the browser's storage has let it go.
+- **Vig's review of 7cc7153:** that note waited on whichever save was asked about last, so on a slow browser it could stay up
+  after the old fight was gone, and leaving for the title could leave it up for good. "Is this save kept?" and "is the old
+  fight gone?" are two questions now (`scripts/kept.gd`). The second is asked once per thrown-away fight and answered by the
+  file's own time in the browser's storage: anything written after the fight was thrown away means it's gone.
+- **Vig's play of 06ce802:** the storage warning after a defeat was right. Emptying a file doesn't change its time in the browser
+  build, and the browser only copies files whose time changed, so a finished fight could stay in its storage and come back. An
+  ended save is now overwritten with `{}` (`NOTHING` in `scripts/save_game.gd`). `quiet` and `end` in `tools/web_save_check.mjs`
+  keep their hands off afterwards; the older checks missed it because the next fight's autosave covered it.
+- **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
+
 ## 2026-12-22: blend animals into one pet
 - **Duff's direction:** "blend animals together into a new animal for the game, one pet, you make it and take on the
   whole world after". Parts should not look like "cats taped to snakes glued to a zebra".
@@ -11,7 +54,7 @@
 - **Backbones only for now:** ant + horse failed in the look test. Insects need their own body plan.
 - **Also asked for:** straighter eyes, and blends based on real animal photos. Only CC0 or public domain photos, each
   listed with its source and licence.
-- **Orientation:** stays upright. Duff said the widescreen change waits for Wildmade.
+- **Orientation:** stays upright. Duff said the widescreen change waits for Wildmade. (Changed the same night: widescreen, see above.)
 - **Open:** the kill rules ran out Nov 30 and need new dates (Duff's call). KEYSTONE_PASS is still not set.
 
 ## 2026-11-23 (later): polish so the test is fair
