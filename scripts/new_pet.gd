@@ -174,7 +174,7 @@ var _whose := "all"
 var _slot := 0
 
 
-static func _screen(v: Vector3) -> Color: return Color(v.x, v.y, v.z).linear_to_srgb().clamp()
+static func _screen(v: Vector3) -> Color: return Recipe.Maker.screen(v)
 func _paint(b: Button, c: Color, on: bool) -> void:
 	var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(12); sb.set_border_width_all(5 if on else 2); sb.border_color = Color.WHITE if on else Color(0, 0, 0, 0.45); sb.set_content_margin_all(2)
 	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, sb)

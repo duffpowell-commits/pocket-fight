@@ -54,10 +54,14 @@ static func loud_mark(n: String) -> float:
 	var p: Dictionary = data.animals[n].nums.p
 	return maxf(p.stripe, maxf(p.spot, p.diamond))
 
-## THE COLOR RULE (Duff, Dec 24 2026: "1, all over / And customizable at the pet screen"): the animal that gives the coat owns the
-## colors, and every other part keeps its shape and its markings but wears that animal's three: main, second, markings.
+## THE COLOR RULE (Duff, Dec 24 2026: "1, all over / And customizable at the pet screen"): the lead animal's colors go all over. The
+## numbers are the art lane's (color_rule.gd): a borrowed part keeps its own light and dark and takes the leader's hue and strength of color.
+## A grown pet has no color sheets, so the leader is read from its three colors, main, second and markings, and a part from its own.
 ## `pet.colors` is what the player changed: {"all": ["Blue", "", ""], "wings": [...], "eyes": ["Gold"]}, "" = leave it matching.
-## Gives {"all": [main, second, markings], "face": ..., "tail": ..., "wings": ..., "horns": ..., "back": ..., "arms": ..., "eyes": [iris]}.
+## Gives {"all": [main, second, markings], "face": ..., "tail": ..., "wings": ..., "horns": ..., "back": ..., "arms": ..., "eyes": [iris],
+## "rule": the leader's ramp, "how": {part: OWN, MATCH or PICKED}}.
+enum {OWN, MATCH, PICKED}
+const Rule = preload("res://scripts/color_rule.gd")
 const COLORS := {"Rust": "dd5a1e", "Red": "b8322a", "Rose": "dc7a8c", "Plum": "7d4a8c", "Violet": "6c5bb8", "Blue": "2f6fbe", "Sky": "7fb8dc", "Teal": "2f8a85", "Mint": "8fc9a4", "Moss": "5f8a3a", "Lime": "a9b83c", "Gold": "d9a52e", "Sand": "d2ae7c", "Cream": "fbeccb", "Brown": "7a4a2a", "Ash": "8d9096", "Coal": "2c2b30", "Snow": "ece8df"}
 const TARGETS := ["all", "face", "tail", "wings", "horns", "back", "arms", "eyes"]
 static func colors_of(pet: Dictionary) -> Dictionary:
@@ -68,9 +72,25 @@ static func colors_of(pet: Dictionary) -> Dictionary:
 		return o
 	var col: Array = a[own].nums.col; out.all = lay.call([hexc(col[0]), hexc(col[1]), hexc(col[2])], "all")
 	if not pick.has("all"): out.all[2] = _readable(out.all[0], out.all[2])
-	for t: String in ["tail", "wings", "horns", "back", "arms"]: out[t] = lay.call(out.all, t)
-	var hd: Variant = a[own].nums.m.get("hd"); var bald: bool = hd != null and pet.face == own and not pick.has("all") # a vulture's own bare head stays bare
-	out.face = lay.call([hexc(hd[0]), hexc(hd[1]), hexc(hd[2])] if bald else out.all, "face"); out.eyes = lay.call([hexc(a[pet.eyes].nums.col[3])], "eyes"); return out
+	out.rule = leader_ramp(out.all); out.how = {}
+	for t: String in ["face", "tail", "wings", "horns", "back", "arms"]:
+		var from: Variant = pet.get(t); out.how[t] = PICKED if pick.has(t) else (OWN if from == own and not pick.has("all") else MATCH); var base: Array = out.all
+		if t in ["face", "tail"] and from != own: base = matched(out.rule, a[from].nums.m.hd if t == "face" and a[from].nums.m.has("hd") else a[from].nums.col)
+		elif t == "face" and a[own].nums.m.has("hd") and not pick.has("all"): var hd: Array = a[own].nums.m.hd; base = [hexc(hd[0]), hexc(hd[1]), hexc(hd[2])]                # a vulture's own bare head stays bare
+		out[t] = lay.call(base, t)
+	out.eyes = lay.call([hexc(a[pet.eyes].nums.col[3])], "eyes"); return out
+## The leader as color_rule.gd wants it: about as much of each color as its body shows.
+static func leader_ramp(three: Array) -> Dictionary:
+	var p := PackedVector3Array()
+	for q in [[0, 60], [1, 28], [2, 12]]: var v := Rule.lab(screen(three[q[0]])); for i: int in q[1]: p.append(v)
+	return Rule.ramp(p)
+## Another animal's three colors, moved to the leader's.
+static func matched(rule: Dictionary, col: Array) -> Array:
+	var l: Array = []; for i in 3: l.append(Rule.lab(Color(col[i])).x)
+	var o := Vector3([l[0], l[1], l[2]].min(), [l[0], l[1], l[2]].max(), l[0]); var out: Array = []
+	for i in 3: var m := Rule.move(Color(col[i]), rule, o).srgb_to_linear(); out.append(Vector3(m.r, m.g, m.b))
+	out[2] = _readable(out[0], out[2]); return out
+static func screen(v: Vector3) -> Color: return Color(v.x, v.y, v.z).linear_to_srgb().clamp()
 static func light_of(v: Vector3) -> float: return sqrt(maxf(0.0, v.x * 0.2126 + v.y * 0.7152 + v.z * 0.0722))
 ## Markings the same shade as the coat would vanish on a guest's stripes or diamonds, so they go darker, or lighter on a dark coat.
 static func _readable(main: Vector3, mark: Vector3) -> Vector3:

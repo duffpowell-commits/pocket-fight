@@ -366,7 +366,7 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 		if g == 0: return
 		for i in range(s0, P.size()):
 			K[i].x += 10.0 * g
-			if C[i].a >= 0.95: tone[g].append(sqrt(C[i].get_luminance()))
+			if i % 4 == 0 and C[i].a >= 0.95: tone[g].append(Maker.Rule.lab(C[i].clamp().linear_to_srgb()).x)
 	for h: Dictionary in hard:
 		var s0 := P.size(); n_ += 1; var id := fposmod(n_ * 0.618, 1.0); var gold: bool = h.get("join", false)
 		if h.has("sheet"):
@@ -405,10 +405,10 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 			for j in 2:
 				var a := s0 + i * 3 + j; I.append_array(PackedInt32Array([a, a + 3, a + 1, a + 1, a + 3, a + 4]))
 		grouped.call(h.get("g", 0), s0)
-	var span := PackedVector3Array(); span.resize(8) # how dark, middling and light each group's own colors are
+	var span := PackedVector3Array(); span.resize(8) # each group's own darkest, lightest and middle (color_rule.gd, own)
 	for g in 8:
 		var l: PackedFloat32Array = tone[g]
-		if l.size() > 0: l.sort(); span[g] = Vector3(l[int(l.size() * 0.04)], l[l.size() / 2], l[int(l.size() * 0.96)])
+		if l.size() > 0: l.sort(); span[g] = Vector3(Maker.Rule.quant(l, 0.03), Maker.Rule.quant(l, 0.97), Maker.Rule.quant(l, 0.5))
 	return {"P": P, "N": N, "C": C, "I": I, "bone": bn, "uv": U, "uv2": K, "span": span}
 
 

@@ -4,6 +4,7 @@ extends RefCounted
 ##   var d := MadePet.data(PetMaker.build(recipe))
 ##   MadePet.dress(mesh_instance, d.get_meta("made"))
 
+const Maker = preload("res://scripts/pets/pet_maker.gd")
 const PetData = preload("res://scripts/pet_data.gd")
 const PET = preload("res://shaders/made_pet.gdshader")
 const PART = preload("res://shaders/made_part.gdshader")
@@ -34,7 +35,7 @@ static func data(g: Dictionary) -> Resource:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); mesh.surface_set_name(mesh.get_surface_count() - 1, "eye")
 	d.mesh = mesh; var ankle := 0.10
 	for b: Dictionary in g.bones: if b.n == "FL2": ankle = clampf((b.at as Vector3).z * 0.95, 0.06, 0.20)
-	d.set_meta("made", {"R": g.R, "colors": g.colors, "span": g.extra.span, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
+	mesh.set_meta("span", g.extra.span); d.set_meta("made", {"R": g.R, "colors": g.colors, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
 	return d
 
 
@@ -59,7 +60,7 @@ static func dress(body: MeshInstance3D, made: Dictionary, mark := 1.0, lines := 
 					var r: Dictionary = R[k[1]]; m.set_shader_parameter(k[0] + "c", Vector4(r.c.fur, r.c.scale, r.c.feather, r.c.gloss)); m.set_shader_parameter(k[0] + "p", Vector4(r.p.stripe, r.p.spot, r.p.diamond, r.p.dorsal))
 				var h: Dictionary = R.head.m; m.set_shader_parameter("fq", Vector3(R.head.p.freq, R.body.p.freq, R.tail.p.freq)); m.set_shader_parameter("line", h.line); m.set_shader_parameter("facem", Vector4(h.get("disc", 0), h.get("mask", 0), h.get("patch", 0), 0)); pass
 				m.set_shader_parameter("tip", R.tail.m.tip); m.set_shader_parameter("sock", R.body.m.sock); m.set_shader_parameter("joined", Vector4(j.head, j.tail, j.feet, j.ears)); m.set_shader_parameter("ankle", made.ankle)
-			"claws": m.shader = PART; m.set_shader_parameter("span", made.span)
+			"claws": m.shader = PART
 			"eye":
 				m.shader = EYE; m.set_shader_parameter("pupil", Vector4(made.look.pw, made.look.ph, made.look.tilt, made.look.bug)); body.set_surface_override_material(i, m); continue
 		m.set_shader_parameter("mark", mark); m.set_shader_parameter("grain_tex", grain()); m.set_shader_parameter("dot_tex", dot_sheet())
@@ -79,10 +80,25 @@ static func color(body: MeshInstance3D, c: Dictionary) -> void:
 			for k in [["H", "face"], ["B", "all"], ["T", "tail"]]: m.set_shader_parameter(k[0] + "b", c[k[1]][0]); m.set_shader_parameter(k[0] + "l", c[k[1]][1]); m.set_shader_parameter(k[0] + "m", c[k[1]][2])
 			m.set_shader_parameter("pc", c.face[1])
 		elif m.shader == PART:
-			for q in [["main", 0], ["second", 1], ["dark", 2]]:
-				var a := PackedVector3Array([Vector3.ZERO]); for t: String in ["wings", "horns", "back", "arms", "tail"]: a.append(c[t][q[1]])
-				a.resize(8); m.set_shader_parameter(q[0], a)
+			m.set_shader_parameter("swap", swaps(c, body.mesh.get_meta("span")))
 		elif m.shader == EYE: m.set_shader_parameter("iris", c.eyes[0] * 1.25)
+
+
+## What each group of pieces turns its own colors into, by how light they are: 32 steps from black to white, a row a group. Alpha 0 = leave it.
+## A matching group follows color_rule.gd. One the player picked colors for wears those three, whatever it was made in: a pale wing too.
+static func swaps(c: Dictionary, span: PackedVector3Array) -> ImageTexture:
+	var im := Image.create(32, 8, false, Image.FORMAT_RGBA8); var Rule := Maker.Rule; var row := 0
+	for t: String in ["wings", "horns", "back", "arms", "tail"]:
+		row += 1; var o := span[row]
+		if o.y <= 0.0 or c.how[t] == Maker.OWN: continue
+		var three: Array = c[t].map(func(v: Vector3) -> Vector3: return Rule.lab(Maker.screen(v)))
+		for x in 32:
+			var l := x / 31.0; var q := Color(l * l * l, l * l * l, l * l * l).linear_to_srgb()
+			if c.how[t] == Maker.MATCH: q = Rule.move(q, c.rule, o)
+			elif t == "horns": q = Rule.rgb((three[2] as Vector3).lerp(three[1], smoothstep(minf(o.x, o.y - 0.25), o.y, l)))
+			else: q = Rule.rgb(((three[2] as Vector3).lerp(three[0], smoothstep(minf(o.x, o.z - 0.15), o.z - 0.02, l))).lerp(three[1], 0.8 * smoothstep(o.z + 0.02, maxf(o.y, o.z + 0.18), l)))
+			var k := q.srgb_to_linear(); im.set_pixel(x, row, Color(sqrt(k.r), sqrt(k.g), sqrt(k.b), 1.0))
+	return ImageTexture.create_from_image(im)
 
 
 ## Where a grown pet's raw skin shows (beast.gd): legs, neck, snout, 0 to 1.
