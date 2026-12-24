@@ -36,6 +36,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-24 Claude: the clip on the download page is 12 s of the boar fight now, played by the bot (`_record_clip` in autoplay.gd). It used to
+  show the starter's yellow test figure.
 - 2026-12-24 Claude: the locked look on the new fox, the boar and the field; fur is gone. Bigger attacks and a rebuilt boar (#16).
 - 2026-12-24 Claude: the rule tests save in a folder of their own (`WildmadeTests`), however they're started, so they never open a player's
   files. The downed-pet test now also proves each second blow reaches the pet when nothing keeps it safe.
