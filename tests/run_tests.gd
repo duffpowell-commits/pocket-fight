@@ -1222,6 +1222,21 @@ func test_brawl_says_until_the_old_fight_is_gone() -> void:
 	check(h.kept.state() == K.PENDING and note.text == "" and K.clear_state() == K.YES, "the new fight has taken its place: nothing left to clear, even with a newer save on its way")
 	h.sim.over = "won"
 	h.checkpoint()                         # the fight ends, and FIGHT AGAIN
+	h._card(true, [1, 1])
+	check(h._save_line.text == "Saving...", "the end card waits: " + h._save_line.text)
+	K._clear_ms = Time.get_ticks_msec() - K.GIVE_UP_MS - 1
+	h._tell_save()
+	check(h._save_line.text == G.OVER_WORDS[K.NO], "it says this fight can come back, not that it can't be kept: " + h._save_line.text)
+	web.lands(G.save_path)
+	h._tell_save()
+	check(h._save_line.text == "Saved.", "and a late answer still counts")
+	OS.delay_msec(5)
+	h.sim.over = ""
+	h.sim.step(TICK)
+	h.checkpoint()
+	OS.delay_msec(5)
+	h.sim.over = "won"
+	h.checkpoint()
 	h._begin()
 	h.sim.step(TICK)
 	h.checkpoint()
@@ -1274,6 +1289,21 @@ func test_brawl_says_when_it_cannot_save() -> void:
 	h.free()
 	G.forget_fight()
 	G.save_path = "user://boar_fight.json"
+
+
+## An empty bar means down. Thirty small blows used to leave 0.00000000000001, and the boar fought on.
+func test_brawl_no_health_left_is_none() -> void:
+	const Rules = preload("res://scripts/brawl_rules.gd")
+	var t: Node = load("res://scripts/brawl_tuning.gd").new()
+	var f: Variant = Rules.boar(t)
+	f.hp = 1.0
+	for i in 10:
+		f.take(0.1, "", 0.0)
+	check(f.hp == 0.0, "1 less ten times 0.1 is nothing, not %s" % String.num_scientific(f.hp))
+	f.hp = 0.6
+	f.take(0.2, "", 0.0)
+	check(is_equal_approx(f.hp, 0.4), "and a real bit of health stays")
+	if t is Node: t.free()
 
 
 ## Hanging on by a thread stays a thread: a restart gives nobody health.

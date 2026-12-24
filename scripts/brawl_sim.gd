@@ -436,7 +436,7 @@ func _land(s: Half, got: Dictionary) -> void:
 		"worked": was > 0.0})
 	if broke != "":
 		if foe == boar:
-			foe.f.hp = maxf(0.0, foe.f.hp - t.break_dmg)
+			foe.f.lose(t.break_dmg)
 		freeze = t.freeze_break
 		foe.b.show_break(broke)
 		say("broke", {"who": foe.who, "part": broke, "at": got.at, "words": Rules.said(foe.f, broke)})
