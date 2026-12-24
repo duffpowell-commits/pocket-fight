@@ -42,17 +42,10 @@ func _begin(from: Dictionary = {}) -> void:
 	_close_sheet()
 	if from.is_empty() or not sim.from_dict(from):
 		sim.reset()
-	_mo = 0.0
-	_punch = 0.0
-	_struck = null
-	for b in _bits:
-		b[0].queue_free()
-	_bits.clear()
-	_last_us = 0
-	_slow_t = -1.5
+	_clean()
+	_dist = 4.9
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
-	_trauma = 0.0
 	_settle()
 	place.at(sim.hour)
 	_camera(1.0, 1.0)
@@ -295,11 +288,8 @@ func _sleep() -> void:
 		_over_layer().add_child(_dark)
 	_dark.modulate.a = 1.0
 	sim.sleep()
-	for b in _bits:
-		b[0].queue_free()
-	_bits.clear()
-	_struck = null
-	_mo = 0.0
+	_clean()
+	_dist = 4.9
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
 	_settle()
