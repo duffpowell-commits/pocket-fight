@@ -9,7 +9,7 @@ const TUNE := {
 	"boar_hp": [40.0, 400.0], "boar_part_hp": [8.0, 100.0], "boar_speed": [0.5, 4.0], "boar_turn": [0.5, 6.0], "boar_size": [0.7, 2.0],
 	"pet_bite_tell": [0.02, 0.5], "pet_bite_live": [0.03, 0.4], "pet_bite_rest": [0.05, 0.8], "pet_bite_dmg": [1.0, 20.0], "pet_bite_part": [0.0, 30.0], "pet_bite_reach": [0.0, 2.0],
 	"pet_pounce_tell": [0.02, 0.8], "pet_pounce_live": [0.1, 0.8], "pet_pounce_rest": [0.05, 1.0], "pet_pounce_dmg": [1.0, 40.0], "pet_pounce_part": [0.0, 60.0], "pet_pounce_reach": [0.5, 6.0], "pet_pounce_wait": [0.0, 6.0], "pet_pounce_high": [0.1, 2.0],
-	"pet_strike_tell": [0.02, 0.8], "pet_strike_live": [0.03, 0.5], "pet_strike_rest": [0.05, 1.0], "pet_strike_dmg": [1.0, 40.0], "pet_strike_part": [0.0, 60.0], "pet_strike_reach": [0.0, 3.0], "pet_strike_wait": [0.0, 6.0],
+	"pet_strike_tell": [0.02, 0.8], "pet_strike_live": [0.03, 0.5], "pet_strike_rest": [0.05, 1.0], "pet_strike_dmg": [1.0, 40.0], "pet_strike_part": [0.0, 60.0], "pet_strike_back": [0.0, 0.8], "pet_strike_reach": [0.0, 3.0], "pet_strike_wait": [0.0, 6.0],
 	"pet_dive_tell": [0.1, 1.2], "pet_dive_live": [0.08, 0.6], "pet_dive_rest": [0.05, 1.2], "pet_dive_dmg": [1.0, 40.0], "pet_dive_part": [0.0, 60.0], "pet_dive_reach": [0.5, 6.0], "pet_dive_wait": [0.0, 8.0], "pet_dive_high": [0.5, 4.0],
 	"dodge_time": [0.1, 1.0], "dodge_safe": [0.05, 0.9], "dodge_far": [0.5, 5.0], "dodge_wait": [0.0, 2.0], "close_call": [0.0, 0.5], "close_call_slow": [0.0, 1.0],
 	"boar_shove_tell": [0.1, 1.5], "boar_shove_live": [0.05, 0.6], "boar_shove_rest": [0.1, 2.0], "boar_shove_dmg": [1.0, 40.0], "boar_shove_part": [0.0, 40.0], "boar_shove_reach": [0.0, 2.0],
@@ -53,6 +53,7 @@ var pet_strike_rest := 0.28
 var pet_strike_dmg := 7.0
 var pet_strike_part := 12.0
 var pet_strike_reach := 0.6
+var pet_strike_back := 0.25       # a strike is all neck: how far the body stays back from it
 var pet_strike_wait := 2.0
 var pet_dive_tell := 0.52
 var pet_dive_live := 0.20

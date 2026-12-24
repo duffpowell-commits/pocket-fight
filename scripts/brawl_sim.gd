@@ -296,7 +296,7 @@ func _go_live(s: Half) -> void:
 			_dive_at(s, reach)
 		"bite", "strike":
 			s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
-			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD - (0.25 if m == "strike" else 0.0)      # a strike is all neck: the body stays back
+			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD - (t.pet_strike_back if m == "strike" else 0.0)      # a strike is all neck: the body stays back
 			s.to = s.at + s.fwd() * clampf(need, -0.6, reach)
 		"charge", "shove", "hook":
 			s.to = s.at + s.fwd() * reach
