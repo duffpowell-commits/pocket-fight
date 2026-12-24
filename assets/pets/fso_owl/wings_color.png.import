@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1altffvkbwq6"
-path.bptc="res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.bptc.ctex"
-path.astc="res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.astc.ctex"
+uid="uid://coeyk7qvv3vrr"
+path.bptc="res://.godot/imported/wings_color.png-a1c90a7b3d80fde23ed32c728371d09b.bptc.ctex"
+path.astc="res://.godot/imported/wings_color.png-a1c90a7b3d80fde23ed32c728371d09b.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/pets/boar/pet_0_coat.png"
-dest_files=["res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.bptc.ctex", "res://.godot/imported/pet_0_coat.png-0d0b0f59d0a80a25b13f774e9dcfce0e.astc.ctex"]
+source_file="res://assets/pets/fso_owl/wings_color.png"
+dest_files=["res://.godot/imported/wings_color.png-a1c90a7b3d80fde23ed32c728371d09b.bptc.ctex", "res://.godot/imported/wings_color.png-a1c90a7b3d80fde23ed32c728371d09b.astc.ctex"]
 
 [params]
 

@@ -869,19 +869,17 @@ func _pet_checks() -> void:
 	var opened: bool = s.pet.wing_open > 0.99
 	await _click("WINGS: OPEN")
 	opened = opened and not s.pet._wings[0].visible
-	var layers: int = s.pet.shell_count()
-	await _click("FUR: FULL" if _find("FUR: FULL") != null else "FUR: LIGHT")
-	if _find("FUR: FULL") != null:
-		await _click("FUR: FULL")
-	await _shot("pet_fur_off")
-	var bare: bool = layers > 0 and s.pet.shell_count() == 0
-	_check(went and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, fur turns off)" % moved)
+	var had: int = s.pet.detail
+	await _click("DETAIL: " + s.pet.Look.DETAIL[had])
+	await _shot("pet_detail")
+	var turned: bool = s.pet.detail == (had + 1) % 3
+	_check(went and opened and turned and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, detail changes)" % moved)
 	await _click("BACK")
 	await _wait_scene("Title")
 	Q.apply(get_tree(), 2)
 
 
-## SPEED TEST: all three amounts of fur get a number, and the card shows them.
+## SPEED TEST: all three amounts of detail get a number, and the card shows them.
 func _speed_checks() -> void:
 	await _click("SPEED TEST")
 	await _wait_scene("SpeedTest")
@@ -894,7 +892,7 @@ func _speed_checks() -> void:
 	while s.running and Time.get_ticks_msec() - t < 60000:
 		await _frames(1)
 	await _frames(2)
-	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
+	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LOW", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
 		"SPEED TEST PASS (uncapped; %s)" % [s.results])
 	await _click("CLOSE")
 	await _click("BACK")

@@ -19,8 +19,8 @@ func _initialize() -> void:
 	for i in 3: await process_frame
 	var g := current_scene
 	g.set_process(false)
-	g.sim.pet.b.set_shells(4)
-	g.sim.boar.b.set_shells(4)
+	g.sim.pet.b.set_detail(2)
+	g.sim.boar.b.set_detail(2)
 	var moves: Array = {"pet": ["bite", "pounce", "strike", "dive", "dodge"], "boar": ["shove", "hook", "charge", "fling"]}[who]
 	for m: String in moves:
 		if only != "" and m != only:

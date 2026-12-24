@@ -118,7 +118,7 @@ func reset() -> void:
 		s.b.limp = {}
 		s.b.shown_broken = {}
 		s.b.raw = Vector3.ZERO
-		s.b.set_shells(s.b.shell_count())
+		s.b.set_detail(s.b.detail)
 		_show(s, 0.0)
 	events.clear()
 

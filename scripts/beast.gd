@@ -36,10 +36,10 @@ const SNAP := {"tell": 13.0, "live": 42.0, "rest": 8.0}
 
 ## Where you can be hit: part -> balls on bones [bone, offset, radius]. "" is the trunk.
 const PET_BALLS := {
-	"neck": [["neck2", Vector3(0, 0, -0.02), 0.15], ["head", Vector3(0, 0.02, -0.12), 0.17], ["head", Vector3(0, -0.04, -0.28), 0.12]],
-	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13], ["FL1", Vector3(0, -0.04, 0), 0.13], ["FR1", Vector3(0, -0.04, 0), 0.13]],
-	"legs": [["HL1", Vector3(0, -0.02, 0.06), 0.16], ["HR1", Vector3(0, -0.02, 0.06), 0.16], ["HL2", Vector3(0, -0.06, -0.02), 0.13], ["HR2", Vector3(0, -0.06, -0.02), 0.13]],
-	"": [["chest", Vector3(0, 0, 0), 0.24], ["mid", Vector3(0, 0, 0), 0.24], ["hips", Vector3(0, 0, 0), 0.22]],
+	"neck": [["neck2", Vector3(0, -0.02, 0.0), 0.16], ["head", Vector3(0, 0.02, -0.12), 0.17], ["head", Vector3(0, -0.05, -0.30), 0.12]],
+	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13], ["FL1", Vector3(0, -0.06, 0), 0.13], ["FR1", Vector3(0, -0.06, 0), 0.13]],
+	"legs": [["HL1", Vector3(0, -0.04, 0.06), 0.16], ["HR1", Vector3(0, -0.04, 0.06), 0.16], ["HL2", Vector3(0, -0.06, -0.04), 0.14], ["HR2", Vector3(0, -0.06, -0.04), 0.14]],
+	"": [["chest", Vector3(0, 0, -0.03), 0.24], ["mid", Vector3(0, 0, 0), 0.23], ["hips", Vector3(0, 0, 0), 0.21]],
 }
 const BOAR_BALLS := {
 	"tusks": [["head", Vector3(0.11, -0.24, -0.46), 0.13], ["head", Vector3(-0.11, -0.24, -0.46), 0.13]],
@@ -85,6 +85,7 @@ static var _made := {}            # folder -> mesh with the wound map in it
 static func make(which: String, from_folder: String) -> Node3D:
 	var b: Node3D = load("res://scripts/beast.gd").new()
 	b.kind = which
+	b.mark = 1.4                     # the fight's camera stands back
 	if from_folder != "":           # "" = the player's own pet (pet_3d.gd)
 		b.folder = from_folder
 	return b
@@ -97,18 +98,22 @@ func _ready() -> void:
 	stride = 0.5 if kind == "pet" else 0.42
 
 
-func set_shells(n: int) -> void:
+func set_detail(n: int) -> void:
 	super(n)
 	_mats.clear()
 	for i in body.mesh.get_surface_count():
-		var m: Material = body.get_surface_override_material(i)
-		while m is ShaderMaterial:
-			_mats.append(m)
-			m = m.next_pass
+		_keep(body.get_surface_override_material(i))
+	for w in _wings:
+		_keep(w.material_override)
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
-	for p: String in shown_broken:          # new fur, same wounds: what came off stays off
+	for p: String in shown_broken:          # drawn again, same wounds: what came off stays off
 		_take_off(p)
+
+
+func _keep(m: Material) -> void:
+	if m is ShaderMaterial and m.shader == Look.BODY:
+		_mats.append(m)
 
 
 ## One frame of body: `speed` is how fast it really travels over the ground.
@@ -352,5 +357,5 @@ func _prepare(m: ArrayMesh) -> ArrayMesh:
 			a[Mesh.ARRAY_TEX_UV2] = uv
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		out.surface_set_name(i, m.surface_get_name(i))
-	_made[folder] = out
-	return out
+	_made[folder] = Look.with_rest(out)
+	return _made[folder]

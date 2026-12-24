@@ -1,5 +1,5 @@
 extends Node3D
-## The player's one blended pet, in 3D: a single skin on one skeleton, with fur made of thin shells.
+## The player's one blended pet, in 3D: a single skin on one skeleton, drawn in the game's look (look.gd).
 ## Faces -z. Every joint is moved by code (walk, breath, tail, ears, look), so any blend that shares
 ## these bone names moves without new animation.
 ##
@@ -7,10 +7,9 @@ extends Node3D
 ##   pet.look = Vector3 / null  what the head turns toward
 
 const PetData = preload("res://scripts/pet_data.gd")
-const SKIN = preload("res://shaders/pet_skin.gdshader")
-const FUR = preload("res://shaders/pet_fur.gdshader")
+const Look = preload("res://scripts/look.gd")
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
-	"fur_len": [0.0, 0.4], "tail_swing": [0.0, 1.0]}
+	"tail_swing": [0.0, 1.0]}
 const LEGS := {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}      # when each foot starts its step
 const GALLOP := {"HL": 0.0, "FL": 0.42, "HR": 0.12, "FR": 0.56}  # the same at a run: hind pair, then front pair
 const DUTY := 0.64                                                # share of a step the foot is planted
@@ -20,11 +19,6 @@ var walk_speed := 0.85
 var turn_speed := 2.6
 var stride := 0.42
 var step_height := 0.10
-var fur_len := 0.16:
-	set(v):
-		fur_len = v
-		for m in _fur:
-			m.set_shader_parameter("fur_len", v)
 var tail_swing := 0.35
 
 ## The owl's wings are their own part, on or off whatever the face or coat is (Duff, Dec 23 2026).
@@ -63,7 +57,8 @@ var _t := 0.0
 var _turn := 0.0
 var _rest := {}                  # bone name -> rest position on the skeleton
 var _ix := {}
-var _fur: Array[ShaderMaterial] = []
+var mark := 1.0                  # 1 = seen up close; more for a far camera, so dots and gold hold their size on screen
+var detail := 2                  # Look.DETAIL: 0 LOW, 1 MEDIUM, 2 FULL
 var _ear := 0.0
 var _crouch := 0.0               # how far the body sinks at a full walk
 var _reach_far := 9.0            # the longest stride these legs can plant without dragging a foot
@@ -92,8 +87,8 @@ func _ready() -> void:
 	skeleton.add_child(body)
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
-	set_shells(shells_for_tier())
 	_add_wings()
+	set_detail(detail_for_tier())
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
@@ -109,19 +104,9 @@ func _add_wings() -> void:
 	at.name = "Wings"
 	skeleton.add_child(at)
 	at.bone_name = part.bone
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(folder + "/" + (part.sheet if part.sheet != "" else "wings_color.png"))
-	m.uv1_scale = Vector3(part.room.size.x, part.room.size.y, 1)
-	m.uv1_offset = Vector3(part.room.position.x, part.room.position.y, 0)
-	m.vertex_color_use_as_albedo = true         # small feathers wear the coat they grow from
-	m.vertex_color_is_srgb = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 0.85
-	m.metallic_specular = 0.2
 	for mesh in part.meshes:
 		var w := MeshInstance3D.new()
-		w.mesh = mesh
-		w.material_override = m
+		w.mesh = Look.with_rest(mesh)
 		w.visible = wings_on
 		w.extra_cull_margin = 1.0
 		at.add_child(w)
@@ -142,14 +127,6 @@ func spread(on: bool) -> void:
 	_spread = 1.0 if on else 0.0
 
 
-## How much fur to draw: OFF paints the hair on the skin and draws nothing extra, for phones that struggle.
-const FUR_NAMES := ["OFF", "LIGHT", "FULL"]
-
-
-## FULL is whatever the graphics setting already draws (10 or 16 layers), so turning fur on never costs a mid phone more.
-func set_fur(level: int) -> void:
-	set_shells([0, 6, maxi(10, shells_for_tier())][clampi(level, 0, 2)])
-
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(body):
@@ -158,65 +135,23 @@ func _notification(what: int) -> void:
 
 
 func _prepare(m: ArrayMesh) -> ArrayMesh:
-	return m                         # beast.gd adds a wound map
+	return Look.with_rest(m)         # beast.gd adds a wound map
 
 
-static func shells_for_tier() -> int:
+## The graphics setting picks how much is drawn: LOW, MEDIUM or FULL.
+static func detail_for_tier() -> int:
 	var s := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Settings")
 	var tier: int = s.get_value("tier") if s != null else 2
-	return [6, 10, 16][clampi(tier if tier >= 0 else 1, 0, 2)]
+	return clampi(tier if tier >= 0 else 1, 0, 2)
 
 
-## More shells = thicker fur and more work for the phone.
-func set_shells(n: int) -> void:
-	_fur.clear()
-	for i in body.mesh.get_surface_count():
-		var nm: String = body.mesh.surface_get_name(i)
-		var m: Material
-		match nm:
-			"body", "head":
-				var sheet := 0 if nm == "body" else 1
-				var col: Texture2D = load(folder + "/pet_%d_color.png" % sheet)
-				var coat: Texture2D = load(folder + "/pet_%d_coat.png" % sheet)
-				var sm := ShaderMaterial.new()
-				sm.shader = SKIN
-				sm.set_shader_parameter("color_tex", col)
-				sm.set_shader_parameter("coat_tex", coat)
-				sm.set_shader_parameter("root_shade", 1.0 if n > 0 else 0.0)
-				var last: Material = sm
-				for k in n:
-					var f := ShaderMaterial.new()
-					f.shader = FUR
-					f.set_shader_parameter("color_tex", col)
-					f.set_shader_parameter("coat_tex", coat)
-					f.set_shader_parameter("layer", (k + 1.0) / n)
-					f.set_shader_parameter("fur_len", fur_len)
-					f.set_shader_parameter("wind", 0.12)
-					last.next_pass = f
-					last = f
-					_fur.append(f)
-				m = sm
-			_:
-				var st := StandardMaterial3D.new()
-				st.vertex_color_use_as_albedo = true
-				st.vertex_color_is_srgb = true
-				st.roughness = {"eye": 0.08, "claws": 0.4}.get(nm, 0.5)
-				st.metallic_specular = 0.3
-				if nm == "eye":
-					st.emission_enabled = true
-					st.emission = Color(0.02, 0.018, 0.01)
-				if nm == "whiskers":
-					st.cull_mode = BaseMaterial3D.CULL_DISABLED
-				m = st
-		body.set_surface_override_material(i, m)
+func set_detail(n: int) -> void:
+	detail = clampi(n, 0, 2)
+	Look.dress(body, _wings, folder, mark, detail)
 
 
 ## Walk on the spot: every joint works, nothing travels (the speed test uses it).
 var treadmill := false
-
-
-func shell_count() -> int:
-	return _fur.size() / 2
 
 
 func go_to(p: Vector3) -> void:

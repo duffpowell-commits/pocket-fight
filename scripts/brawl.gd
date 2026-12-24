@@ -8,6 +8,7 @@ const Sim = preload("res://scripts/brawl_sim.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
 const Pad = preload("res://scripts/fight_pad.gd")
 const Meadow = preload("res://scripts/meadow.gd")
+const Look = preload("res://scripts/look.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
@@ -212,11 +213,7 @@ func _ring() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(cos(a) * r, s * 0.12, sin(a) * r)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("4d4a40")
-	m.roughness = 1.0
-	m.metallic_specular = 0.0
-	mi.material_override = m
+	mi.material_override = Look.thing(Color("6f6856"), 0.0060)
 	add_child(mi)
 
 
@@ -396,7 +393,7 @@ func _process(dt: float) -> void:
 	_bars.queue_redraw()
 
 
-## Too slow for a fight? Thin the fur out, one step at a time, until it keeps up. Never back up mid-fight.
+## Too slow for a fight? Draw less, one step at a time, until it keeps up. Never back up mid-fight.
 func _keep_up() -> void:
 	var now := Time.get_ticks_usec()
 	var real := (now - _last_us) / 1000000.0 if _last_us > 0 else 0.0
@@ -410,23 +407,18 @@ func _keep_up() -> void:
 	fps = roundi(_slow_n / _slow_t)
 	_slow_t = 0.0
 	_slow_n = 0
-	var n: int = sim.pet.b.shell_count()
-	var less := thinner(n, fps)
+	var n: int = sim.pet.b.detail
+	var less := plainer(n, fps)
 	if less != n:
 		for b in [sim.pet.b, sim.boar.b]:
-			b.set_shells(less)
-		_slow_t = -0.7                     # new fur has to load: those frames don't count
+			b.set_detail(less)
+		_slow_t = -0.7                     # new drawing has to load: those frames don't count
 		_slow_t = -0.7
 
 
-## How many layers of fur to draw next, after seeing this frame rate with `n` of them.
-static func thinner(n: int, at_fps: int) -> int:
-	if at_fps >= 45:
-		return n
-	for k: int in [10, 6, 4, 2]:
-		if k < n:
-			return k
-	return n
+## How much detail to draw next, after seeing this frame rate with `n`: a phone that can't keep up loses the dots, then the outline.
+static func plainer(n: int, at_fps: int) -> int:
+	return n if at_fps >= 45 else maxi(0, n - 1)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -652,7 +644,7 @@ func _card(won: bool, n: Array) -> void:
 	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, fur %d." % [roundi(sim.time), n[0], n[1], fps, sim.pet.b.shell_count()], 18, UI.DIM))
+	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, %s detail." % [roundi(sim.time), n[0], n[1], fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
 	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
 	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
@@ -864,5 +856,5 @@ func debug_skip_level() -> void:
 
 
 func bug_state() -> String:
-	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+	return "%d fps, detail %d, " % [fps, sim.pet.b.detail] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
 		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

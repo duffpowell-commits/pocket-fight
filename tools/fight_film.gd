@@ -6,7 +6,7 @@ var _held := {}
 
 
 func _initialize() -> void:
-	var o := {"out": "/tmp/film", "secs": "20", "as": "ok", "seed": "3", "skip": "0", "shells": "4"}
+	var o := {"out": "/tmp/film", "secs": "20", "as": "ok", "seed": "3", "skip": "0", "detail": "2"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		if kv.size() == 2:
@@ -22,7 +22,7 @@ func _initialize() -> void:
 	g.sim.rng.seed = int(o["seed"])
 	g._begin()
 	for b in [g.sim.pet.b, g.sim.boar.b]:
-		b.set_shells(int(o["shells"]))
+		b.set_detail(int(o["detail"]))
 	var bot := Bot.new(o["as"], int(o["seed"]))
 	var stick := Vector2.ZERO
 	_finger(g, 0, g.pad.home(), "down")

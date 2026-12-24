@@ -502,7 +502,7 @@ func test_pet_eyes_level() -> void:
 
 ## No version may cost a phone more than the first pet did (Dec 22: 45,778 triangles, 32 bones, two 2048 sheets).
 func test_pet_costs_no_more() -> void:
-	for f in FACES:
+	for f in FACES + [["the boar", "res://assets/pets/boar"]]:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -514,13 +514,14 @@ func test_pet_costs_no_more() -> void:
 		check(tris <= PET_TRIANGLES, "%s has %d triangles, budget %d" % [f[0], tris, PET_TRIANGLES])
 		check(p.skeleton.get_bone_count() <= 32, "%s has %d bones" % [f[0], p.skeleton.get_bone_count()])
 		var sheets := _painted_sheets(p)
-		check(sheets.size() == 2, "%s is painted on two sheets, wings and all: %s" % [f[0], sheets.keys()])
+		var all := 0
 		for at: String in sheets:
-			check(sheets[at] <= 2048, "%s is %d wide" % [at, sheets[at]])
+			all += sheets[at]
+		check(all <= 2 * 2048 * 2048, "%s fits in two 2048 sheets' worth, ink and wings counted: %.1f million texels in %d sheets" % [f[0], all / 1e6, sheets.size()])
 		p.free()
 
 
-## Every colour sheet an animal puts on the graphics chip, whichever part of it uses it: path -> width.
+## Every sheet an animal puts on the graphics chip, colour, ink and wings, whichever part of it uses it: path -> texels.
 func _painted_sheets(p: Node) -> Dictionary:
 	var out := {}
 	for n: Node in p.find_children("*", "MeshInstance3D", true, false):
@@ -528,9 +529,13 @@ func _painted_sheets(p: Node) -> Dictionary:
 		for i in n.mesh.get_surface_count():
 			mats.append(n.get_active_material(i))
 		for m: Variant in mats:
-			var t: Variant = m.albedo_texture if m is BaseMaterial3D else m.get_shader_parameter("color_tex") if m is ShaderMaterial else null
-			if t is Texture2D:
-				out[t.resource_path] = t.get_width()
+			if m is ShaderMaterial:
+				for u: Dictionary in m.shader.get_shader_uniform_list():
+					var t: Variant = m.get_shader_parameter(u.name)
+					if t is Texture2D:
+						out[t.resource_path] = t.get_width() * t.get_height()
+			elif m is BaseMaterial3D and m.albedo_texture != null:
+				out[m.albedo_texture.resource_path] = m.albedo_texture.get_width() * m.albedo_texture.get_height()
 	return out
 
 
@@ -583,12 +588,13 @@ func test_pet_wings_start_in_the_coat() -> void:
 			for k in c:
 				shades[Color(snappedf(k.r, 0.1), snappedf(k.g, 0.1), snappedf(k.b, 0.1))] = true
 			check(shades.size() > 6, "%s wing runs from coat to owl in %d shades" % [f[0], shades.size()])
-			check((w.material_override as StandardMaterial3D).vertex_color_use_as_albedo, "%s wing shows them" % f[0])
+			check(w.material_override.get_shader_parameter("part") == true, "%s wing shows them" % f[0])
 		p.free()
 
 
 ## Duff, Dec 23 2026: keep sculpting. Folded, a wing is deep over the shoulder and narrows to a point by the tail. The
-## old one was a slab, one height from end to end, and every reader called it stuck on.
+## old one was a slab, one height from end to end, and every reader called it stuck on. (1.4 and not 1.8 since the new
+## sculpt Duff put in the fight on Dec 24: its feathers fan out over the hip.)
 func test_pet_folded_wing_has_a_shoulder() -> void:
 	for f in FACES:
 		var p := Pet.new()
@@ -609,33 +615,25 @@ func test_pet_folded_wing_has_a_shoulder() -> void:
 					ends[e] = Vector2(minf(ends[e].x, v.y), maxf(ends[e].y, v.y))
 			var a: float = ends[0].y - ends[0].x
 			var b: float = ends[1].y - ends[1].x
-			check(maxf(a, b) > 1.8 * minf(a, b), "%s folded wing is %.2f deep at one end and %.2f at the other" % [f[0], a, b])
+			check(maxf(a, b) > 1.4 * minf(a, b), "%s folded wing is %.2f deep at one end and %.2f at the other" % [f[0], a, b])
 		p.free()
 
 
-## Duff, Dec 23 2026: real fur, with a way out for weaker phones. OFF draws no fur layers at all, LIGHT fewer than FULL.
-func test_pet_fur_turns_down() -> void:
+## The locked look steps down for weaker phones: FULL has the dots, MEDIUM keeps the outline, LOW is colour, lines and gold.
+func test_pet_detail_steps_down() -> void:
 	var p := Pet.new()
 	p.folder = FACES[0][1]
 	root.add_child(p)
-	var layers := []
 	for level in 3:
-		p.set_fur(level)
-		layers.append(p.shell_count())
+		p.set_detail(level)
 		var skin: ShaderMaterial = p.body.get_surface_override_material(0)
-		check((skin.next_pass == null) == (level == 0), "%s fur draws %d layers" % [Pet.FUR_NAMES[level], p.shell_count()])
-	check(layers[0] == 0 and layers[1] < layers[2], "fur steps down: %s" % [layers])
-	var fur := 0
-	var c: PackedColorArray = p.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	for k in c:
-		if k.r > 0.12:
-			fur += 1
-	check(fur > c.size() * 0.45, "hair grows on %d%% of the body" % (100 * fur / c.size()))
+		check(skin.shader == p.Look.BODY and skin.get_shader_parameter("detail") == level, "%s tells the shader" % p.Look.DETAIL[level])
+		check((skin.next_pass == null) == (level == 0), "%s %s an outline" % [p.Look.DETAIL[level], "has" if skin.next_pass else "has no"])
 	p.free()
 
 
-## Duff, Dec 23 2026: the pet keeps its fur. A phone on LOW graphics starts on LIGHT fur, the others on FULL.
-func test_pet_low_graphics_gets_light_fur() -> void:
+## LOW graphics starts on LOW detail, the best on FULL.
+func test_pet_detail_follows_graphics() -> void:
 	var s := root.get_node("Settings")
 	var was: int = s.get_value("tier")
 	for tier in 3:
@@ -643,12 +641,27 @@ func test_pet_low_graphics_gets_light_fur() -> void:
 		var p := Pet.new()
 		p.folder = FACES[0][1]
 		root.add_child(p)
-		var got := p.shell_count()
-		var level := 1 if tier == 0 else 2
-		p.set_fur(level)
-		check(got > 0 and got == p.shell_count(), "graphics %d starts on %s fur: %d layers, %d expected" % [tier, Pet.FUR_NAMES[level], got, p.shell_count()])
+		check(p.detail == tier, "graphics %d starts on %s" % [tier, p.Look.DETAIL[p.detail]])
 		p.free()
 	s.set_value("tier", was)
+
+
+## Every animal carries what the look reads: its sheets, its ink, its eye. Marks ride on the skin, so each point knows its rest.
+func test_pet_folders_carry_the_look() -> void:
+	for folder: String in ["res://assets/pets/fso_owl", "res://assets/pets/boar"]:
+		for f: String in ["color", "ink", "ink2"]:
+			for n in 2:
+				check(ResourceLoader.exists("%s/pet_%d_%s.png" % [folder, n, f]), "%s has pet_%d_%s" % [folder, n, f])
+		var eye: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/look.json"))
+		check(eye is Dictionary and ["iris", "pw", "ph", "moth"].all(func(k): return eye.has(k)), "%s says what its eye looks like" % folder)
+		var p := Pet.new()
+		p.folder = folder
+		root.add_child(p)
+		for w: MeshInstance3D in [p.body] + p._wings:
+			for i in w.mesh.get_surface_count():
+				var a: Array = w.mesh.surface_get_arrays(i)
+				check(a[Mesh.ARRAY_CUSTOM0].size() == a[Mesh.ARRAY_VERTEX].size() * 3, "%s %d remembers its rest" % [folder, i])
+		p.free()
 
 
 ## How far out from the shoulder a wing reaches at this much open.
@@ -705,18 +718,22 @@ func _leg_depth(p: Node, leg: String, k: float) -> float:
 	return maxf(0.0, hi - lo)
 
 
-func test_pet_has_one_palette() -> void:
+func test_pet_shows_every_animal() -> void:
 	for f in FACES:
 		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
 		img.decompress()
 		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
 		var green := 0
+		var red := 0
 		for y in 256:
 			for x in 256:
 				var c := img.get_pixel(x, y)
 				if c.g > c.r * 1.03 and c.g > c.b * 1.15:
 					green += 1
-		check(green < 256 * 256 / 100, "%s body is %.1f%% green" % [f[0], green * 100.0 / 65536.0])
+				elif c.r > c.g * 1.5:
+					red += 1
+		check(green > 65536 / 20 and green < 65536 / 3, "%s: the snake shows and doesn't take over, %.1f%% green" % [f[0], green / 655.36])
+		check(red > green, "%s: the fox leads, %.1f%% red" % [f[0], red / 655.36])
 
 
 ## It gets where it is sent, and a planted foot stays where it was put.
@@ -843,7 +860,7 @@ func test_speed_test_numbers() -> void:
 	check(Speed.summary(PackedFloat32Array()) == [0, 0], "no frames, no crash")
 
 
-## Three amounts of fur really are three amounts of work, on both animals, and the 60 cap is off while measuring.
+## Three amounts of detail really are three, on both animals, and the 60 cap is off while measuring.
 func test_speed_test_levels() -> void:
 	const Speed = preload("res://scripts/speed_test.gd")
 	var s := Speed.new()
@@ -851,9 +868,9 @@ func test_speed_test_levels() -> void:
 	var seen := []
 	for i in 3:
 		s.pick(i)
-		check(s.pets[0].shell_count() == s.pets[1].shell_count(), "same fur on both")
-		seen.append(s.pets[0].shell_count())
-	check(seen == [6, 10, 16], "LIGHT, MEDIUM, FULL = 6, 10, 16 layers, got %s" % [seen])
+		check(s.pets[0].detail == s.pets[1].detail, "same detail on both")
+		seen.append(s.pets[0].detail)
+	check(seen == [0, 1, 2], "LOW, MEDIUM, FULL, got %s" % [seen])
 	check(s.measure_fps, "asks for the uncapped frame rate")
 	var before: Vector3 = s.pets[0].position
 	for i in 30:
@@ -1229,26 +1246,26 @@ func test_brawl_breaks_show() -> void:
 	s.free()
 
 
-## A phone that can't keep up gets thinner fur, step by step, and one that can keeps all of it.
-func test_brawl_fur_thins_when_slow() -> void:
+## A phone that can't keep up loses detail, step by step, and one that can keeps all of it.
+func test_brawl_detail_drops_when_slow() -> void:
 	const G = preload("res://scripts/brawl.gd")
-	check(G.thinner(16, 60) == 16 and G.thinner(16, 45) == 16, "fast enough: nothing changes")
-	check(G.thinner(16, 30) == 10 and G.thinner(10, 30) == 6 and G.thinner(6, 30) == 4 and G.thinner(4, 20) == 2, "slow: one step down")
-	check(G.thinner(2, 5) == 2, "never bald")
+	check(G.plainer(2, 60) == 2 and G.plainer(2, 45) == 2, "fast enough: nothing changes")
+	check(G.plainer(2, 30) == 1 and G.plainer(1, 30) == 0 and G.plainer(0, 5) == 0, "slow: one step down, and no further than LOW")
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
 	root.add_child(g)
-	var had: int = g.sim.pet.b.shell_count()
+	g.sim.pet.b.set_detail(2)
+	var had: int = g.sim.pet.b.detail
 	g._slow_t = 0.01
 	g._slow_n = 3
 	for i in 8:                                    # a handful of frames spread over seconds: about 5 FPS
 		g._last_us = Time.get_ticks_usec() - 400000
 		g._keep_up()
-	check(g.sim.pet.b.shell_count() < had and g.sim.boar.b.shell_count() == g.sim.pet.b.shell_count(), "both animals got thinner fur, from %d to %d" % [had, g.sim.pet.b.shell_count()])
+	check(g.sim.pet.b.detail < had and g.sim.boar.b.detail == g.sim.pet.b.detail, "both animals got plainer, from %d to %d" % [had, g.sim.pet.b.detail])
 	g.free()
 
 
-## Vig's review, Dec 23: tusks that broke came back when the fur was redrawn, and could still be hit while hidden.
-## Break them, land a blow, let the fur thin out by itself: they stay gone, and nothing touches where they were.
+## Vig's review, Dec 23: tusks that broke came back when the animal was redrawn, and could still be hit while hidden.
+## Break them, land a blow, let the detail drop by itself: they stay gone, and nothing touches where they were.
 func test_brawl_broken_tusks_stay_gone() -> void:
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
 	root.add_child(g)
@@ -1261,19 +1278,21 @@ func test_brawl_broken_tusks_stay_gone() -> void:
 	s.boar.f.parts["tusks"] = 1.0
 	s.press("strike")
 	check(_first_hit(s).get("part") == "tusks" and s.boar.f.broken("tusks") and not b.shows("tusks"), "a real strike breaks them off")
-	var had: int = b.shell_count()
+	g.sim.pet.b.set_detail(2)
+	b.set_detail(2)
+	var had: int = b.detail
 	g._slow_t = 0.01
 	g._slow_n = 3
 	for i in 8:
 		g._last_us = Time.get_ticks_usec() - 400000
 		g._keep_up()
-	check(b.shell_count() < had, "the fur thinned out")
+	check(b.detail < had, "the detail dropped")
 	check(not b.shows("tusks") and b.raw == Vector3.ZERO, "and the tusks are still gone")
 	check(_mouth_on_tusk(s) != "tusks", "teeth where a tusk used to be touch no tusk")
 	s.boar.f.take(0.0, "snout", 999.0)
 	b.show_break("snout")
-	b.set_shells(2)
-	check(b.raw.z == 1.0 and b._mats.all(func(m): return m.get_shader_parameter("raw") == b.raw), "a raw snout stays raw on new fur")
+	b.set_detail(1)
+	check(b.raw.z == 1.0 and b._mats.all(func(m): return m.get_shader_parameter("raw") == b.raw), "a raw snout stays raw when drawn again")
 	for m: String in ["strike", "bite", "dive"]:
 		for angle: float in [0.0, 0.5]:
 			s.boar.move = ""
