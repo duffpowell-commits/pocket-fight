@@ -760,22 +760,34 @@ func _leg_depth(p: Node, leg: String, k: float) -> float:
 	return maxf(0.0, hi - lo)
 
 
-func test_pet_shows_every_animal() -> void:
+## Duff, Dec 24 2026: "1, all over". The fox leads, so its colours go all over the pet: no green tail. The scales still have to
+## show, by their own dark and pale marks.
+func test_pet_wears_the_leaders_colors() -> void:
 	for f in FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
 		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
 		img.decompress()
-		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+		var a: Array = p.body.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var hips: Vector3 = p._rest["hips"]
+		var rust := 0
 		var green := 0
-		var red := 0
-		for y in 256:
-			for x in 256:
-				var c := img.get_pixel(x, y)
-				if c.g > c.r * 1.03 and c.g > c.b * 1.15:
-					green += 1
-				elif c.r > c.g * 1.5:
-					red += 1
-		check(green > 65536 / 20 and green < 65536 / 3, "%s: the snake shows and doesn't take over, %.1f%% green" % [f[0], green / 655.36])
-		check(red > green, "%s: the fox leads, %.1f%% red" % [f[0], red / 655.36])
+		var light: Array[float] = []
+		for i in v.size():
+			var c := img.get_pixelv(Vector2i(uv[i] * Vector2(img.get_size() - Vector2i.ONE)))
+			green += int(c.g > c.r * 1.03 and c.g > c.b * 1.15)
+			if v[i].z > hips.z + 0.30:                      # the tail
+				rust += int(c.r > c.g * 1.25 and c.g > c.b)
+				light.append(c.ok_hsl_l)
+		light.sort()
+		var tail := light.size()
+		check(tail > 200 and green < v.size() / 200, "%s has %d green points of %d" % [f[0], green, v.size()])
+		check(rust > tail * 0.6, "%s tail is fox coloured: %d of %d points" % [f[0], rust, tail])
+		check(light[int(tail * 0.9)] - light[int(tail * 0.1)] > 0.2, "%s tail keeps its dark and pale marks" % f[0])
+		p.free()
 
 
 ## It gets where it is sent, and a planted foot stays where it was put.
