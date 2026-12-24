@@ -1,6 +1,6 @@
 extends Control
-## Title: THE FOREST, FIGHT THE BOAR, BLENDED PET, SETTINGS, version number, and under MORE the speed test, the old monster maker
-## (CONTINUE / NEW MONSTER) and REPORT A BUG.
+## Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, version number, and under MORE
+## the speed test, the first blended pet, the old monster maker (CONTINUE / NEW MONSTER), START OVER and REPORT A BUG.
 ## Tap the version number 5 times for the dev menu (dev builds only).
 
 const UI = preload("res://scripts/ui.gd")
@@ -10,6 +10,9 @@ const BugReport = preload("res://scripts/bug_report.gd")
 
 const Brawl = preload("res://scripts/brawl.gd")
 const Forest = preload("res://scripts/forest.gd")
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+const NewPet = preload("res://scripts/new_pet.gd")
+const SaveFile = preload("res://scripts/save_game.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 
 var _ver_taps := 0
@@ -19,6 +22,7 @@ func _ready() -> void:
 	get_node("/root/Settings").changed.connect(_on_setting)
 	get_node("/root/Audio").music("music_loop")
 	_build()
+	MyPet.warm()
 
 
 func _on_setting(key: String) -> void:
@@ -63,11 +67,18 @@ func _build() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", UI.GAP)
 	add_child(col)
-	col.add_child(UI.button("BACK TO THE FOREST" if Forest.saved() else "THE FOREST", func(): get_node("/root/Loader").go("res://scenes/forest.tscn"), 88))
+	# A new game starts with the interview. Once there's an animal, the Forest comes first.
+	var has: Dictionary = MyPet.recipe()
+	var meet := func(): NewPet.own = not has.is_empty(); NewPet.after = "res://scenes/title.tscn" if NewPet.own else "res://scenes/forest.tscn"; get_node("/root/Loader").go("res://scenes/new_pet.tscn")
+	var woods := func(): get_node("/root/Loader").go("res://scenes/forest.tscn")
+	var back := Forest.saved()
+	var first := has.is_empty() and not back
+	col.add_child(UI.button("MEET YOUR ANIMAL" if first else "BACK TO THE FOREST" if back else "THE FOREST", meet if first else woods, 88))
 	var grid := UI.columns()
 	col.add_child(grid)
 	grid.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn")))
-	grid.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
+	if not first:
+		grid.add_child(UI.button("MEET YOUR ANIMAL" if has.is_empty() else (has.name.to_upper() if has.name != "" else "YOUR ANIMAL"), meet))
 	grid.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	grid.add_child(UI.button("MORE", _more))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
@@ -96,6 +107,7 @@ func _more() -> void:
 	var grid := UI.columns()
 	box.add_child(grid)
 	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))
+	grid.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
 	grid.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var save: Node = get_node("/root/Save")
 	if save.exists():
@@ -103,7 +115,30 @@ func _more() -> void:
 		var who := str((d.get("monster", {}) as Dictionary).get("name", "your monster")) if d.get("monster") is Dictionary else "your monster"
 		grid.add_child(UI.button("CONTINUE  (%s)" % who.to_upper(), func(): _play(true)))
 	grid.add_child(UI.button("NEW MONSTER", func(): _play(false)))
+	if not MyPet.recipe().is_empty():
+		grid.add_child(UI.button("START OVER", func(): UI.close_sheet(box); _start_over()))
 	box.add_child(UI.button("BACK", func(): UI.close_sheet(box)))
+
+
+## You only get one animal, so a new one means the old one and its Forest are gone. Ask first.
+func _start_over() -> void:
+	var r: Dictionary = MyPet.recipe()
+	var who: String = r.name if r.get("name", "") != "" else "Your animal"
+	var box := UI.sheet(self)
+	box.add_child(UI.label("START OVER?", 28, UI.key("warn")))
+	box.add_child(UI.label("%s and the days you had in the Forest will be gone for good." % who, 22))
+	box.add_child(UI.button("KEEP %s" % (r.name.to_upper() if r.get("name", "") != "" else "IT"), func(): UI.close_sheet(box), 88))
+	box.add_child(UI.button("YES, START OVER", func():
+		var s: Node = SaveFile.new()
+		for p: String in [MyPet.path, NewPet.DRAFT, Forest.forest_path]:
+			s.path = p
+			s.clear()
+		s.free()
+		Brawl.forget_fight()
+		MyPet.let_go()
+		NewPet.own = false
+		NewPet.after = "res://scenes/forest.tscn"
+		get_node("/root/Loader").go("res://scenes/new_pet.tscn")))
 
 
 func _play(resume: bool, sure: bool = false) -> void:

@@ -208,6 +208,10 @@ func ch(k: String) -> float:
 	var more: float = {"pitch": t.x, "yaw": t.y, "roll": t.z}.get(k, 0.0)
 	if k == "yaw" and held > 0.0:
 		more += sin(_t * 38.0) * 0.10                   # it shakes what it bit with its whole front
+	if k == "pitch" and made != null:                       # nose down only as far as there's room under its chest
+		var c: Vector3 = _rest["chest"]
+		var room := c.y + minf(0.0, ch3("body").y) + air / size - 0.12
+		return maxf(super(k) + more, -asin(clampf(room / absf(c.z - (_rest["hips"] as Vector3).z), 0.0, 1.0)) - minf(0.0, ch("arch")))
 	return super(k) + more
 
 
@@ -215,6 +219,8 @@ func ch3(k: String) -> Vector3:
 	var v := super(k)
 	if k == "body":
 		v += _jolt["body"]
+		if made != null:                                 # a snake can't crouch as deep as a fox: its belly is already on the ground
+			v.y = maxf(v.y, minf(0.0, 0.16 - (_rest["chest"] as Vector3).y))
 	elif k == "neck":
 		v += _jolt["neck"]
 		if held > 0.0:
@@ -256,6 +262,16 @@ func _blend(dt: float) -> void:
 	reach_k = lerpf(reach_k, to, 1.0 - exp(-(46.0 if to > 0.0 else 11.0) * dt))
 	if REACH.has(move):
 		reach_most = REACH[move]
+
+
+## How far in front of its middle its teeth land when it goes for a spot this high: a giraffe's neck isn't a fox's.
+func mouth_ahead(high: float) -> float:
+	if made == null:
+		return 0.72                      # the first pet, measured
+	var neck: Vector3 = _rest["neck1"]
+	var long := ((_rest["head"] as Vector3) + MOUTH - neck).length()
+	var drop := neck.y - high / size
+	return maxf(maxf(0.72, 0.25 - neck.z), (-neck.z + sqrt(maxf(long * long - drop * drop, 0.0))) * size - 0.12)      # a short one stretches
 
 
 func ball(b: Array) -> Vector3:

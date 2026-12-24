@@ -9,9 +9,11 @@ const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const Quiz = preload("res://scripts/pets/pet_quiz.gd")
 const Stage = preload("res://scripts/pets/pet_stage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
+const MyPet = preload("res://scripts/pets/my_pet.gd")
 const DRAFT := "user://new_pet.json"
 const NAMES := {"body": "Body", "face": "Face", "eyes": "Eyes", "ears": "Ears", "horns": "Horns", "wings": "Wings", "back": "Back", "arms": "Arms", "coat": "Coat", "tail": "Tail", "feet": "Feet"}
 signal kept(recipe: Dictionary)
+static var own := false                              # open on the pet they already have: only its name, colors and moves can change
 static var after := "res://scenes/title.tscn"        # where the game goes once a pet is kept, or on the way back out
 
 var log: Array = []              # [[question, answer], ...]
@@ -41,6 +43,9 @@ func _ready() -> void:
 
 ## Pick up a half-finished pet, or start the interview.
 func _open() -> void:
+	if own:
+		pet = Recipe.kept(MyPet.path); own = not pet.is_empty()
+		if own: born = pet.duplicate(true); stage.show_pet(pet); mine(); return
 	var s: Node = SaveFile.new(); s.path = DRAFT; var d: Dictionary = s.read() if s.exists() else {}; s.free(); log = []
 	for l in (d.get("log") if d.get("log") is Array else []): # only as far as the answers still make sense
 		if log.size() >= Quiz.TOTAL or not l is Array or l.size() != 2 or int(l[0]) != Quiz.next(log) or int(l[1]) < 0 or int(l[1]) > 3: break
@@ -52,6 +57,7 @@ func _open() -> void:
 
 
 func keep_draft() -> void:
+	if own and page != "": Recipe.store(Recipe.clean(pet), MyPet.path); return
 	if page == "done": return
 	var s: Node = SaveFile.new(); s.path = DRAFT; s.write({"log": log, "pet": pet if page in ["edit", "pick", "sure", "colors"] else {}}); s.free()
 
@@ -70,11 +76,15 @@ func back() -> void:
 			else: log.pop_back(); ask()
 		"meet": log.pop_back(); pet = {}; ask()
 		"edit": meet()
+		"mine": _leave()
 		"pick", "sure", "colors": edit()
 		"done": _leave()
 
 
-func _leave() -> void: keep_draft(); get_tree().change_scene_to_file(after)
+func _leave() -> void:
+	keep_draft()
+	if (own or page == "done") and stage.full: MyPet.adopt(Recipe.clean(pet), stage.pet.made)
+	own = false; get_tree().change_scene_to_file(after)
 func _drag(e: InputEvent) -> void:
 	if (e is InputEventMouseMotion and e.button_mask & 1) or e is InputEventScreenDrag: stage.turn(-e.relative.x)
 
@@ -131,23 +141,39 @@ func meet() -> void:
 
 # ---- the hand edit
 func edit() -> void:
+	if own: mine(); return
 	var y := _scroll if page in ["pick", "edit", "sure", "colors"] else 0; _clear("edit"); _corner("BACK", back); var v := _list(); v.add_child(_say("Last look. After this it’s yours, and it’s the only one.", 18)); v.add_child(_text("Animals, %d of %d" % [pet.names.size(), Recipe.MAX], 21, UI.ACCENT)); var g := UI.columns(3); v.add_child(g)
 	for i in pet.names.size(): var b := UI.button(Recipe.animals()[pet.names[i]].name, pick.bind(str(i))); b.name = "N%d" % i; g.add_child(b)
 	if pet.names.size() < Recipe.MAX: var b := UI.button("ADD ONE", pick.bind(str(pet.names.size()))); b.name = "Add"; g.add_child(b)
-	v.add_child(_text("Colors", 21, UI.ACCENT)); var now := Recipe.Maker.colors_of(pet); var cb := UI.button("CHANGE THE COLORS", colors); cb.name = "Colors"; cb.add_theme_stylebox_override("normal", _strip([now.all[0], now.all[1], now.all[2]])); cb.add_theme_stylebox_override("hover", cb.get_theme_stylebox("normal")); cb.add_theme_stylebox_override("pressed", cb.get_theme_stylebox("normal")); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(cb)
+	v.add_child(_text("Colors", 21, UI.ACCENT)); v.add_child(_colors_button())
 	v.add_child(_text("Parts", 21, UI.ACCENT)); var p := UI.columns(2); v.add_child(p)
 	for q: String in Recipe.PARTS: var b := UI.button("%s\n%s" % [NAMES[q], Recipe.label(q, Recipe.who(pet, q))], pick.bind(q)); b.name = "P_" + q; b.add_theme_font_size_override("font_size", UI.font_size(18)); p.add_child(b)
 	var idle: Array = pet.names.filter(func(k: String) -> bool: return Recipe.jobs(pet, k).is_empty())
 	if idle.size() > 0: v.add_child(_text("You can’t see the %s much right now. Give it a part, or take it out." % Recipe.listed(idle.map(_low)), 17, UI.DIM))
-	var many: bool = pet.names.size() > Recipe.FIGHT; v.add_child(_text("Moves" + (", %d of %d" % [Recipe.fighters(pet).size() if pet.fight.is_empty() else pet.fight.size(), Recipe.FIGHT] if many else ""), 21, UI.ACCENT))
+	var many: bool = pet.names.size() > Recipe.FIGHT; v.add_child(_text("Moves" + (", %d of %d" % [Recipe.fighters(pet).size() if pet.fight.is_empty() else pet.fight.size(), Recipe.FIGHT] if many else ""), 21, UI.ACCENT)); _moves(v)
+	v.add_child(_text("Name", 21, UI.ACCENT)); v.add_child(_name_box())
+	if _changed(): var u := UI.button("PUT IT BACK HOW THE QUIZ MADE IT", func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
+	var ok := UI.button("THIS IS MY ANIMAL", sure); ok.name = "Lock"; _box.add_child(ok); keep_draft(); _to(y)
+
+
+func _colors_button() -> Button:
+	var now := Recipe.Maker.colors_of(pet); var cb := UI.button("CHANGE THE COLORS", colors); cb.name = "Colors"; cb.add_theme_stylebox_override("normal", _strip([now.all[0], now.all[1], now.all[2]])); cb.add_theme_stylebox_override("hover", cb.get_theme_stylebox("normal")); cb.add_theme_stylebox_override("pressed", cb.get_theme_stylebox("normal")); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT; return cb
+func _moves(v: Control) -> void:
+	var many: bool = pet.names.size() > Recipe.FIGHT
 	for k: String in pet.names:
 		var m := Recipe.move(pet, k); var words := "%s, from the %s. %s" % [m.name, _low(k), m.does]
 		if not many: v.add_child(_text(words, 18)); continue
 		var on: bool = k in (Recipe.fighters(pet) if pet.fight.is_empty() else pet.fight); var b := _wrap(UI.button(("IN  " if on else "OUT  ") + words, func(): _change(Recipe.toggle(pet, k))), true); b.name = "M_" + k; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.disabled = not on and pet.fight.size() >= Recipe.FIGHT or not on and pet.fight.is_empty(); v.add_child(b)
 	if many: v.add_child(_text("Your pet fights with three. Tap one to sit it out, then the one you want instead. You can change these before every fight.", 17, UI.DIM))
-	v.add_child(_text("Name", 21, UI.ACCENT)); _name = LineEdit.new(); _name.name = "Name"; _name.text = pet.name; _name.placeholder_text = "What will you call it?"; _name.max_length = 16; _name.custom_minimum_size.y = UI.MIN_TOUCH; _name.add_theme_font_size_override("font_size", UI.font_size(24)); _name.text_changed.connect(func(t: String): pet.name = Recipe.tidy(t)); v.add_child(_name)
-	if _changed(): var u := UI.button("PUT IT BACK HOW THE QUIZ MADE IT", func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
-	var ok := UI.button("THIS IS MY ANIMAL", sure); ok.name = "Lock"; _box.add_child(ok); keep_draft(); _to(y)
+func _name_box() -> LineEdit:
+	_name = LineEdit.new(); _name.name = "Name"; _name.text = pet.name; _name.placeholder_text = "What will you call it?"; _name.max_length = 16; _name.custom_minimum_size.y = UI.MIN_TOUCH; _name.add_theme_font_size_override("font_size", UI.font_size(24)); _name.text_changed.connect(func(t: String): pet.name = Recipe.tidy(t)); return _name
+
+
+## The pet they have. Its animals and its parts are set; its name, its colors and the moves it brings are not.
+func mine() -> void:
+	_clear("mine"); _corner("BACK", back); var v := _list(); v.add_child(_text(_first(Recipe.listed(pet.names.map(_low))) + ". One animal.", 20, UI.ACCENT))
+	v.add_child(_text("Name", 21, UI.ACCENT)); v.add_child(_name_box()); v.add_child(_text("Colors", 21, UI.ACCENT)); v.add_child(_colors_button())
+	v.add_child(_text("Moves", 21, UI.ACCENT)); _moves(v); var ok := UI.button("DONE", _leave, 88); ok.name = "Done"; _box.add_child(ok); keep_draft()
 
 
 func _to(y: int) -> void:
@@ -187,23 +213,29 @@ func _strip(c: Array) -> StyleBoxTexture: # three colors side by side at the rig
 
 func colors() -> void:
 	if page != "colors": _mark(); _whose = "all"; _slot = 0
-	_clear("colors"); _corner("BACK", back); var can := Recipe.targets(pet); var now := Recipe.Maker.colors_of(pet)
+	var y := _color_scroll(); _clear("colors"); _corner("BACK", back); var can := Recipe.targets(pet); var now := Recipe.Maker.colors_of(pet)
 	if not _whose in can: _whose = "all"
 	if _slot >= Recipe.slots(_whose): _slot = 0
-	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(5 if can.size() == 5 else 4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); _box.add_child(bar)
+	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(5 if can.size() == 5 else 4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); var v := _list(); v.add_child(bar)
 	for t: String in can:
-		var b := UI.button(WHOSE[t] + (" •" if pet.colors.has(t) else ""), func(): _whose = t; colors(), 50); b.name = "W_" + t; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.clip_text = true
+		var b := UI.button(WHOSE[t] + (" •" if pet.colors.has(t) else ""), func(): _whose = t; colors()); b.name = "W_" + t; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.clip_text = true
 		if t == _whose: b.add_theme_color_override("font_color", UI.ACCENT)
 		bar.add_child(b)
 	if _whose != "eyes":
-		var three := UI.columns(3, false); three.add_theme_constant_override("h_separation", 8); _box.add_child(three)
-		for i in 3: var b := UI.button("%s\n%s" % [SLOTS[i], mine[i] if mine.size() > i and mine[i] != "" else ("Matching" if _whose != "all" else Recipe.animals()[Recipe.who(pet, "coat")].name)], func(): _slot = i; colors(), 64); b.name = "S%d" % i; b.add_theme_font_size_override("font_size", UI.font_size(16)); b.clip_text = true; three.add_child(b); _paint(b, _screen(now[_whose][i]), i == _slot)
-	var grid := UI.columns(6, false); grid.name = "Swatches"; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6); grid.size_flags_vertical = Control.SIZE_EXPAND_FILL; _box.add_child(grid)
+		var three := UI.columns(3, false); three.add_theme_constant_override("h_separation", 8); v.add_child(three)
+		for i in 3: var b := UI.button("%s\n%s" % [SLOTS[i], mine[i] if mine.size() > i and mine[i] != "" else ("Matching" if _whose != "all" else Recipe.animals()[Recipe.who(pet, "coat")].name)], func(): _slot = i; colors()); b.name = "S%d" % i; b.add_theme_font_size_override("font_size", UI.font_size(16)); b.clip_text = true; three.add_child(b); _paint(b, _screen(now[_whose][i]), i == _slot)
+	var grid := UI.columns(4, false); grid.name = "Swatches"; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6); grid.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(grid)
 	for n: String in Recipe.Maker.COLORS: # a word as well as a color, so nobody has to tell them apart by eye
-		var b := UI.button(n, func(): _change(Recipe.paint(pet, _whose, _slot, n)), 56); b.name = "C_" + n; b.add_theme_font_size_override("font_size", UI.font_size(14)); b.clip_text = true; grid.add_child(b); _paint(b, Color(Recipe.Maker.COLORS[n]), mine.size() > _slot and mine[_slot] == n)
+		var b := UI.button(n, func(): _change(Recipe.paint(pet, _whose, _slot, n))); b.name = "C_" + n; b.add_theme_font_size_override("font_size", UI.font_size(14)); b.clip_text = true; grid.add_child(b); _paint(b, Color(Recipe.Maker.COLORS[n]), mine.size() > _slot and mine[_slot] == n)
 	var end := UI.columns(2, false); end.add_theme_constant_override("h_separation", 8); _box.add_child(end)
-	var m := UI.button("MATCH THE REST" if not _whose in ["all", "eyes"] else ("%s COLORS" if _whose == "all" else "%s EYES") % _low(Recipe.who(pet, "coat" if _whose == "all" else "eyes")).to_upper(), func(): _change(Recipe.match_again(pet, _whose)), 56); m.name = "Match"; m.disabled = not pet.colors.has(_whose); m.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(m)
-	var d := UI.button("DONE", edit, 56); d.name = "Done"; d.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(d); keep_draft()
+	var m := UI.button("MATCH THE REST" if not _whose in ["all", "eyes"] else ("%s COLORS" if _whose == "all" else "%s EYES") % _low(Recipe.who(pet, "coat" if _whose == "all" else "eyes")).to_upper(), func(): _change(Recipe.match_again(pet, _whose))); m.name = "Match"; m.disabled = not pet.colors.has(_whose); m.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(m)
+	var d := UI.button("DONE", edit); d.name = "Done"; d.add_theme_font_size_override("font_size", UI.font_size(18)); end.add_child(d); keep_draft(); _to(y)
+
+
+## Trying one color after another shouldn't throw you back to the top.
+func _color_scroll() -> int:
+	var at := _box.get_node_or_null("Scroll") as ScrollContainer
+	return at.scroll_vertical if at != null and page == "colors" else 0
 
 
 func pick(what: String) -> void:
@@ -241,7 +273,7 @@ func sure() -> void:
 
 func keep() -> void:
 	var r := Recipe.clean(pet)
-	if r.is_empty() or not Recipe.store(r): # a full phone: say so and lose nothing
+	if r.is_empty() or not Recipe.store(r, MyPet.path): # a full phone: say so and lose nothing
 		_box.add_child(_text("Your phone couldn’t save it. Free some space, then try again.", 18, UI.key("warn"))); return
 	pet = r; _clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT; s.clear(); s.free(); stage.walk = true; stage.shift = 0.46; var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); _box.add_child(v)
 	v.add_child(_text(r.name if r.name != "" else "No name yet", 40, UI.ACCENT)); v.add_child(_text(_first(Recipe.listed(r.names.map(_low))) + ". One animal.", 20)); v.add_child(_text("First fight: %s." % Recipe.listed(Recipe.fighters(r).map(func(k: String) -> String: return Recipe.move(r, k).name)), 18, UI.DIM)); v.add_child(_say("Day one. %s Keep rolling." % ("It already knows its name." if r.name != "" else "It hasn’t got a name. I give that a week."), 19))

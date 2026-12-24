@@ -1,6 +1,7 @@
 extends RefCounted
 ## The player's own animal, grown once and kept in memory, so every place it goes gets the same body without growing it again.
 ##   MyPet.body()  -> PetData to put in a pet's `made`, or null when there is no kept pet yet (then the game uses the first pet, pet_3d.gd)
+##   MyPet.adopt(recipe, data) -> use this body, it's already grown
 ##   MyPet.warm()  -> start growing it now, off the main thread, so it's ready by the time a place opens
 
 const Recipe = preload("res://scripts/pets/pet_recipe.gd")
@@ -30,6 +31,14 @@ static func body() -> Resource:
 	if _body == null or _of != id:
 		_put(Maker.build(r), id)
 	return _body
+
+
+## The body on the pet screen is the one it keeps: nothing grows twice.
+static func adopt(r: Dictionary, grown: Resource) -> void:
+	let_go()
+	grown.get_meta("made").colors = Maker.colors_of(r)
+	_body = grown
+	_of = _id(r)
 
 
 static func warm() -> void:
