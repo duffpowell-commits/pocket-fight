@@ -3,6 +3,8 @@ extends "res://scripts/pet_3d.gd"
 ## where it is and what it's doing; this makes the skeleton do it, and says where its teeth and parts really are,
 ## so a blow lands where you see it land.
 
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+
 ## Wind-up and blow for each move, as pose numbers (pet_3d.gd `pose`). The walk carries on underneath.
 const MOVES := {
 	"bite": {"tell": {"body": Vector3(0, -0.02, 0.10), "neck": Vector3(0.55, 0, 0), "head": Vector3(0.35, 0, 0), "flat": 0.5},
@@ -91,8 +93,10 @@ static func make(which: String, from_folder: String) -> Node3D:
 	var b: Node3D = load("res://scripts/beast.gd").new()
 	b.kind = which
 	b.mark = 1.4                     # the fight's camera stands back
-	if from_folder != "":           # "" = the player's own pet (pet_3d.gd)
+	if from_folder != "":
 		b.folder = from_folder
+	else:                            # the player's own pet, or the first one (pet_3d.gd) until they've made theirs
+		b.made = MyPet.body()
 	return b
 
 
@@ -117,7 +121,7 @@ func set_detail(n: int) -> void:
 
 
 func _keep(m: Material) -> void:
-	if m is ShaderMaterial and m.shader == Look.BODY:
+	if m is ShaderMaterial and m.shader in [Look.BODY, MadePet.PET, MadePet.PART]:
 		_mats.append(m)
 
 
@@ -345,6 +349,8 @@ func _wound(part: String) -> void:
 ## Every point of skin learns how close it sits to a part, once, so the shader can turn a broken part raw:
 ## UV2.x above 0 = legs, below 0 = neck, UV2.y = claws or snout.
 func _prepare(m: ArrayMesh) -> ArrayMesh:
+	if made != null:                 # a grown pet already knows where its legs and neck are
+		return m
 	if _made.has(folder):
 		return _made[folder]
 	var out := ArrayMesh.new()

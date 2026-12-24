@@ -1,0 +1,73 @@
+extends Node3D
+## A meadow with one grown pet in it, for the interview's end and the hand edit. Grows off the main thread: a quick rough body
+## first, then the real one, and only ever for the newest wish.
+
+const Maker = preload("res://scripts/pets/pet_maker.gd")
+const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+const Made = preload("res://scripts/pets/made_pet.gd")
+const Pet = preload("res://scripts/pet_3d.gd")
+const Meadow = preload("res://scripts/meadow.gd")
+signal grew(real: bool)          # a body is on screen: false = the rough one, the real one follows
+
+var pet: Pet
+var cam := Camera3D.new()
+var yaw := 0.72                  # where you look from, around the pet; 0 is nose on
+var spin := 0.0
+var shift := 0.0                 # how far the pet sits left of the middle, in screen halves
+var walk := false
+var _wish := {}
+var _busy := false
+var _thread: Thread
+var _out := {}
+var _box := AABB(Vector3(-0.4, 0, -0.8), Vector3(0.8, 1.0, 1.6))
+var _look := Vector3(0, 0.5, 0)
+var _far := 4.5
+
+
+func _ready() -> void:
+	var s := get_node_or_null("/root/Settings"); Meadow.build(self, s != null and s.get_value("low_graphics")); cam.fov = 26.0; cam.near = 0.05; cam.far = 120.0; add_child(cam); _frame(1.0)
+
+
+func _exit_tree() -> void:
+	if _thread != null and _thread.is_started(): _thread.wait_to_finish()
+
+
+func show_pet(recipe: Dictionary) -> void:
+	var same: bool = not _wish.is_empty() and Recipe.body_of(_wish) == Recipe.body_of(recipe); _wish = recipe.duplicate(true)
+	if same: # only its colors changed: no need to grow it again
+		if pet != null: Made.color(pet.body, Maker.colors_of(_wish))
+		return
+	if not _busy: _next(1.55 if pet != null else 1.0)
+
+
+func _next(coarse: float) -> void:
+	var want := _wish; _busy = true
+	if OS.has_feature("threads"):
+		_thread = Thread.new(); _thread.start(func() -> Dictionary: return Maker.build(want, coarse))
+		while _thread.is_alive():
+			await get_tree().process_frame
+			if not is_inside_tree(): return
+		_out = _thread.wait_to_finish()
+	else: # a browser has no spare thread: let the screen draw once, then grow
+		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.build(want, coarse)
+	_busy = false
+	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
+	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
+	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
+	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; grew.emit(coarse == 1.0)
+	if coarse > 1.0: _next(1.0)
+
+
+func _process(dt: float) -> void:
+	yaw += spin; spin *= 0.90
+	if pet != null: pet.treadmill = walk
+	_frame(1.0 - exp(-dt * 6.0))
+
+
+func _frame(k: float) -> void:
+	var view := get_viewport().get_visible_rect().size; var asp := maxf(0.5, view.x / view.y); var wide := maxf(_box.size.z, _box.size.x) * 1.12; var room := maxf(0.35, 1.0 - absf(shift)); var h := maxf(_box.size.y * 1.42, wide / (asp * room))
+	_look = _look.lerp(Vector3(0, _box.size.y * 0.48, _box.get_center().z), k); _far = lerpf(_far, h * 0.5 / tan(deg_to_rad(cam.fov * 0.5)), k)
+	cam.position = _look + Vector3(-sin(yaw) * 0.98, 0.19, -cos(yaw) * 0.98) * _far; cam.look_at(_look); cam.h_offset = shift * _far * tan(deg_to_rad(cam.fov * 0.5)) * asp
+
+
+func turn(by: float) -> void: spin = by * 0.005
