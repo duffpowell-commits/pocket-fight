@@ -1123,6 +1123,55 @@ func test_brawl_says_saved_only_when_kept() -> void:
 	G.save_path = "user://boar_fight.json"
 
 
+## START OVER hides the pause card, so the fight itself has to say that the old one isn't gone yet. The title too.
+class SlowKept extends "res://scripts/kept.gd":
+	var says := 0
+
+	func state() -> int:
+		return says
+
+
+func test_brawl_says_until_the_old_fight_is_gone() -> void:
+	const G = preload("res://scripts/brawl.gd")
+	const K = preload("res://scripts/kept.gd")
+	const N = preload("res://scripts/clear_note.gd")
+	G.save_path = "user://test_boar_clear.json"
+	G.forget_fight()
+	K._clear = null
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var note: Label = g._hud.get_node("ClearNote")
+	check(note.text == "", "a first fight has nothing to clear")
+	var slow := SlowKept.new()
+	g.kept = slow
+	g.checkpoint()
+	g.pause()
+	g._begin()                             # START OVER
+	note._process(0.0)
+	check(g._sheet == null and note.is_visible_in_tree() and note.text == N.WORDS[K.PENDING], "after START OVER the fight says: " + note.text)
+	g.checkpoint()                         # an autosave asks a new question, the old wait goes on
+	K._clear_ms = Time.get_ticks_msec() - K.GIVE_UP_MS - 1
+	note._process(0.0)
+	check(note.text == N.WORDS[K.NO], "too long: " + note.text)
+	var t: Node = load("res://scenes/title.tscn").instantiate()
+	root.add_child(t)
+	var other: Label = t.find_child("ClearNote", true, false)
+	check(other != null and other.text == N.WORDS[K.NO], "the title says it as well")
+	slow.says = K.YES
+	other._process(0.0)
+	note._process(0.0)
+	check(note.text == "" and other.text == "" and K.clear_state() == K.YES, "gone: nothing left to say")
+	K.clearing(slow, false)
+	check(K.clear_state() == K.NO, "a save that couldn't be emptied is said at once")
+	g.checkpoint()
+	check(K.clear_state() == K.YES, "until a newer save has taken its place")
+	t.free()
+	g.free()
+	G.forget_fight()
+	G.save_path = "user://boar_fight.json"
+
+
 ## The same in the fight: it tells you, it goes on, and a kill brings back the last good save.
 func test_brawl_says_when_it_cannot_save() -> void:
 	const G = preload("res://scripts/brawl.gd")

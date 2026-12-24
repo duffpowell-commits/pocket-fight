@@ -1,7 +1,9 @@
 // Plays the browser build by touch and checks what survives a hard kill of the whole browser.
 //   npm i playwright@1.66.1 @sparticuz/chromium@131.0.1   (outside the repo), serve the web export, then:
 //   node web_save_check.mjs kept URL       the pause card says "Saved.", the browser is killed, and the same wounds come back
-//   node web_save_check.mjs restart URL    START OVER in the middle of a save: no failed copy, and the old fight is gone for good
+//   node web_save_check.mjs restart URL    START OVER in the middle of a save: no failed copy, the new fight says the old one is
+//                                          still being cleared until the browser has let it go, and then it's gone for good
+//   node web_save_check.mjs stuck URL      START OVER while the storage never answers: the new fight says it isn't cleared yet
 //   node web_save_check.mjs stalled URL    storage that never answers: the card gives up by the clock, and a late answer can't change it
 //   node web_save_check.mjs miss URL       taps beside START OVER. This one has to FAIL, or "restart" proves nothing
 // Prints WEB SAVE PASS or what went wrong. Software graphics run at about a frame a second, so every step waits to see
@@ -15,6 +17,7 @@ const [, , what, url] = process.argv;
 const dir = `/tmp/web_save_${what}_${process.pid}`, K = 0.6;
 const FILE = '/userfs/godot/app_userdata/Wildmade/boar_fight.json';
 const exe = await pack.executablePath();
+const CLEARING = 'Clearing the last fight...';
 let c, p;
 const bad = [];
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -107,11 +110,28 @@ if (what === 'kept') {
   await pause();
   await tap(what === 'miss' ? 60 : 311, what === 'miss' ? 230 : 239, 0);        // START OVER, with that save still to be copied
   await until(() => shown('fights').then((n) => n === 2), 15000, 'START OVER to land');
+  if (what === 'restart') {
+    await until(() => shown('clear').then((t) => t === CLEARING), 15000, 'the new fight to say the old one is being cleared');
+    if (!hurt(await kept())) bad.push('the browser had already let the old fight go, so this proves nothing');
+  }
   if (!(await p.evaluate(() => window.wmGo()))) bad.push('no copy was under way, so this proves nothing');
   await until(() => kept().then((f) => f && !f.boar), 15000, 'the browser to hold the emptied save');
+  await until(() => shown('clear').then((t) => t === ''), 40000, 'the fight to stop saying it');
   await kill();
   await open();
   if (hurt(await kept())) bad.push('the fight you left came back');
+} else if (what === 'stuck') {
+  await pause();
+  await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'a quiet start');
+  await p.evaluate(() => { window.wmStalled = true; });
+  await tap(311, 239, 0);         // START OVER
+  await until(() => shown('fights').then((n) => n === 2), 15000, 'START OVER to land');
+  await until(() => shown('clear').then((t) => t === CLEARING), 15000, 'the new fight to say the old one is being cleared');
+  await until(() => shown('clear').then((t) => /isn't cleared yet/.test(t)), 45000, 'it to say that it is stuck');
+  await p.screenshot({ path: '/tmp/web_save_stuck.png', timeout: 60000 });
+  await p.evaluate(() => window.wmRelease());
+  await until(() => shown('clear').then((t) => t === ''), 60000, 'it to stop saying so once the browser answers');
+  if (hurt(await kept())) bad.push('it stopped saying so while the old fight was still there');
 } else if (what === 'stalled') {
   await p.evaluate(() => { window.wmStalled = true; });
   const t0 = Date.now();
@@ -125,7 +145,7 @@ if (what === 'kept') {
   const last = await shown('save');
   console.log(`first "${first}", gave up after ${secs.toFixed(0)} s, after the late answer "${last}"`);
   if (first !== 'Saving...' || secs < 18 || !/isn't keeping/.test(last)) bad.push('the card did not hold to its answer');
-} else bad.push('kept, restart, stalled or miss?');
+} else bad.push('kept, restart, stuck, stalled or miss?');
 
 await c.close();
 fs.rmSync(dir, { recursive: true, force: true });

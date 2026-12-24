@@ -9,6 +9,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 
 const Brawl = preload("res://scripts/brawl.gd")
+const ClearNote = preload("res://scripts/clear_note.gd")
 
 var _ver_taps := 0
 
@@ -46,6 +47,9 @@ func _build() -> void:
 	add_child(logo)
 	logo.add_child(UI.label(Config.game_title(), 52, UI.ACCENT))
 	logo.add_child(UI.label("One pet. Everything else out there.", 19, UI.DIM))
+	var note := ClearNote.new()
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	logo.add_child(note)
 	var col := VBoxContainer.new()
 	col.name = "Menu"
 	col.anchor_left = 0.42
