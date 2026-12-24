@@ -7,7 +7,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 ## Current state (2026-12-24)
 - **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
   plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
-- On main: widescreen, Godot 4.8, the boar fight, Duff's fox, snake and owl. A merge to main puts out a public dev build.
+- On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
 - **The look is locked:** `docs/style-guide.md` and `scripts/look.gd`. The pet is `assets/pets/fso_owl`, the boar `assets/pets/boar`.
 - Title: FIGHT THE BOAR, SPEED TEST (two animals, three amounts of detail), BLENDED PET, the old monster maker.
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
