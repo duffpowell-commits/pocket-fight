@@ -1,6 +1,6 @@
 #!/bin/sh
-# Plays the whole flow with the autoplay bot and saves screenshots to docs/renders/, plus a 15 s wide (16:9)
-# gameplay clip (gameplay.mp4 in the same folder; needs ffmpeg, which CI has).
+# Plays the whole flow with the autoplay bot and saves screenshots to docs/renders/, plus 12 s of the boar fight, wide (16:9),
+# as a clip (gameplay.mp4 in the same folder; needs ffmpeg, which CI has).
 # Usage: tools/autoplay.sh [shots_dir]   (needs godot + xvfb-run; CI runs this on every push)
 set -e
 # Plays at the game's own base size (project.godot: 1280x720, wide since Dec 22 2026), so screenshots match
@@ -10,7 +10,7 @@ SIZE=${SIZE:-${W}x$H}
 SHOTS=${1:-$(pwd)/docs/renders}
 XDG=$(mktemp -d)
 CLIP=$(mktemp -d)
-XDG_DATA_HOME=$XDG timeout 420 xvfb-run -a -s "-screen 0 1920x1920x24" godot --path . \
+XDG_DATA_HOME=$XDG timeout 900 xvfb-run -a -s "-screen 0 1920x1920x24" godot --path . \
   --rendering-driver opengl3 --resolution $SIZE -- --autoplay --shots="$SHOTS" --clip="$CLIP" 2>&1 | tee autoplay.log
 rm -rf "$XDG"
 if command -v ffmpeg >/dev/null && [ -f "$CLIP/fps.txt" ]; then

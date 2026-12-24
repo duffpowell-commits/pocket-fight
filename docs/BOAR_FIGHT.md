@@ -36,19 +36,17 @@ A blow lands where you see it: hits are tested between the real bones of both an
 strike turns and stretches the neck until the teeth are on the part (`_reach` in `pet_3d.gd`).
 
 ## Balance, by the bot (12 seeded fights each, `tools/brawl_bot.gd`)
-Reads every tell: wins 12 of 12, 32 s a fight. Dodges about half: 9 of 12. Only mashes BITE: 0 of 12.
+Reads every tell: wins 12 of 12, 33 s a fight. Dodges about half: 9 of 12. Only mashes BITE: 0 of 12.
 These are a bot's numbers. No person has played it on a phone yet.
 
 ## What the fight needs from a pet
 - The 32 bone names of `fso_owl` (hips, mid, chest, neck1-2, head, tail0-7, FL/FR/HL/HR 0-3, earL/R), rest pose facing -z,
   no rotation in the rest pose. Moves are posed by code, so a pet needs **no clips**.
-- Surfaces named `body` and `head` (skin + fur shells). Anything that should come off when it breaks needs its own
+- Surfaces named `body` and `head`. Anything that should come off when it breaks needs its own
   surface, like the boar's `tusks`.
 - Its parts sit where the balls in `beast.gd` `PET_BALLS` say: check them again if the legs or neck change much.
-- Cost: two animals are on screen, so keep a pet at or under 45,000 triangles and two 2048 sheets, wings and all: a part
-  is painted onto a free square of the pet's own sheet (`tools/part_on_sheet.py`, `room` in `pet_part.gd`). Fur is drawn 6, 10 or 16
-  times over. Duff's phone (SM-S948U, Dec 24 2026) drew the older pet
-  twice at 120 FPS on every fur level, slowest moments 87 to 97.
+- Cost: two animals are on screen, so keep each at or under 45,778 triangles and two 2048 sheets' worth of texture, with colour, ink and
+  wings all counted. Duff's phone (SM-S948U, Dec 24 2026) drew the old furred pet twice at 120 FPS. Nobody has timed the look yet.
 
 ## Installing a build
 Until `KEYSTONE_PASS` is set, CI signs its APK with a new throwaway key every time, so it won't install over another build

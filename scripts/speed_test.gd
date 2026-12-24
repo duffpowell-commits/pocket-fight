@@ -1,13 +1,13 @@
 extends Node3D
-## SPEED TEST: can the phone draw a fight? Two furred animals at fighting distance, both moving, seen from the
-## fight's camera, with a big FPS number and three amounts of fur to switch between.
+## SPEED TEST: can the phone draw a fight? Two animals in the game's look at fighting distance, both moving, seen from the
+## fight's camera, with a big FPS number and three amounts of detail to switch between.
 ## RUN TEST plays all three for a few seconds each and puts the numbers on one card to screenshot.
 ## No phone had ever given us a number (scope doc, section 7), so this comes before the fight itself.
 
 const UI = preload("res://scripts/ui.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
 const Meadow = preload("res://scripts/meadow.gd")
-const LEVELS := [["LIGHT", 6], ["MEDIUM", 10], ["FULL", 16]]      # name, layers of fur
+const LEVELS := ["LOW", "MEDIUM", "FULL"]      # Look.DETAIL
 const APART := 3.1               # metres between the two; noses nearly touch when both reach
 const SETTLE := 1.0              # seconds thrown away after a switch (new shaders load)
 const SECS := 5.0                # seconds measured per level
@@ -78,7 +78,7 @@ func _hud() -> void:
 	root.add_child(row)
 	row.add_child(UI.button("BACK", leave))
 	for i in LEVELS.size():
-		var b := UI.button("FUR: " + LEVELS[i][0], func(): pick(i))
+		var b := UI.button("DETAIL: " + LEVELS[i], func(): pick(i))
 		b.toggle_mode = true
 		_btns.append(b)
 		row.add_child(b)
@@ -107,12 +107,12 @@ func pick(i: int) -> void:
 func _set_level(i: int) -> void:
 	level = i
 	for p in pets:
-		p.set_shells(LEVELS[i][1])
+		p.set_detail(i)
 	for k in _btns.size():
 		_btns[k].set_pressed_no_signal(k == i)
 	_times.clear()
 	_clock = 0.0
-	_note.text = "%s fur, two animals" % LEVELS[i][0]
+	_note.text = "%s detail, two animals" % LEVELS[i]
 
 
 ## All three levels in a row, then the card.
@@ -138,7 +138,7 @@ func _process(dt: float) -> void:
 		_times.append(real)
 	_fps.text = "%d FPS" % roundi(Engine.get_frames_per_second())
 	if running and _clock > SETTLE + _secs and _times.size() > 1:
-		results.append([LEVELS[level][0]] + summary(_times) + [_times.size()])
+		results.append([LEVELS[level]] + summary(_times) + [_times.size()])
 		if level + 1 < LEVELS.size():
 			_set_level(level + 1)
 		else:
@@ -170,7 +170,7 @@ func _done() -> void:
 	var box := UI.sheet(over, 640)
 	box.add_child(UI.label("SPEED TEST", 28, UI.ACCENT))
 	for r in results:
-		box.add_child(UI.label("%s fur:  %d FPS   (slowest moments %d)" % r.slice(0, 3), 26))
+		box.add_child(UI.label("%s detail:  %d FPS   (slowest moments %d)" % r.slice(0, 3), 26))
 	var s := DisplayServer.window_get_size()
 	box.add_child(UI.label("%s, %d x %d. Screenshot this card." % [OS.get_model_name(), s.x, s.y], 18, UI.DIM))
 	box.add_child(UI.button("CLOSE", func(): UI.close_sheet(box)))
