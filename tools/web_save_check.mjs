@@ -228,6 +228,8 @@ if (what === 'kept') {
   await fresh('clear');
   for (let i = 0; i < 40 && await shown('clear') === undefined; i++) await tap(...(i % 2 ? [782, 325] : [680, 265]), 1200);      // BITE, STRIKE
   if (await shown('clear') === undefined) bad.push('the last blow never landed');      // on a fast browser it's said and gone between two looks
+  await until(() => shown('over').then((o) => o !== undefined), 30000, 'the end card');
+  if (await shown('over') !== 'won') bad.push('the end card says ' + await shown('over') + ', and this is about a fight that was won');
   if (what === 'end') {
     await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the end card to settle');
     if (await shown('clear') !== '') bad.push('it still says the old fight is there');
