@@ -301,9 +301,12 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 
 	# ---- where each point sits on the animal: colors, marks and bones all read from this
 	var info := {"Q": Q, "cum": cum, "hc": hc, "hf": hf, "hu": hu, "hs": hs, "ears": ears, "eb": eb, "sHead": sHead, "sNeck": sNeck, "sN1": sN1, "sSh": sSh, "sHip": sHip, "sTail": sTail, "sEnd": sEnd, "lg": f.lg if legs else 0.0, "bl": f.bl, "tl": f.tl, "tail_s": tail_s, "knees": knees, "legs": lg_line,
-		"midx": (P0.x + P1.x) / 2.0, "wing": [], "wlat": [], "eyes": two, "er": er, "cw": f.cw, "wb": wb, "nose": nose}
+		"midx": (P0.x + P1.x) / 2.0, "wing": [], "wbox": [], "wlat": [], "eyes": two, "er": er, "cw": f.cw, "wb": wb, "nose": nose}
 	for i in s.tubes.size():
-		if s.ttag[i] == "wing": info.wing.append(s.tubes[i]); info.wlat.append(s.tlat[i])
+		if s.ttag[i] == "wing":
+			var wq := s.tubes[i]; var bx_ := AABB(Vector3(wq[0], wq[1], wq[2]), Vector3.ZERO); info.wing.append(wq); info.wlat.append(s.tlat[i])
+			for q in range(0, wq.size(), 5): bx_ = bx_.expand(Vector3(wq[q], wq[q + 1], wq[q + 2]))
+			info.wbox.append(bx_.grow(0.16))
 	var at: Array = []; at.resize(jobs)
 	_run(func(j: int) -> void: at[j] = _attrs(P.slice(P.size() * j / jobs, P.size() * (j + 1) / jobs), N.slice(P.size() * j / jobs, P.size() * (j + 1) / jobs), info), jobs, threads)
 	var A := {"c0": PackedFloat32Array(), "c1": PackedFloat32Array(), "c2": PackedFloat32Array(), "c3": PackedFloat32Array(), "b": PackedInt32Array(), "w": PackedFloat32Array(), "way": PackedVector3Array()}
@@ -316,7 +319,7 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 	var extra := Parts.hard_mesh(hard, k.feathers); var eye := Parts.eye_mesh(eyes, hf)
 	ms.parts = _lap(clock)
 	return {"P": P, "N": N, "I": I, "A": A, "marks": marks, "extra": extra, "eye": eye, "bones": bones, "R": R, "look": {"bug": data.animals[pet.eyes].nums.m.get("bug", 0), "pw": h.pw, "ph": h.ph, "tilt": deg_to_rad(h.etilt), "col": hexc(data.animals[pet.eyes].nums.col[3])},
-		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "joins": joins(pet)}
+		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "joins": joins(pet), "shapes": s}
 
 ## Which parts come from another animal than the coat, so gold runs along where they meet.
 static func joins(pet: Dictionary) -> Dictionary:
@@ -539,12 +542,14 @@ static func _attrs(P: PackedVector3Array, N: PackedVector3Array, f: Dictionary) 
 				for k in range(0, eq.size() - 5, 5): d = minf(d, seg_d(p, eq, k, lat))
 				var v := ss(0.02, -0.002, d) * ss(-0.02, 0.18, a)
 				if v > 0.0: ear = maxf(ear, v * (1.0 if N[i].dot(e.face) > 0.15 else 0.5)); ew = maxf(ew, v * ss(0.05, 0.40, a)); fl = fl.lerp(e.up, v)
-		if absf(p.y) > cw * 0.55 and p.z > lg:
+		var wd := 1.0                                # how far from the wing: only what is near it goes along with it, never a haunch that happens to be wide
+		if absf(p.y) > cw * 0.55 and f.wing.size() > 0:
 			for k in f.wing.size():
 				var wq: PackedFloat32Array = f.wing[k]
-				if (wq[wq.size() - 4] > 0.0) != (p.y > 0.0): continue
+				if (wq[wq.size() - 4] > 0.0) != (p.y > 0.0) or not (f.wbox[k] as AABB).has_point(p): continue
 				var d := 1e9; var lat: Vector3 = f.wlat[k]
 				for q in range(15, wq.size() - 5, 5): d = minf(d, seg_d(p, wq, q, lat))
+				wd = minf(wd, d)
 				if d < 0.012: wing = 1.0
 		var hd := 0.0
 		if wing == 0.0: hd = maxf(1.0 - ss(sHead * 0.7, sNeck * 1.02 + 0.02, s), maxf(1.0 if hx > 0.2 and hy * hy + hz * hz < 4.84 else 0.0, 1.0 if ear > 0.0 else 0.0))
@@ -579,7 +584,7 @@ static func _attrs(P: PackedVector3Array, N: PackedVector3Array, f: Dictionary) 
 				q += 1
 		var b2 := 0; var b3 := 0; var w2 := 0.0; var w3 := 0.0
 		if ew > 0.0: b2 = eb if p.y > 0.0 else eb + 1; w2 = ew; w0 = 1.0 - ew
-		elif wing > 0.0 or (absf(p.y) > cw * 1.05 and p.z > lg + 0.1 and s > sN1 and hw < 0.05 and f.wing.size() > 0): b2 = wb if p.y > 0.0 else wb + 1; w2 = ss(cw * 0.75, cw * 1.35, absf(p.y)); w0 = 1.0 - w2
+		elif wing > 0.0 or (wd < 0.06 and hw < 0.05): b2 = wb if p.y > 0.0 else wb + 1; w2 = ss(cw * 0.75, cw * 1.35, absf(p.y)) * ss(0.06, 0.012, wd); w0 = 1.0 - w2
 		elif lg > 0.0 and p.z < lg * 0.98 and hd < 0.9 and (tail < 0.9 or leg > 0.0) and p.x < lp[6] + 0.4:
 			var li := (2 if p.x < midx else 0) + (0 if p.y > 0.0 else 1); var kz := kn[li * 3]; var hz_ := kn[li * 3 + 1]; var az := kn[li * 3 + 2]; var c := li * 9; var lx := lp[c + 6]
 			# a leg pulls only what is near its own line, so the belly stays with the body
