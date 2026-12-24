@@ -619,6 +619,27 @@ func test_pet_folded_wing_has_a_shoulder() -> void:
 		p.free()
 
 
+## The new tail is a snake's, 1.6 m long. In a crouch it once went through the ground, and the rattle hung on by a thread.
+func test_pet_tail_stays_above_ground() -> void:
+	const Beast = preload("res://scripts/beast.gd")
+	var p: Node3D = Beast.make("pet", "")
+	root.add_child(p)
+	for m: String in Beast.MOVES:
+		if m in ["down", "tossed", "bowled"]:              # on its side or in the air
+			continue
+		p.still()
+		p.move = m
+		var low := INF
+		for ph in ["tell", "live"]:
+			p.phase = ph
+			for i in 40:
+				p.drive(1.0 / 60.0, 0.0, 0.0)
+				for j in 8:
+					low = minf(low, (p.skeleton.global_transform * p.skeleton.get_bone_global_pose(p._ix["tail%d" % j])).origin.y)
+		check(low > 0.02, "%s: the tail's lowest point is %.2f m up" % [m, low])
+	p.free()
+
+
 ## The locked look steps down for weaker phones: FULL has the dots, MEDIUM keeps the outline, LOW is colour, lines and gold.
 func test_pet_detail_steps_down() -> void:
 	var p := Pet.new()
