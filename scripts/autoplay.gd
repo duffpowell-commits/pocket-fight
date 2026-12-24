@@ -66,7 +66,7 @@ func _run() -> void:
 	await _shot("title")
 	await _click("MORE")
 	await _frames(3)
-	_check(_find("NEW MONSTER") != null and _find("CONTINUE") == null and _find("THE FOREST") != null, "TITLE PASS (no save yet)")
+	_check(_find("NEW MONSTER") != null and _find("CONTINUE") == null and _find("MEET YOUR ANIMAL") != null, "TITLE PASS (no save yet)")
 	await _click("BACK")
 	await _frames(3)
 	await _click("SETTINGS")
@@ -77,6 +77,7 @@ func _run() -> void:
 	await _pet_checks()
 	await _speed_checks()
 	await _brawl_checks()
+	await _new_pet_checks()
 	await _forest_checks()
 	await _click("MORE")
 	await _click("NEW MONSTER")
@@ -854,6 +855,7 @@ func _tune_checks(ct: Node) -> void:
 func _pet_checks() -> void:
 	var Q = preload("res://scripts/quality.gd")
 	Q.apply(get_tree(), 0)                       # a CI box draws in software: LOW keeps this step short
+	await _click("MORE")
 	await _click("BLENDED PET")
 	await _wait_scene("PetTest")
 	var s := get_tree().current_scene
@@ -931,9 +933,54 @@ func _finger(id: int, at: Vector2, what: String) -> void:
 
 
 ## THE FOREST: walk out of home, get wet, hide, jump the boar, lose to it, wake up at home, close the app and come back.
+## A new game: the narrator's interview, the pet it leads to, a color, a name, and off into the Forest with it.
+func _new_pet_checks() -> void:
+	const MyPet = preload("res://scripts/pets/my_pet.gd")
+	for p: String in ["user://forest.json", "user://new_pet.json", MyPet.path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	await _wait_scene("Title")
+	await _frames(5)
+	await _click("MEET YOUR ANIMAL")
+	await _wait_scene("NewPet")
+	var m := get_tree().current_scene
+	await _shot("interview")
+	var asked := 0
+	while m.page == "ask" and asked < 20:
+		await _click_node(m.find_child("A%d" % (asked % 3), true, false))
+		asked += 1
+	for i in 1200:
+		if m.stage.full: break
+		await _frames(1)
+	await _frames(5)
+	await _shot("interview_meet")
+	_check(asked == m.Quiz.TOTAL and m.page == "meet" and m.stage.full and m.pet.names.size() >= 2, "INTERVIEW PASS (%d answers made a %s)" % [asked, " + ".join(m.pet.names)])
+	await _click("FINAL CHECK")
+	await _click_node(m.find_child("Colors", true, false))
+	await _click_node(m.find_child("C_Teal", true, false))
+	await _frames(3)
+	await _shot("pet_colors")
+	await _click_node(m.find_child("Done", true, false))
+	(m.find_child("Name", true, false) as LineEdit).text = "Pip"
+	m.pet.name = "Pip"
+	await _click_node(m.find_child("Lock", true, false))
+	await _click_node(m.find_child("Keep", true, false))
+	await _frames(5)
+	await _shot("pet_kept")
+	var kept: Dictionary = MyPet.recipe()
+	_check(kept.get("name") == "Pip" and kept.colors.get("all", [""])[0] == "Teal", "KEEP PET PASS (Pip, in teal, is on the phone)")
+	await _click_node(m.find_child("Go", true, false))
+	await _wait_scene("Forest")
+	var g := get_tree().current_scene
+	_check(g.sim.pet.b.made != null, "OWN PET PASS (Pip is the one in the Forest)")
+	g.leave()
+	await _wait_scene("Title")
+	await _frames(5)
+	await _shot("title_with_pet")
+
+
 func _forest_checks() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://forest.json"))
-	await _click("THE FOREST")
+	await _click("BACK TO THE FOREST")
 	await _wait_scene("Forest")
 	var g := get_tree().current_scene
 	g.set_process(false)                       # the bot turns the clock itself: the same on a slow machine
