@@ -59,11 +59,12 @@ const open = async () => {
       q.onerror = (e) => out.onerror && out.onerror(e);
       return out;
     };
-    // wmClock(false) stops the game's clock, not the page: frames go on, but no autosave comes to cover the emptied save.
+    // wmClock(0.05): the game's clock runs that much slower, not the page. Three seconds until the next autosave become a
+    // minute, so it can't cover the emptied save. Never 0: the game skips every frame of a clock that stands still.
     const now = performance.now.bind(performance);
-    let off = 0, at = null;
-    performance.now = () => (at === null ? now() : at) - off;
-    window.wmClock = (runs) => { if (!runs && at === null) at = now(); else if (runs && at !== null) { off += now() - at; at = null; } return true; };
+    let base = 0, from = 0, rate = 1;
+    performance.now = () => base + (now() - from) * rate;
+    window.wmClock = (r) => { base = performance.now(); from = now(); rate = r; return true; };
     const real = indexedDB.open.bind(indexedDB), late = [];
     window.wmRealOpen = real;
     IDBFactory.prototype.open = function (...a) {
@@ -113,7 +114,7 @@ if (what === 'kept') {
   await tap(421, 168, 0);         // RESUME: it saves at once, and the browser stops with that save on its list
   await until(() => p.evaluate(() => window.wmHeld() > 0), 20000, 'a copy to be under way');
   await pause();
-  await p.evaluate(() => window.wmClock(false));
+  await p.evaluate(() => window.wmClock(0.05));
   await tap(what === 'miss' ? 60 : 311, what === 'miss' ? 230 : 239, 0);        // START OVER, with that save still to be copied
   await until(() => shown('fights').then((n) => n === 2), 15000, 'START OVER to land');
   if (what === 'restart') {
@@ -122,7 +123,7 @@ if (what === 'kept') {
   }
   if (!(await p.evaluate(() => window.wmGo()))) bad.push('no copy was under way, so this proves nothing');
   await until(() => kept().then((f) => f && !f.boar), 30000, 'the browser to hold the emptied save');
-  await p.evaluate(() => window.wmClock(true));
+  await p.evaluate(() => window.wmClock(1));
   await until(() => shown('clear').then((t) => t === ''), 40000, 'the fight to stop saying it');
   await kill();
   await open();
