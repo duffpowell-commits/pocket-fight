@@ -12,7 +12,7 @@ permissions:
 
 env:
   GODOT_VERSION: 4.8-stable
-  PIN: 2e4fd8ecefe9af6ae339ebc34a2fdabcbfbcc009
+  PIN: 3532fad32d9206e7d3ad1cd275845cb027642c94
 
 jobs:
   web:
@@ -42,7 +42,7 @@ jobs:
           cat ../kit/tools/web_test/preset.cfg >> export_presets.cfg
           test "$(git status --porcelain)" = " M export_presets.cfg"
           echo "${PIN::7} $(date -u +%Y-%m-%d) web test" > build.txt
-          echo 34 > build_code.txt
+          echo 35 > build_code.txt
           echo "$GITHUB_REPOSITORY" > repo.txt
           timeout 300 godot --headless --path . --import || true
           mkdir -p build/web
