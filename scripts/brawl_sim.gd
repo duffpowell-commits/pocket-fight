@@ -63,6 +63,7 @@ var rng := RandomNumberGenerator.new()
 var _want := ""                  # the last tap, kept for `buffer` seconds
 var _want_left := 0.0
 var _pause := 1.2                # until the boar thinks again
+var _under := 0.0                 # how far the boar's lowered head may get under yours, in metres
 var _ai_side := 1.0
 
 
@@ -91,6 +92,7 @@ func _side(who: String) -> Half:
 func reset() -> void:
 	pet.f = Rules.pet(t)
 	boar.f = Rules.boar(t)
+	_under = 0.0
 	pet.at = Vector3(0, 0, 2.6)
 	boar.at = Vector3(0, 0, -2.0)
 	boar.face = PI
@@ -434,7 +436,7 @@ func _land(s: Half, got: Dictionary) -> void:
 		"worked": was > 0.0})
 	if broke != "":
 		if foe == boar:
-			foe.f.hp = maxf(0.0, foe.f.hp - t.break_dmg)
+			foe.f.lose(t.break_dmg)
 		freeze = t.freeze_break
 		foe.b.show_break(broke)
 		say("broke", {"who": foe.who, "part": broke, "at": got.at, "words": Rules.said(foe.f, broke)})
@@ -505,6 +507,8 @@ func step(dt: float) -> void:
 	for s: Half in [pet, boar]:
 		s.at += s.push * dt * 5.0
 		s.push = s.push.move_toward(Vector3.ZERO, dt * (3.0 + s.push.length() * 6.0))
+	# A charge comes in low: its head goes under yours before the bodies stop each other, and backs out again after.
+	_under = 0.30 if boar.move == "charge" and boar.phase == "live" else move_toward(_under, 0.0, dt * 0.9)
 	_apart()
 	for s: Half in [pet, boar]:
 		var r := _flat(s.at)
@@ -543,7 +547,7 @@ func _apart() -> void:
 				var c: Vector3 = boar.at + boar.fwd() * x[0] * t.boar_size
 				var p: Vector3 = pet.at + pet.fwd() * y[0]
 				var d := _flat(p - c)
-				var need: float = x[1] * t.boar_size + y[1]
+				var need: float = x[1] * t.boar_size + y[1] - _under
 				if d.length() < need:
 					var out := (d.normalized() if d.length() > 0.01 else boar.fwd()) * (need - d.length())
 					pet.at += _flat(out) * 0.85

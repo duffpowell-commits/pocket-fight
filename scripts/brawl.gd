@@ -16,6 +16,8 @@ const ClearNote = preload("res://scripts/clear_note.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
+## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
+const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
 const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0]}
@@ -765,7 +767,9 @@ func _tell_save() -> void:
 
 ## What the pause card says about the save. "Saved." only once it would survive the app or the tab being killed.
 func save_words() -> String:
-	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
+	if save_failed:
+		return CANT_SAVE
+	return OVER_WORDS[Kept.clear_state()] if sim.over != "" else SAVE_WORDS[kept.state()]
 
 
 func resume() -> void:

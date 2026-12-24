@@ -27,6 +27,16 @@ var fur_len := 0.16:
 			m.set_shader_parameter("fur_len", v)
 var tail_swing := 0.35
 
+## The owl's wings are their own part, on or off whatever the face or coat is (Duff, Dec 23 2026).
+@export var wings_on := true:
+	set(v):
+		wings_on = v
+		for w in _wings:
+			w.visible = v
+var wing_open := 0.0             # 0 folded on the ribs, 1 raised and spread; ease toward it with spread()
+var _spread := 0.0
+var _wings: Array[MeshInstance3D] = []
+
 ## A move on top of the walk, as plain numbers, all 0 at rest (beast.gd blends these). Angles in radians,
 ## lengths in metres, forward is -z, a positive tilt lifts the nose.
 ##   body    the trunk moves by this much while the feet stay put      pitch, yaw, roll   the whole trunk turns
@@ -82,11 +92,60 @@ func _ready() -> void:
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
 	set_shells(shells_for_tier())
+	_add_wings()
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
 	_pose(0.0)
 
+
+func _add_wings() -> void:
+	var path := folder + "/wings.res"
+	if not ResourceLoader.exists(path):
+		return
+	var part = load(path)
+	var at := BoneAttachment3D.new()
+	at.name = "Wings"
+	skeleton.add_child(at)
+	at.bone_name = part.bone
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(folder + "/wings_color.png")
+	m.vertex_color_use_as_albedo = true         # small feathers wear the coat they grow from
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.85
+	m.metallic_specular = 0.2
+	for mesh in part.meshes:
+		var w := MeshInstance3D.new()
+		w.mesh = mesh
+		w.material_override = m
+		w.visible = wings_on
+		w.extra_cull_margin = 1.0
+		at.add_child(w)
+		_wings.append(w)
+	set_wing(0.0)
+
+
+## 0 folded, 1 open. Two blend shapes carry it (half, open), so feathers keep their length on the way.
+func set_wing(v: float) -> void:
+	wing_open = clampf(v, 0.0, 1.0)
+	for w in _wings:
+		w.set_blend_shape_value(0, 1.0 - absf(wing_open * 2.0 - 1.0))
+		w.set_blend_shape_value(1, maxf(0.0, wing_open * 2.0 - 1.0))
+
+
+## Open or fold over about a third of a second.
+func spread(on: bool) -> void:
+	_spread = 1.0 if on else 0.0
+
+
+## How much fur to draw: OFF paints the hair on the skin and draws nothing extra, for phones that struggle.
+const FUR_NAMES := ["OFF", "LIGHT", "FULL"]
+
+
+## FULL is whatever the graphics setting already draws (10 or 16 layers), so turning fur on never costs a mid phone more.
+func set_fur(level: int) -> void:
+	set_shells([0, 6, maxi(10, shells_for_tier())][clampi(level, 0, 2)])
 
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
 func _notification(what: int) -> void:
@@ -120,6 +179,7 @@ func set_shells(n: int) -> void:
 				sm.shader = SKIN
 				sm.set_shader_parameter("color_tex", col)
 				sm.set_shader_parameter("coat_tex", coat)
+				sm.set_shader_parameter("root_shade", 1.0 if n > 0 else 0.0)
 				var last: Material = sm
 				for k in n:
 					var f := ShaderMaterial.new()
@@ -141,7 +201,7 @@ func set_shells(n: int) -> void:
 				st.metallic_specular = 0.3
 				if nm == "eye":
 					st.emission_enabled = true
-					st.emission = Color(0.05, 0.05, 0.03)
+					st.emission = Color(0.02, 0.018, 0.01)
 				if nm == "whiskers":
 					st.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m = st
@@ -167,6 +227,8 @@ func walking() -> bool:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
+	if not is_equal_approx(wing_open, _spread):
+		set_wing(move_toward(wing_open, _spread, dt * 3.2))
 	var want := 0.0
 	var turn := 0.0
 	if _goal != null:
@@ -314,7 +376,7 @@ func _leg(l: String, g: float) -> void:
 	if ch3("splay").x != 0.0:                                 # feet apart: a braced, wide stance
 		foot.x += signf(ft.x) * ch3("splay").x
 	var fold := curl * g * (0.75 if l[0] == "F" else 0.55)
-	var hock := foot + _rx(ho - ft, -fold if l[0] == "F" else fold * 0.6)
+	var hock := foot + _rx(ho - ft, -fold if l[0] == "F" else -fold * 0.55)
 	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_ix[l + "0"]))
 	var top := par * (j - (_rest["chest" if l[0] == "F" else "hips"] as Vector3))
 	var a := _yz(kn - j).length()
@@ -330,7 +392,7 @@ func _leg(l: String, g: float) -> void:
 	skeleton.set_bone_pose_rotation(_ix[l + "0"], base * _q(a0))
 	skeleton.set_bone_pose_rotation(_ix[l + "1"], _q(a1 - a0))
 	skeleton.set_bone_pose_rotation(_ix[l + "2"], _q(a2 - a1))
-	skeleton.set_bone_pose_rotation(_ix[l + "3"], _q(curl * g * 0.5 - a2))
+	skeleton.set_bone_pose_rotation(_ix[l + "3"], _q(curl * g * -0.35 - a2))
 
 
 static func _yz(v: Vector3) -> Vector2:
