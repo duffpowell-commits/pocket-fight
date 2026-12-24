@@ -764,6 +764,7 @@ func test_brawl_boar_warns_and_dodge_works() -> void:
 			s.begin(s.boar, m)
 			var warned := false
 			var hit := false
+			var stood: Vector3 = s.pet.at
 			for i in 200:
 				if dodge and s.boar.phase == "tell" and s.boar.left < 0.10:
 					s.stick = Vector2(1, 0)
@@ -771,11 +772,33 @@ func test_brawl_boar_warns_and_dodge_works() -> void:
 				s.step(TICK)
 				for e: Dictionary in s.events:
 					warned = warned or (e.kind == "tell" and e.who == "boar")
-					hit = hit or (e.kind == "hit" and e.who == "boar")
+					if e.kind == "hit" and e.who == "boar" and not hit:
+						hit = true
+						check(m == "shove" or s.pet.at.distance_to(stood) < 0.25, "%s hurts when it touches you, not after pushing you %.2f m" % [m, s.pet.at.distance_to(stood)])
 				s.events.clear()
 			s.stick = Vector2.ZERO
 			check(warned, m + " is announced")
 			check(hit == not dodge, "%s %s when you %s" % [m, "hit" if hit else "missed", "dodge" if dodge else "stand there"])
+	s.free()
+
+
+## An animal with wings uses them where you can see it: out in the dive, folded on the ground.
+func test_brawl_wings_open_in_the_dive() -> void:
+	var s := _brawl()
+	s._pause = 99.0
+	s.boar.at = Vector3(0, 0, -1.6)
+	s.pet.at = Vector3(0, 0, 1.6)
+	s.step(TICK)
+	check(not s.pet.b._wings.is_empty() and s.pet.b.wing_open == 0.0, "folded while it stands")
+	s.press("dive")
+	var most := 0.0
+	for i in 90:
+		s.step(TICK)
+		most = maxf(most, s.pet.b.wing_open)
+	check(most > 0.95, "wide open in the dive, %.2f" % most)
+	for i in 90:
+		s.step(TICK)
+	check(s.pet.b.wing_open == 0.0, "and folded again")
 	s.free()
 
 

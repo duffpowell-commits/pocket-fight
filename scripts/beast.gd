@@ -34,10 +34,10 @@ const SNAP := {"tell": 13.0, "live": 42.0, "rest": 8.0}
 
 ## Where you can be hit: part -> balls on bones [bone, offset, radius]. "" is the trunk.
 const PET_BALLS := {
-	"neck": [["neck2", Vector3(0, 0, -0.02), 0.15], ["head", Vector3(0, 0.02, -0.12), 0.17]],
-	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13]],
-	"legs": [["HL1", Vector3(0, 0, 0.04), 0.15], ["HR1", Vector3(0, 0, 0.04), 0.15]],
-	"": [["chest", Vector3(0, -0.02, 0), 0.22], ["mid", Vector3(0, 0, 0), 0.20], ["hips", Vector3(0, 0, 0), 0.20]],
+	"neck": [["neck2", Vector3(0, 0, -0.02), 0.15], ["head", Vector3(0, 0.02, -0.12), 0.17], ["head", Vector3(0, -0.04, -0.28), 0.12]],
+	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13], ["FL1", Vector3(0, -0.04, 0), 0.13], ["FR1", Vector3(0, -0.04, 0), 0.13]],
+	"legs": [["HL1", Vector3(0, -0.02, 0.06), 0.16], ["HR1", Vector3(0, -0.02, 0.06), 0.16], ["HL2", Vector3(0, -0.06, -0.02), 0.13], ["HR2", Vector3(0, -0.06, -0.02), 0.13]],
+	"": [["chest", Vector3(0, 0, 0), 0.24], ["mid", Vector3(0, 0, 0), 0.24], ["hips", Vector3(0, 0, 0), 0.22]],
 }
 const BOAR_BALLS := {
 	"tusks": [["head", Vector3(0.13, -0.24, -0.42), 0.13], ["head", Vector3(-0.13, -0.24, -0.42), 0.13]],
@@ -55,7 +55,8 @@ const WEAPONS := {
 	"dive": [["FL3", Vector3(0, 0, 0), 0.20], ["FR3", Vector3(0, 0, 0), 0.20]],
 	"shove": [["head", Vector3(0, 0, -0.10), 0.26], ["chest", Vector3(0, 0, -0.15), 0.30]],
 	"hook": [["head", Vector3(0, 0, -0.12), 0.24], ["chest", Vector3(0, -0.05, -0.25), 0.26], ["head", Vector3(0.12, -0.16, -0.44), 0.20], ["head", Vector3(-0.12, -0.16, -0.44), 0.20]],
-	"charge": [["head", Vector3(0, -0.12, -0.30), 0.28], ["chest", Vector3(0, -0.10, -0.15), 0.32]],
+	"charge": [["head", Vector3(0, -0.12, -0.30), 0.28], ["chest", Vector3(0, -0.10, -0.15), 0.32],
+		["head", Vector3(0.12, -0.18, -0.46), 0.20], ["head", Vector3(-0.12, -0.18, -0.46), 0.20]],       # the tusks it lowers: they get there first
 }
 var kind := "pet"
 var size := 1.0:
@@ -114,6 +115,8 @@ func drive(dt: float, speed: float, turn: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	for m in _mats:
 		m.set_shader_parameter("flash", flash)
+	if not _wings.is_empty():                    # wings up on the way to the top, out for the drop, folded again after
+		set_wing(move_toward(wing_open, 1.0 if move in ["dive", "win"] and phase != "rest" else 0.0, dt * 5.0))
 	_pose(dt)
 
 

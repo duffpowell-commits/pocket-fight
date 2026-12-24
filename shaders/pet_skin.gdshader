@@ -7,6 +7,7 @@ uniform sampler2D color_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D coat_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // r strand, g scale, ba scale tilt
 uniform vec3 rim_color : source_color = vec3(1.0, 0.86, 0.66);
 uniform float rim = 0.22;
+uniform float root_shade = 1.0;                 // 0 when the fur is off: the skin is what you see, so it isn't in the hair's shade
 
 uniform vec3 raw = vec3(0.0);                   // legs, neck, claws or snout: 1 = broken, the skin there is raw
 uniform float flash = 0.0;                      // a blow just landed
@@ -20,8 +21,8 @@ void fragment() {
 	vec3 c = texture(color_tex, UV).rgb;
 	c = wound(c, UV2, fract(UV.x * 61.0 + UV.y * 97.0) * 0.4 + 0.3);
 	vec4 k = texture(coat_tex, UV);
-	float fur = smoothstep(0.10, 0.45, COLOR.r) * (1.0 - k.g);
-	ALBEDO = c * mix(0.94, 0.66, fur);          // hair roots sit in their own shade
+	float fur = smoothstep(0.06, 0.32, COLOR.r) * (1.0 - k.g);
+	ALBEDO = c * mix(0.94, mix(1.0, 0.66, root_shade), fur);          // hair roots sit in their own shade
 	vec3 n = normalize(NORMAL + TANGENT * (k.b - 0.5) * 2.6 * k.g + BINORMAL * (k.a - 0.5) * 2.6 * k.g);
 	NORMAL = n;
 	ROUGHNESS = mix(0.85, 0.5, k.g);
