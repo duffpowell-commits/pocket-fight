@@ -267,6 +267,29 @@ func _pose(dt: float) -> void:
 	_turn_bone("earR", Vector3(ch("flat") - g * 0.05, 0, sin(_ear * PI * 2.0) * 0.08))
 	for l in LEGS:
 		_leg(l, g)
+	_tail_off_ground()
+
+
+## A long tail in a crouch would go through the ground: lift it from the root until none of it does, and let it lie back down past the bend.
+func _tail_off_ground() -> void:
+	if absf(skeleton.basis.y.y) < 0.8:                # rolled over: there is no such thing as under it
+		return
+	for pass_ in 2:
+		var at: Array[Vector3] = []
+		for i in 8:
+			at.append((skeleton.global_transform * skeleton.get_bone_global_pose(_ix["tail%d" % i])).origin)
+		at.append(at[7] + (at[7] - at[6]) * 1.6)         # the rattle, past the last joint
+		var up := 0.0
+		for i in range(1, 9):
+			var far := Vector2(at[i].x - at[0].x, at[i].z - at[0].z).length()
+			var under := global_position.y + 0.07 * scale.y - at[i].y
+			if under > 0.0:
+				up = maxf(up, atan2(at[i].y + under - at[0].y, far) - atan2(at[i].y - at[0].y, far))
+		if up <= 0.0:
+			return
+		for i in 2:
+			var ix: int = _ix["tail%d" % i]
+			skeleton.set_bone_pose_rotation(ix, skeleton.get_bone_pose_rotation(ix) * Quaternion(Vector3.RIGHT, -minf(up * 0.55, 0.9)))
 
 
 var _aim := Vector2.ZERO
