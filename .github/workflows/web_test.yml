@@ -12,7 +12,7 @@ permissions:
 
 env:
   GODOT_VERSION: 4.8-stable
-  PIN: a992b95ec7af304a336a8236b1da10ee5d77a9d5
+  PIN: 04a88584ba1f21eae5b16e32f8186d92535b693b
 
 jobs:
   web:
@@ -42,7 +42,7 @@ jobs:
           cat ../kit/tools/web_test/preset.cfg >> export_presets.cfg
           test "$(git status --porcelain)" = " M export_presets.cfg"
           echo "${PIN::7} $(date -u +%Y-%m-%d) web test" > build.txt
-          echo 17 > build_code.txt
+          echo 18 > build_code.txt
           echo "$GITHUB_REPOSITORY" > repo.txt
           timeout 300 godot --headless --path . --import || true
           mkdir -p build/web
@@ -55,3 +55,11 @@ jobs:
           name: web-${{ env.PIN }}
           path: game/build/web
           retention-days: 30
+      - name: Save check on these exact files
+        # Plays them by touch, kills the browser and looks at what it kept (tools/web_save_check.mjs).
+        run: |
+          mkdir check && cd check && npm init -y >/dev/null && npm i playwright@1.66.1 @sparticuz/chromium@131.0.1 >/dev/null
+          cp ../game/tools/web_save_check.mjs .
+          (cd ../game/build/web && python3 -m http.server 8123 >/dev/null 2>&1 &)
+          sleep 2
+          for w in kept restart; do timeout 300 node web_save_check.mjs $w http://localhost:8123/index.html; done
