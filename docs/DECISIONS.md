@@ -22,6 +22,8 @@
 - **Vig's play test of a992b95 in a browser:** START OVER while the browser was still copying a save made that copy fail,
   because the file had been removed. In a browser an ended save is now emptied, not removed. The pause card says Saving...
   until the browser's own storage has the save, then Saved. Autosave counts real seconds now; on a slow phone it ran late.
+- **Vig's review of 04a8858:** a save that can't be emptied stays, and the card says so; it is never removed instead. The card
+  gives up on a browser after 20 seconds by the clock, and nothing late changes that answer. Autosave goes by the clock too.
 - **Not done here:** AGENTS.md and `standards/` still say Godot 4.7. Rule files need their own pull request and Duff's label.
 
 ## 2026-12-22: blend animals into one pet

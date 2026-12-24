@@ -34,7 +34,8 @@ var sim: Sim
 var pad: Pad
 var cam: Camera3D
 var paused := false
-var _since_save := 0.0
+var _saved_ms := 0                  # the clock at the last try to save
+var _begun := 0                     # fights started in this scene
 var kept := Kept.new()
 var _save_line: Label
 var save_failed := false           # the last try to save didn't work
@@ -111,30 +112,45 @@ static func saved_fight() -> Dictionary:
 	return d.get("fight") if d.get("fight") is Dictionary else {}
 
 
-static func forget_fight() -> void:
+static func forget_fight() -> bool:
 	var s := Store.new()
 	s.path = save_path
-	s.clear()
+	var ok := s.clear()
 	s.free()
+	return ok
+
+
+## The same from inside a fight: it knows whether that worked, and the browser is asked until the old fight is really gone.
+func _forget() -> bool:
+	var had := FileAccess.file_exists(save_path)
+	var ok := forget_fight()
+	if had and ok:
+		kept.ask(save_path, "")
+	elif ok:
+		kept.rest()
+	_note(ok)
+	return ok
+
+
+func _note(ok: bool) -> void:
+	if not ok and not save_failed:
+		get_node("/root/Telemetry").event("save_failed", {"where": "boar_fight"})
+	save_failed = not ok
 
 
 ## Save the fight as it stands. Nothing to save once it's over. False if it couldn't be saved: the last good save
 ## stays, the pause card says so, and the next try comes in three seconds.
 func checkpoint() -> bool:
-	_since_save = 0.0
+	_saved_ms = Time.get_ticks_msec()
 	if sim.over != "":
-		save_failed = false
-		forget_fight()
-		return true
+		return _forget()
 	var s := Store.new()
 	s.path = save_path
 	var ok := s.write({"fight": sim.to_dict()})
 	if ok:
 		kept.ask(save_path, s.last_text)
 	s.free()
-	if not ok and not save_failed:
-		get_node("/root/Telemetry").event("save_failed", {"where": "boar_fight"})
-	save_failed = not ok
+	_note(ok)
 	return ok
 
 
@@ -142,7 +158,10 @@ func _begin(from: Dictionary = {}) -> void:
 	_close_sheet()
 	if from.is_empty() or not sim.from_dict(from):
 		sim.reset()
-		forget_fight()
+		_forget()
+	_saved_ms = Time.get_ticks_msec()
+	_begun += 1
+	kept.show("fights", _begun)
 	for b in _bits:
 		b[0].queue_free()
 	_bits.clear()
@@ -309,12 +328,10 @@ func press(move: String) -> void:
 
 
 func _process(dt: float) -> void:
-	_since_save += dt                             # real seconds: a slow phone saves as often as a fast one
 	dt = minf(dt, 0.05)
+	_tell_save()
 	if paused:
 		pad.let_go()
-		if _save_line != null:
-			_save_line.text = save_words()
 		return
 	_t += dt
 	_keep_up()
@@ -331,7 +348,7 @@ func _process(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
-	if _since_save > SAVE_EVERY and sim.over == "":
+	if sim.over == "" and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:      # by the clock: a slow phone saves as often as a fast one
 		checkpoint()
 	_steps(dt)
 	_telegraph()
@@ -522,7 +539,7 @@ func _react(e: Dictionary) -> void:
 		"cant":
 			_sfx("bad", 1.0, -8.0)
 		"over":
-			forget_fight()
+			_forget()
 			_over.call_deferred(e.won)
 
 
@@ -573,6 +590,7 @@ func _card(won: bool, n: Array) -> void:
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
 	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, fur %d." % [roundi(sim.time), n[0], n[1], fps, sim.pet.b.shell_count()], 18, UI.DIM))
+	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
 	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
 	if won:
@@ -593,6 +611,7 @@ func _close_sheet() -> void:
 	UI.close_sheet(_sheet)
 	_sheet = null
 	_save_line = null
+	kept.show("save", "")
 
 
 static func _tally(won: bool) -> Array:
@@ -700,8 +719,7 @@ func pause(title: String = "PAUSED") -> void:
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 640)
 	_sheet.add_child(UI.label(title, 30, UI.ACCENT))
-	_save_line = UI.label(save_words(), 20)
-	_sheet.add_child(_save_line)
+	_add_save_line()
 	_sheet.add_child(UI.button("RESUME", resume, 88))
 	var g := UI.columns()
 	g.add_child(UI.button("START OVER", func():
@@ -715,6 +733,19 @@ func pause(title: String = "PAUSED") -> void:
 			dm.open_tune()))
 	g.add_child(UI.button("TITLE", leave))
 	_sheet.add_child(g)
+
+
+func _add_save_line() -> void:
+	_save_line = UI.label("", 20)
+	_sheet.add_child(_save_line)
+	_tell_save()
+
+
+func _tell_save() -> void:
+	if _save_line == null or _save_line.text == save_words():
+		return
+	_save_line.text = save_words()
+	kept.show("save", _save_line.text)
 
 
 ## What the pause card says about the save. "Saved." only once it would survive the app or the tab being killed.
