@@ -110,7 +110,9 @@ func _add_wings() -> void:
 	skeleton.add_child(at)
 	at.bone_name = part.bone
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(folder + "/wings_color.png")
+	m.albedo_texture = load(folder + "/" + (part.sheet if part.sheet != "" else "wings_color.png"))
+	m.uv1_scale = Vector3(part.room.size.x, part.room.size.y, 1)
+	m.uv1_offset = Vector3(part.room.position.x, part.room.position.y, 0)
 	m.vertex_color_use_as_albedo = true         # small feathers wear the coat they grow from
 	m.vertex_color_is_srgb = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED

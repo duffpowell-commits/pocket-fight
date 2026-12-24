@@ -7,11 +7,14 @@
   added 100 MB to a browser build.
 - **It stands 0.2 m taller**, so the spots you can hit were measured again on its body (`PET_BALLS` in `scripts/beast.gd`).
 - **A charge hurts when it touches you.** The two bodies used to stop each other before the tusks arrived, so the boar pushed a pet
-  that stood still a good two metres first. Its lowered head now goes 0.3 m under yours (`_under` in `scripts/brawl_sim.gd`).
+  that stood still a good two metres first. Its lowered head now goes 0.3 m under yours: head to head only, the bodies never share
+  a spot, not from the side, not crossing, not with the edge of the ring behind you (`charge_under` in the TUNE panel).
 - **Wings open in the dive** and when you win. They stay folded the rest of the time.
 - **No health left is none.** Many small bites could leave the boar 0.00000000000001 health, and it fought on with an empty bar.
 - **The end card talks about clearing the fight**, not keeping it: on a slow browser it used to say the opposite of what mattered.
-- **Budget:** the wings bring a third texture sheet, over the two-sheet budget. Waiting on a frame rate from a real phone.
+- **The wings share the body's texture sheet**, so the pet stays inside its two-sheet budget. They're painted at 556 pixels, not 1024;
+  side by side in the fight they look the same.
+- **A bar shows the last sliver of health.** 0.2 of 270 used to draw as nothing, so the boar fought on with an empty bar.
 
 ## 2026-12-23 (night): a stick let go over a card stays let go
 - Codex's review of c173bed: hold the stick through the last blow, lift it over the result card, tap FIGHT AGAIN, and the

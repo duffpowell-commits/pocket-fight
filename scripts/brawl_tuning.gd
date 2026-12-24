@@ -14,7 +14,7 @@ const TUNE := {
 	"dodge_time": [0.1, 1.0], "dodge_safe": [0.05, 0.9], "dodge_far": [0.5, 5.0], "dodge_wait": [0.0, 2.0], "close_call": [0.0, 0.5], "close_call_slow": [0.0, 1.0],
 	"boar_shove_tell": [0.1, 1.5], "boar_shove_live": [0.05, 0.6], "boar_shove_rest": [0.1, 2.0], "boar_shove_dmg": [1.0, 40.0], "boar_shove_part": [0.0, 40.0], "boar_shove_reach": [0.0, 2.0],
 	"boar_hook_tell": [0.1, 1.5], "boar_hook_live": [0.05, 0.6], "boar_hook_rest": [0.1, 2.0], "boar_hook_dmg": [1.0, 40.0], "boar_hook_part": [0.0, 40.0], "boar_hook_reach": [0.0, 2.0],
-	"boar_charge_tell": [0.2, 2.0], "boar_charge_live": [0.3, 2.0], "boar_charge_rest": [0.1, 3.0], "boar_charge_dmg": [1.0, 40.0], "boar_charge_part": [0.0, 40.0], "boar_charge_reach": [2.0, 14.0], "boar_back_up": [0.0, 4.0],
+	"boar_charge_tell": [0.2, 2.0], "boar_charge_live": [0.3, 2.0], "boar_charge_rest": [0.1, 3.0], "boar_charge_dmg": [1.0, 40.0], "boar_charge_part": [0.0, 40.0], "boar_charge_reach": [2.0, 14.0], "boar_back_up": [0.0, 4.0], "charge_under": [0.0, 0.6], "charge_under_back": [0.2, 4.0],
 	"boar_fling_tell": [0.2, 2.0], "boar_fling_live": [0.1, 1.0], "boar_fling_rest": [0.1, 2.0], "boar_fling_dmg": [1.0, 40.0], "boar_fling_part": [0.0, 40.0], "boar_fling_reach": [1.0, 8.0],
 	"boar_pause": [0.0, 3.0], "boar_temper": [0.0, 1.0], "boar_angry_at": [0.0, 1.0], "boar_angry_speed": [1.0, 2.0],
 	"hurt_time": [0.05, 1.0], "break_stun": [0.2, 4.0], "break_dmg": [0.0, 80.0], "shove_back": [0.0, 4.0],
@@ -89,6 +89,8 @@ var boar_charge_dmg := 17.0
 var boar_charge_part := 11.0
 var boar_charge_reach := 7.5
 var boar_back_up := 1.6          # how far it backs off before it charges
+var charge_under := 0.30         # in a charge its lowered head gets this far under yours, metres: heads only, bodies never...
+var charge_under_back := 0.90    # ...and backs out again this fast, metres a second
 var boar_fling_tell := 0.80
 var boar_fling_live := 0.35
 var boar_fling_rest := 0.70

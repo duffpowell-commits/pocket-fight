@@ -513,9 +513,25 @@ func test_pet_costs_no_more() -> void:
 			tris += (w.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
 		check(tris <= PET_TRIANGLES, "%s has %d triangles, budget %d" % [f[0], tris, PET_TRIANGLES])
 		check(p.skeleton.get_bone_count() <= 32, "%s has %d bones" % [f[0], p.skeleton.get_bone_count()])
-		var t: Texture2D = load(f[1] + "/pet_1_color.png")
-		check(t.get_width() <= 2048, "%s sheet is %d wide" % [f[0], t.get_width()])
+		var sheets := _painted_sheets(p)
+		check(sheets.size() == 2, "%s is painted on two sheets, wings and all: %s" % [f[0], sheets.keys()])
+		for at: String in sheets:
+			check(sheets[at] <= 2048, "%s is %d wide" % [at, sheets[at]])
 		p.free()
+
+
+## Every colour sheet an animal puts on the graphics chip, whichever part of it uses it: path -> width.
+func _painted_sheets(p: Node) -> Dictionary:
+	var out := {}
+	for n: Node in p.find_children("*", "MeshInstance3D", true, false):
+		var mats: Array = [n.material_override]
+		for i in n.mesh.get_surface_count():
+			mats.append(n.get_active_material(i))
+		for m: Variant in mats:
+			var t: Variant = m.albedo_texture if m is BaseMaterial3D else m.get_shader_parameter("color_tex") if m is ShaderMaterial else null
+			if t is Texture2D:
+				out[t.resource_path] = t.get_width()
+	return out
 
 
 ## All four pet buttons sit in one row on the narrowest wide screen: WINGS once ran off the edge (autoplay, Dec 23).
@@ -991,6 +1007,51 @@ func test_brawl_boar_warns_and_dodge_works() -> void:
 			check(warned, m + " is announced")
 			check(hit == not dodge, "%s %s when you %s" % [m, "hit" if hit else "missed", "dodge" if dodge else "stand there"])
 	s.free()
+
+
+## A charge runs you down, it never runs through you: whichever way you move, whichever side it takes you from, and with
+## the edge of the ring at your back. Only its lowered head may be under yours.
+func test_brawl_bodies_never_share_a_spot() -> void:
+	var s := _brawl()
+	for at: Vector3 in [Vector3.ZERO, Vector3(0, 0, 1) * (s.t.ground - 1.0), Vector3(1, 0, 1).normalized() * (s.t.ground - 0.6)]:
+		for side: float in [0.0, 0.8, PI * 0.5, PI]:                                   # which way you face while it comes
+			for push: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)]:
+				s.reset()
+				s._pause = 99.0
+				s.t.pet_turn = 0.0
+				s.pet.at = at
+				s.pet.face = side
+				s.boar.at = at - Vector3(0, 0, 3.0)
+				s.boar.face = PI
+				s.stick = push
+				s.begin(s.boar, "charge")
+				var worst := 0.0
+				var out := 0.0
+				for i in 180:
+					s.pet.f.hp = 100.0
+					s.step(TICK)
+					s.events.clear()
+					out = maxf(out, maxf(s.pet.at.length(), s.boar.at.length()) - s.t.ground)
+					if s.pet.air > 0.12 or s.freeze > 0.0:
+						continue
+					for bi in s.ROOM["boar"].size():
+						for pi in s.ROOM["pet"].size():
+							var b: Vector3 = s.boar.at + s.boar.fwd() * s.ROOM["boar"][bi][0] * s.t.boar_size
+							var p: Vector3 = s.pet.at + s.pet.fwd() * s.ROOM["pet"][pi][0]
+							var deep: float = s.ROOM["boar"][bi][1] * s.t.boar_size + s.ROOM["pet"][pi][1] - b.distance_to(p)
+							worst = maxf(worst, deep - (s.t.charge_under if bi == 0 and pi == 0 else 0.0))
+				check(worst < 0.03, "charged at %s facing %.1f moving %s: %.2f m into each other" % [at.snapped(Vector3.ONE * 0.1), side, push, worst])
+				check(out < 0.001, "and nobody leaves the ring (%.3f m)" % out)
+	s.stick = Vector2.ZERO
+	s.free()
+
+
+## An empty bar means down. The last sliver of health has to show, and none at all has to be none at all.
+func test_brawl_bar_shows_the_last_of_it() -> void:
+	var Brawl := load("res://scripts/brawl.gd")
+	check(Brawl.bar_width(0.2 / 270.0, 420.0) >= 4.0, "0.2 of 270 shows, %.2f px" % Brawl.bar_width(0.2 / 270.0, 420.0))
+	check(Brawl.bar_width(0.0, 420.0) == 0.0 and Brawl.bar_width(-1.0, 420.0) == 0.0, "none is none")
+	check(Brawl.bar_width(0.5, 420.0) == 210.0 and Brawl.bar_width(1.0, 420.0) == 420.0 and Brawl.bar_width(3.0, 420.0) == 420.0, "half is half, all is all")
 
 
 ## An animal with wings uses them where you can see it: out in the dive, folded on the ground.
