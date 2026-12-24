@@ -598,6 +598,7 @@ func _over(won: bool) -> void:
 
 ## What happened, in words: the parts are the point (scope doc: "say which part broke and what that changed").
 func _card(won: bool, n: Array) -> void:
+	pad.let_go()                         # the next fight starts still, even if a thumb never left the glass
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 660)
 	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))

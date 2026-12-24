@@ -986,8 +986,15 @@ func _brawl_checks() -> void:
 		g.sim.events.clear()
 	var secs: float = g.sim.time
 	g.set_process(true)
+	# a thumb still on the stick when the card comes up, and lifted over the card
+	_finger(0, g.pad.home(), "down")
+	_finger(0, g.pad.home() + Vector2(30, -80), "drag")
+	await _frames(2)
+	var holding: bool = g.pad.vec.length() > 0.8 and _find("FIGHT AGAIN") == null
 	await get_tree().create_timer(2.0).timeout
 	await _frames(3)
+	_finger(0, g.pad.home() + Vector2(30, -80), "up")
+	await _frames(2)
 	await _shot("boar_card")
 	var told := broke.filter(func(p): return Rules.BOAR.values().has(p)).all(func(p): return _has_words(Rules.WORDS[p].to_lower()))
 	_check(g.sim.over == "won" and broke.size() >= 2 and told and _find("FIGHT AGAIN") != null,
@@ -996,6 +1003,15 @@ func _brawl_checks() -> void:
 	await _frames(3)
 	_check(g.sim.over == "" and g.sim.boar.f.hp == g.sim.boar.f.max_hp and g.sim.boar.f.broken_parts().is_empty() and _find("FIGHT AGAIN") == null,
 		"AGAIN PASS (one tap and a whole new boar)")
+	var still: bool = g.pad.vec == Vector2.ZERO and g.sim.stick == Vector2.ZERO
+	_finger(2, g.pad.home(), "down")
+	_finger(2, g.pad.home() + Vector2(80, 0), "drag")
+	await _frames(3)
+	var taken: bool = g.pad.vec.x > 0.8 and g.sim.stick != Vector2.ZERO
+	_finger(2, g.pad.home() + Vector2(80, 0), "up")
+	await _frames(3)
+	_check(holding and still and taken and g.pad.vec == Vector2.ZERO,
+		"LET GO PASS (stick held into the card and lifted there: the new fight starts still, and another finger can steer)")
 	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(3)
 	# leave in the middle, hurt: the title offers the same boar back, and it's still hurt

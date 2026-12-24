@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-23 (night): a stick let go over a card stays let go
+- Codex's review of c173bed: hold the stick through the last blow, lift it over the result card, tap FIGHT AGAIN, and the
+  pet walked by itself, with no way for another finger to take the stick. The card swallowed the lift.
+- **Now:** the result card lets go of the stick when it opens, like the pause card did, and the pad counts any touch over
+  an open sheet as letting go, so the dev menu and later sheets can't do it either.
+- Checks: `test_brawl_stick_let_go_over_a_card` and autoplay's `LET GO PASS`, both red on c173bed first.
+
 ## 2026-12-23: widescreen, Godot 4.8 and the boar fight
 - **Duff, Dec 22, 11:53 PM CT:** "Lock it, widescreen" (the full game scope doc). The project is 1280x720, sensor
   landscape, on Godot 4.8. `test_opens_widescreen_on_4_8` and `test_wide_screens_fit` keep it that way.

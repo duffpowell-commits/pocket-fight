@@ -10,6 +10,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Godot 4.8, widescreen (1280x720 base, UI canvas 960x540), GDScript, Compatibility renderer.
 - Title: FIGHT THE BOAR, SPEED TEST (two furred animals, FPS), BLENDED PET (look at the pet), the old monster maker.
 - The pet is `assets/pets/fso_owl` (fox, snake and owl), set in one place: `folder` in `scripts/pet_3d.gd`.
+- Dec 23, night: fixed the stick staying pushed into the next fight when it was let go over the result card (Codex, PR #12).
 - Next: Duff plays the test app. If the fight is fun, the Forest (scope doc, section 6). If not, only the fight gets worked on.
 - PR #11 (scope words in PITCH.md) is joined into this branch, so its words and this fight land together.
 - Kill dates from November have passed; new ones are Duff's call. PR #2 is the first prototype, superseded: Duff closes it.

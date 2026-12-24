@@ -87,7 +87,10 @@ func let_go() -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not is_visible_in_tree() or get_tree().get_nodes_in_group("sheet").size() > 0:
+	if not is_visible_in_tree():
+		return
+	if get_tree().get_nodes_in_group("sheet").size() > 0:
+		let_go()                      # a thumb lifted over a sheet has to count, or the stick stays pushed after it
 		return
 	var inv := get_global_transform_with_canvas().affine_inverse()
 	if e is InputEventScreenTouch:
