@@ -1,0 +1,77 @@
+== fight, seed 3
+LOG start: pet 72 of 72, boar 270 of 270
+LOG   1.0 s  dive   lands from its front          0 degrees, boar 270 -> 259
+LOG   2.1 s  strike lands from its front         -0 degrees, boar 259 -> 252
+LOG   3.0 s  pounce lands from its front         20 degrees, boar 252 -> 244
+LOG   5.4 s  pounce lands from its front         42 degrees, boar 244 -> 236
+LOG   6.9 s  dive   lands from its front         21 degrees, boar 236 -> 225
+LOG   8.5 s  strike lands from its left flank    70 degrees, boar 225 -> 218
+LOG   9.3 s  pounce lands from its front         42 degrees, boar 218 -> 210
+LOG  11.6 s  pounce lands from its front         31 degrees, boar 210 -> 176
+LOG  12.7 s  dive   lands from its front         18 degrees, boar 176 -> 165
+LOG  13.6 s  strike lands from its front          0 degrees, boar 165 -> 158
+LOG  15.1 s  pounce lands from its left flank    65 degrees, boar 158 -> 150
+LOG  16.9 s  dive   lands from its front          3 degrees, boar 150 -> 113
+LOG  18.0 s  strike lands from its front         -0 degrees, boar 113 -> 106
+LOG  18.7 s  bite   lands from its front         -1 degrees, boar 106 -> 103
+LOG  19.1 s  bite   lands from its front          0 degrees, boar 103 -> 101
+LOG  21.4 s  pounce lands from its front         30 degrees, boar 101 -> 93
+LOG  22.6 s  strike lands from its left flank    51 degrees, boar 93 -> 60
+LOG  23.3 s  bite   lands from its left flank    51 degrees, boar 60 -> 57
+LOG  24.1 s  pounce lands from its left flank    62 degrees, boar 57 -> 49
+LOG  25.7 s  bite   lands from its front         34 degrees, boar 49 -> 47
+LOG  26.6 s  pounce lands from its right flank  -60 degrees, boar 47 -> 39
+LOG  27.5 s  bite   lands from its right flank  -82 degrees, boar 39 -> 36
+LOG  28.1 s  strike lands from its front        -31 degrees, boar 36 -> 29
+LOG  29.0 s  bite   lands from its front         17 degrees, boar 29 -> 26
+LOG  29.8 s  pounce lands from its front         10 degrees, boar 26 -> 18
+LOG  30.9 s  bite   lands from its front         47 degrees, boar 18 -> 16
+LOG  31.6 s  strike lands from its front         30 degrees, boar 16 -> 9
+LOG  32.6 s  bite   lands from its left flank    58 degrees, boar 9 -> 6
+LOG  33.4 s  win    lands from its front         12 degrees, boar 6 -> 0
+LOG end after 33.4 s: over 'won', pet 72, boar 0, card ["THE BOAR IS DOWN", "You broke its tusks, so no more HOOK.", "You broke its legs, so no more CHARGE.", "You broke its snout, so no more MUD.", "33 seconds. Fight 1, won 1. 72 FPS, low detail.", "Saved."]
+LOG hits by side: { "dive front": 4, "strike front": 5, "pounce front": 6, "strike left flank": 2, "pounce left flank": 2, "bite front": 5, "bite left flank": 2, "pounce right flank": 1, "bite right flank": 1, "win front": 1 }
+== fight, seed 8
+LOG start: pet 72 of 72, boar 270 of 270
+LOG   1.0 s  dive   lands from its front          0 degrees, boar 270 -> 259
+LOG   2.1 s  strike lands from its front         -0 degrees, boar 259 -> 252
+LOG   3.0 s  pounce lands from its front         20 degrees, boar 252 -> 244
+LOG   4.5 s  the boar's charge takes the pet to 55
+LOG   7.5 s  dive   lands from its front         14 degrees, boar 244 -> 233
+LOG   8.4 s  strike lands from its front         -0 degrees, boar 233 -> 226
+LOG   9.7 s  pounce lands from its left flank    52 degrees, boar 226 -> 218
+LOG  10.2 s  bite   lands from its front         17 degrees, boar 218 -> 215
+LOG  11.7 s  dive   lands from its front         18 degrees, boar 215 -> 204
+LOG  12.6 s  strike lands from its front         -0 degrees, boar 204 -> 197
+LOG  14.0 s  pounce lands from its left flank    55 degrees, boar 197 -> 189
+LOG  14.7 s  strike lands from its front         14 degrees, boar 189 -> 156
+LOG  15.8 s  dive   lands from its front          3 degrees, boar 156 -> 119
+LOG  16.8 s  pounce lands from its front        -39 degrees, boar 119 -> 85
+LOG  17.5 s  strike lands from its right flank  -66 degrees, boar 85 -> 78
+LOG  18.1 s  bite   lands from its right flank  -70 degrees, boar 78 -> 76
+LOG  18.9 s  pounce lands from its front        -23 degrees, boar 76 -> 68
+LOG  19.7 s  strike lands from its front         34 degrees, boar 68 -> 61
+LOG  20.8 s  dive   lands from its front         -0 degrees, boar 61 -> 50
+LOG  20.8 s  the boar's shove takes the pet to 46
+LOG  21.8 s  bite   lands from its front          1 degrees, boar 50 -> 47
+LOG  22.9 s  bite   lands from its front         37 degrees, boar 47 -> 45
+LOG  23.6 s  strike lands from its front         32 degrees, boar 45 -> 38
+LOG  24.6 s  bite   lands from its left flank    64 degrees, boar 38 -> 35
+LOG  25.4 s  pounce lands from its front         11 degrees, boar 35 -> 27
+LOG  26.4 s  bite   lands from its left flank   104 degrees, boar 27 -> 24
+LOG  27.0 s  strike lands from its left flank    61 degrees, boar 24 -> 17
+LOG  28.2 s  bite   lands from its left flank    79 degrees, boar 17 -> 15
+LOG  29.1 s  pounce lands from its left flank    53 degrees, boar 15 -> 7
+LOG  29.9 s  bite   lands from its left flank    60 degrees, boar 7 -> 4
+LOG  30.6 s  win    lands from its front         32 degrees, boar 4 -> 0
+LOG end after 30.6 s: over 'won', pet 46, boar 0, card ["THE BOAR IS DOWN", "You broke its tusks, so no more HOOK.", "You broke its legs, so no more CHARGE.", "You broke its snout, so no more MUD.", "31 seconds. Fight 1, won 1. 74 FPS, low detail.", "Saved."]
+LOG hits by side: { "dive front": 5, "strike front": 6, "pounce front": 4, "pounce left flank": 3, "bite front": 3, "strike right flank": 1, "bite right flank": 1, "bite left flank": 4, "strike left flank": 1, "win front": 1 }
+== roll
+LOG charge hit after 71 frames, hp 72 -> 55, state bowled
+LOG down for 57 frames, turned 360 degrees, 0.22 m up
+LOG up again: idle true spin (0.0, 0.0, 0.0) air 0.00
+== throw
+LOG paused with the pet 0.54 m up, 0.54 m after 60 more frames, hp 59
+LOG resumed: idle true air 0.00 spin (0.0, 0.0, 0.0)
+LOG paused with the pet 0.54 m up, 0.54 m after 60 more frames, hp 59
+LOG started over: camera the same as a fresh fight true, spin (0.0, 0.0, 0.0), air 0.00, flash 0.00, hp 72 of 72, boar 270 of 270
