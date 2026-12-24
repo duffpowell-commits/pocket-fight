@@ -128,6 +128,22 @@ func test_title_knows_your_animal() -> void:
 	_no_pet()
 
 
+## The pet on the interview's screens is all there: once only its horns and claws showed, because its skin lost what its paint reads.
+func test_grown_pet_shows_on_every_screen() -> void:
+	var r: Dictionary = MyPet.Recipe.fresh(["rhino", "shark", "wolf"], "rhino", "rhino")
+	var d := MyPet.MadePet.data(MyPet.Maker.build(r, 2.6))
+	for make: Callable in [func() -> Node: return Pet.new(), func() -> Node: return load("res://scripts/beast.gd").new()]:
+		var p: Node = make.call()
+		p.made = d
+		root.add_child(p)
+		for i in d.mesh.get_surface_count():
+			var nm: String = d.mesh.surface_get_name(i)
+			check(p.body.mesh.surface_get_format(i) == d.mesh.surface_get_format(i), "%s keeps all it was grown with" % nm)
+			var m := p.body.get_surface_override_material(i) as ShaderMaterial
+			check(m != null and (m.shader != null or nm == "marks"), "%s is painted" % nm)
+		p.free()
+
+
 ## Your animal's own screen: its name, its colors and its moves can change, and are kept. Its body can't.
 func test_your_animals_screen() -> void:
 	const Recipe = MyPet.Recipe
@@ -143,6 +159,14 @@ func test_your_animals_screen() -> void:
 	m._change(Recipe.toggle(m.pet, "owl"))
 	m._change(Recipe.toggle(m.pet, "bear"))
 	m.colors()
+	await process_frame
+	await process_frame
+	for b: Button in m.find_children("*", "Button", true, false):
+		var wide := 0.0
+		for line in b.text.split("\n"):
+			wide = maxf(wide, b.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x)
+		var pad := b.get_theme_stylebox("normal").get_minimum_size().x
+		check(wide + pad <= b.size.x + 1.0, "the whole word shows on %s: %.0f in %.0f" % [b.text.replace("\n", " "), wide + pad, b.size.x])
 	m._change(Recipe.paint(m.pet, "all", 0, "Blue"))
 	m.back()
 	check(m.page == "mine", "BACK from the colors comes back here")

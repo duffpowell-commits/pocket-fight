@@ -216,7 +216,7 @@ func colors() -> void:
 	var y := _color_scroll(); _clear("colors"); _corner("BACK", back); var can := Recipe.targets(pet); var now := Recipe.Maker.colors_of(pet)
 	if not _whose in can: _whose = "all"
 	if _slot >= Recipe.slots(_whose): _slot = 0
-	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(5 if can.size() == 5 else 4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); var v := _list(); v.add_child(bar)
+	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); var v := _list(); v.add_child(bar)
 	for t: String in can:
 		var b := UI.button(WHOSE[t] + (" •" if pet.colors.has(t) else ""), func(): _whose = t; colors()); b.name = "W_" + t; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.clip_text = true
 		if t == _whose: b.add_theme_color_override("font_color", UI.ACCENT)

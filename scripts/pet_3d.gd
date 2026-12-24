@@ -144,7 +144,7 @@ func _notification(what: int) -> void:
 
 
 func _prepare(m: ArrayMesh) -> ArrayMesh:
-	return Look.with_rest(m)         # beast.gd adds a wound map
+	return m if made != null else Look.with_rest(m)         # a grown pet's skin already remembers its rest. beast.gd adds a wound map
 
 
 ## The graphics setting picks how much is drawn: LOW, MEDIUM or FULL.
