@@ -12,6 +12,7 @@ extends Control
 ## body, its legs and its head read as a single silhouette.
 
 const Monster = preload("res://scripts/monster.gd")
+const Look = preload("res://scripts/look.gd")
 const INK := Color("1b2028")
 const OUT := 3.5                      # outline thickness in monster units
 
@@ -19,6 +20,8 @@ var design: Dictionary = Monster.fresh():
 	set(v):
 		design = Monster.clean(v)
 		queue_redraw()
+var creation_look := false       # only the NEW MONSTER creator opts in; legacy fight is untouched
+var _coat := "fur"
 var flip := false
 var stage := true                     # soft spotlight disc behind the monster
 var fit := 1.0                        # extra zoom, 1.0 = fills about 60% of the control's height
@@ -62,16 +65,16 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- queue + outline
 
-func _ell(c: Vector2, rx: float, ry: float, col: Color, rot: float = 0.0) -> void:
-	_q.append(["e", c, Vector2(rx, ry), rot, col])
+func _ell(c: Vector2, rx: float, ry: float, col: Color, rot: float = 0.0, material := "") -> void:
+	_q.append(["e", c, Vector2(rx, ry), rot, col, _coat if material == "" else material])
 
 
-func _cap(a: Vector2, b: Vector2, w: float, col: Color) -> void:
-	_q.append(["c", a, b, w, col])
+func _cap(a: Vector2, b: Vector2, w: float, col: Color, material := "") -> void:
+	_q.append(["c", a, b, w, col, _coat if material == "" else material])
 
 
-func _poly(pts: PackedVector2Array, col: Color) -> void:
-	_q.append(["p", pts, col])
+func _poly(pts: PackedVector2Array, col: Color, material := "") -> void:
+	_q.append(["p", pts, col, _coat if material == "" else material])
 
 
 func _ell_pts(c: Vector2, r: Vector2, rot: float) -> PackedVector2Array:
@@ -82,20 +85,27 @@ func _ell_pts(c: Vector2, r: Vector2, rot: float) -> PackedVector2Array:
 
 
 func _flush() -> void:
+	var pen := Look.INK_2D if creation_look else INK
 	for s in _q:
 		match s[0]:
 			"e":
-				draw_colored_polygon(_ell_pts(s[1], s[2] + Vector2(OUT, OUT), s[3]), INK)
+				draw_colored_polygon(_ell_pts(s[1], s[2] + Vector2(OUT, OUT), s[3]), pen)
 			"c":
-				draw_line(s[1], s[2], INK, s[3] + OUT * 2.0)
-				draw_circle(s[1], s[3] * 0.5 + OUT, INK)
-				draw_circle(s[2], s[3] * 0.5 + OUT, INK)
+				draw_line(s[1], s[2], pen, s[3] + OUT * 2.0)
+				draw_circle(s[1], s[3] * 0.5 + OUT, pen)
+				draw_circle(s[2], s[3] * 0.5 + OUT, pen)
 			"p":
 				var pts: PackedVector2Array = s[1]      # edge by edge with round corners: no miter spikes
 				for i in pts.size():
-					draw_line(pts[i], pts[(i + 1) % pts.size()], INK, OUT * 2.0)
-					draw_circle(pts[i], OUT, INK)
+					draw_line(pts[i], pts[(i + 1) % pts.size()], pen, OUT * 2.0)
+					draw_circle(pts[i], OUT, pen)
 	for s in _q:
+		if creation_look:
+			match s[0]:
+				"e": Look.coat_shape_2d(self, _ell_pts(s[1], s[2], s[3]), s[4], s[5])
+				"c": Look.coat_shape_2d(self, Look.capsule_2d(s[1], s[2], s[3]), s[4], s[5])
+				"p": Look.coat_shape_2d(self, s[1], s[2], s[3])
+			continue
 		match s[0]:
 			"e":
 				draw_colored_polygon(_ell_pts(s[1], s[2], s[3]), s[4])
@@ -112,18 +122,17 @@ func _flush() -> void:
 
 func _draw() -> void:
 	var d := design
+	_coat = Look.coat_2d(d["body"])
 	var main: Color = Monster.COLORS[d["color"]]
 	var acc: Color = Monster.COLORS[d["accent"]]
 	var dark := main.darkened(0.28)
 	var lite := main.lightened(0.22)
 	var ground := Vector2(size.x * 0.5, size.y * 0.86)
 	var base := minf(size.x, size.y) / 250.0 * fit
+	if creation_look:
+		ground = Vector2(size.x * 0.5, size.y * 0.76)
+		base = minf(size.x / 285.0, size.y / 250.0) * fit
 	var k := base * lerpf(0.72, 1.18, d["size"])
-
-	if stage:
-		draw_set_transform(ground, 0.0, Vector2(base, base))
-		draw_circle(Vector2(0, -70), 118.0, Color("223040"))
-		draw_colored_polygon(_ell_pts(Vector2(0, 4), Vector2(104, 20), 0.0), Color("2c3e52"))
 
 	# --- proportions
 	var dims: Array = {"Round": [46.0, 42.0, 18.0, 26.0, Vector2(30, -16)],
@@ -135,6 +144,35 @@ func _draw() -> void:
 	var leg: float = dims[2] * lerpf(0.25, 1.75, d["legs"])
 	var hr: float = dims[3] * lerpf(0.74, 1.32, d["head"])
 	var head_off: Vector2 = dims[4] * Vector2(lerpf(0.9, 1.15, d["chub"]), 1.0)
+
+	if creation_look:
+		# Frame the standing silhouette rather than anchoring every design's feet
+		# to the very bottom. Its own size slider still determines relative scale.
+		var left := -rx
+		if d["tail"] != "None":
+			left = minf(left, -rx * 0.82 - float({"Paddle": 70, "Whip": 57, "Puff": 43, "Club": 61}[d["tail"]]))
+		if d["back"] == "Wings":
+			left = minf(left, -rx * 0.1 - 60.0)
+		var face_extent := 1.82 if d["snout"] == "Long" else (1.25 if d["snout"] == "Snout" else 1.0)
+		var right := maxf(rx, head_off.x + hr * face_extent)
+		var body_y := -(leg + ry * 0.82)
+		var top := minf(body_y - ry - (22.0 if d["back"] == "Spikes" else 0.0), body_y + head_off.y - hr * 1.15)
+		if d["top"] in ["Horns", "Antenna"] or d["ears"] == "Long":
+			top = minf(top, body_y + head_off.y - hr * 2.1)
+		if d["back"] == "Wings":
+			top = minf(top, body_y - ry * 0.55 - 55.0)
+		k = minf(k, minf(size.x * 0.89 / maxf(right - left, 1.0), size.y * 0.79 / maxf(8.0 - top, 1.0)))
+		ground = Vector2(size.x * 0.5 - (left + right) * k * 0.5, size.y * 0.5 - (top + 8.0) * k * 0.5)
+	if stage:
+		if creation_look:
+			draw_set_transform(size * 0.5, 0.0, Vector2(base, base))
+			draw_circle(Vector2.ZERO, 118.0, Color("223040"))
+			draw_set_transform(ground, 0.0, Vector2(base, base))
+			draw_colored_polygon(_ell_pts(Vector2(0, 4), Vector2(minf(104.0, (rx + 35.0) * k / maxf(base, 0.001)), 18), 0.0), Color("2c3e52"))
+		else:
+			draw_set_transform(ground, 0.0, Vector2(base, base))
+			draw_circle(Vector2(0, -70), 118.0, Color("223040"))
+			draw_colored_polygon(_ell_pts(Vector2(0, 4), Vector2(104, 20), 0.0), Color("2c3e52"))
 
 	# --- animation
 	var speed: float = {"Bold": 3.4, "Shy": 2.2, "Goofy": 5.0, "Grumpy": 2.6}[d["mood"]]
@@ -199,37 +237,39 @@ func _draw() -> void:
 		_cap(Vector2(-hip + 9, bc.y + ry * 0.5), Vector2(-hip + 9, foot_y - 2), leg_w, dark.darkened(0.2))
 		_cap(Vector2(hip + 9, bc.y + ry * 0.5), Vector2(hip + 9, foot_y - 2), leg_w, dark.darkened(0.2))
 	var tail_root := bc + Vector2(-rx * 0.82, ry * 0.1)
+	var club_tip := Vector2.ZERO
 	match d["tail"]:
 		"Paddle":
 			var tip := tail_root + Vector2(-40, -6).rotated(-tail_swing)
-			_cap(tail_root, tip, 13, main)
-			_ell(tip + Vector2(-10, 0).rotated(-tail_swing), 19, 13, dark, -tail_swing)
+			_cap(tail_root, tip, 13, main, "scale")
+			_ell(tip + Vector2(-10, 0).rotated(-tail_swing), 19, 13, dark, -tail_swing, "scale")
 		"Whip":
 			var p1 := tail_root + Vector2(-26, -8).rotated(-tail_swing)
 			var p2 := p1 + Vector2(-20, -18).rotated(-tail_swing * 1.6)
 			var p3 := p2 + Vector2(-6, -22).rotated(-tail_swing * 2.2)
-			_cap(tail_root, p1, 9, main)
-			_cap(p1, p2, 8, main)
-			_cap(p2, p3, 7, main)
+			_cap(tail_root, p1, 9, main, "scale")
+			_cap(p1, p2, 8, main, "scale")
+			_cap(p2, p3, 7, main, "scale")
 		"Puff":
 			var tip2 := tail_root + Vector2(-18, -12).rotated(-tail_swing)
-			_cap(tail_root, tip2, 9, main)
-			_ell(tip2 + Vector2(-8, -6), 17, 17, acc)
+			_cap(tail_root, tip2, 9, main, "fur")
+			_ell(tip2 + Vector2(-8, -6), 17, 17, acc, 0.0, "fur")
 		"Club":
 			var tip3 := tail_root + Vector2(-36, -14).rotated(-tail_swing)
-			_cap(tail_root, tip3, 11, main)
+			club_tip = tip3
+			_cap(tail_root, tip3, 11, main, "scale")
 			for i in 5:
 				var a := PI * 0.5 + TAU * i / 5.0
 				_poly(PackedVector2Array([tip3 + Vector2.from_angle(a - 0.4) * 12.0,
-					tip3 + Vector2.from_angle(a) * 25.0, tip3 + Vector2.from_angle(a + 0.4) * 12.0]), acc)
-			_ell(tip3, 14, 14, dark)
+					tip3 + Vector2.from_angle(a) * 25.0, tip3 + Vector2.from_angle(a + 0.4) * 12.0]), acc, "horn")
+			_ell(tip3, 14, 14, dark, 0.0, "scale")
 	if d["back"] == "Spikes":
 		for i in 4:
 			var a2 := -PI * 0.5 - 0.95 + 0.48 * i
 			var on := bc + Vector2(cos(a2) * rx, sin(a2) * ry) * 0.92
 			var out := Vector2(cos(a2) * rx, sin(a2) * ry).normalized()
 			var side := out.orthogonal() * 9.0
-			_poly(PackedVector2Array([on - side, on + out * 22.0, on + side]), acc)
+			_poly(PackedVector2Array([on - side, on + out * 22.0, on + side]), acc, "horn")
 	# --- body + near legs
 	_ell(bc, rx, ry, main)
 	if d["legs"] > 0.02:
@@ -262,21 +302,21 @@ func _draw() -> void:
 			_ell(e2 + Vector2(hr * 0.05, -hr * 0.55), hr * 0.22, hr * 0.8, main, 0.12 + tilt)
 		"Fins":
 			_poly(PackedVector2Array([hc + Vector2(-hr * 0.75, -hr * 0.3), hc + Vector2(-hr * 0.55, -hr * 1.5),
-				hc + Vector2(hr * 0.35, -hr * 0.8)]), acc)
+				hc + Vector2(hr * 0.35, -hr * 0.8)]), acc, "scale")
 	if d["top"] == "Horns":
 		for e in [crown1, crown2]:
 			_poly(PackedVector2Array([e + Vector2(-hr * 0.2, hr * 0.25), e + Vector2(-hr * 0.42, -hr * 0.45),
-				e + Vector2(-hr * 0.12, -hr * 0.82), e + Vector2(hr * 0.2, hr * 0.25)]), Color("efe6cf"))
+				e + Vector2(-hr * 0.12, -hr * 0.82), e + Vector2(hr * 0.2, hr * 0.25)]), Color("efe6cf").lerp(main, 0.18) if creation_look else Color("efe6cf"), "horn")
 	if d["top"] == "Mane":
 		for i in 6:
 			var a3 := -PI * 0.5 - 1.5 + 0.42 * i
-			_ell(hc + Vector2(cos(a3), sin(a3)) * hr * 0.98, hr * 0.3, hr * 0.3, acc)
+			_ell(hc + Vector2(cos(a3), sin(a3)) * hr * 0.98, hr * 0.3, hr * 0.3, acc, 0.0, "fur")
 	if d["top"] == "Antenna":
 		for sx in [-0.35, 0.3]:
 			var root := hc + Vector2(hr * sx, -hr * 0.8)
 			var tipa: Vector2 = root + Vector2(hr * (sx + 0.15) * 0.9, -hr * 0.85).rotated(tilt + breathe * 0.06)
-			_cap(root, tipa, 3.0, dark)
-			_ell(tipa, 6.5, 6.5, acc)
+			_cap(root, tipa, 3.0, dark, "horn")
+			_ell(tipa, 6.5, 6.5, acc, 0.0, "horn")
 	# --- head
 	_ell(hc, hr, hr * 0.94, lite, tilt)
 	# the snout shares the head's outline; a beak replaces it
@@ -295,24 +335,75 @@ func _draw() -> void:
 	if d["mouth"] == "Beak":
 		var bk := hc + Vector2(hr * 0.78, hr * 0.2).rotated(tilt)
 		_poly(PackedVector2Array([bk + Vector2(-hr * 0.2, -hr * 0.3), bk + Vector2(hr * 0.62, hr * 0.02),
-			bk + Vector2(-hr * 0.2, hr * 0.3)]), Color("f0c24a"))
+			bk + Vector2(-hr * 0.2, hr * 0.3)]), Color("f0c24a").lerp(main, 0.22) if creation_look else Color("f0c24a"), "horn")
 	_flush()
+	if creation_look:
+		# Seams belong only to material transitions at the existing attachment sites.
+		if d["tail"] != "None" and Look.tail_2d(d["tail"]) != _coat:
+			var join := bc + Vector2(-rx * 0.96, ry * 0.10)
+			Look.seam_2d(self, join + Vector2(1, -7), join + Vector2(1, 7))
+		if d["tail"] == "Club":
+			# Bone spikes emerge from the scaled club, even when its own coat
+			# matches the body and does not need a gold root seam.
+			for i in 5:
+				var direction := Vector2.from_angle(PI * 0.5 + TAU * i / 5.0)
+				var at := club_tip + direction * 13.0
+				var across := direction.orthogonal() * 3.2
+				Look.seam_2d(self, at - across, at + across)
+		if d["back"] == "Spikes":
+			for i in 4:
+				var a2 := -PI * 0.5 - 0.95 + 0.48 * i
+				var on := bc + Vector2(cos(a2) * rx, sin(a2) * ry) * 0.96
+				var outward := (on - bc).normalized()
+				Look.seam_2d(self, on - outward.orthogonal() * 5.5, on + outward.orthogonal() * 5.5)
+		if d["top"] == "Horns":
+			for crown in [crown1, crown2]:
+				_join_2d(hc, hr, crown, 4.0)
+		elif d["top"] == "Antenna":
+			for sx in [-0.35, 0.3]:
+				_join_2d(hc, hr, hc + Vector2(hr * sx, -hr), 2.8)
+		elif d["top"] == "Mane" and _coat != "fur":
+			for i in 5:
+				var a3 := -PI * 0.5 - 1.5 + 0.42 * i
+				_join_2d(hc, hr, hc + Vector2.from_angle(a3) * hr, 4.0)
+		if d["ears"] == "Fins" and _coat != "scale":
+			_join_2d(hc, hr, hc + Vector2(-hr * 0.55, -hr), 7.0)
+		if d["mouth"] == "Beak":
+			_join_2d(hc, hr, hc + Vector2(hr, hr * 0.18).rotated(tilt), 5.0)
 
 	# --- on top of the body: belly, marks (kept inside the body so nothing needs clipping)
 	match d["marks"]:
 		"Belly":
-			draw_colored_polygon(_ell_pts(bc + Vector2(rx * 0.12, ry * 0.3), Vector2(rx * 0.62, ry * 0.58), 0.0), acc.lerp(lite, 0.35))
+			var belly := _ell_pts(bc + Vector2(rx * 0.12, ry * 0.3), Vector2(rx * 0.62, ry * 0.58), 0.0)
+			if creation_look:
+				Look.coat_shape_2d(self, belly, acc.lerp(lite, 0.35), "plates" if _coat == "scale" else _coat)
+			else:
+				draw_colored_polygon(belly, acc.lerp(lite, 0.35))
 		"Spots":
 			for p in [Vector2(-0.5, -0.25), Vector2(-0.15, -0.55), Vector2(-0.6, 0.3), Vector2(-0.05, 0.1), Vector2(-0.3, 0.55)]:
-				draw_circle(bc + p * Vector2(rx, ry), rx * (0.13 if p.y < 0.2 else 0.1), acc)
+				var at: Vector2 = bc + p * Vector2(rx, ry)
+				var r := rx * (0.13 if p.y < 0.2 else 0.1)
+				if creation_look:
+					Look.coat_shape_2d(self, _ell_pts(at, Vector2(r, r), 0.0), acc, _coat)
+				else:
+					draw_circle(at, r, acc)
 		"Stripes":
 			for i in 4:
 				var x := -rx * 0.72 + rx * 0.34 * i
 				var top := -ry * sqrt(maxf(0.0, 1.0 - pow(x / rx, 2.0)))
-				draw_line(bc + Vector2(x, top + 3.0), bc + Vector2(x + 5.0, top * 0.25), acc, 7.0)
-				draw_circle(bc + Vector2(x + 5.0, top * 0.25), 3.5, acc)
+				var a := bc + Vector2(x, top + 3.0)
+				var b := bc + Vector2(x + 5.0, top * 0.25)
+				if creation_look:
+					Look.coat_shape_2d(self, Look.capsule_2d(a, b, 7.0), acc, _coat)
+				else:
+					draw_line(a, b, acc, 7.0)
+					draw_circle(b, 3.5, acc)
 		"Mask":
-			draw_colored_polygon(_ell_pts(hc + Vector2(hr * 0.3, -hr * 0.12).rotated(tilt), Vector2(hr * 0.66, hr * 0.36), tilt), acc)
+			var mask := _ell_pts(hc + Vector2(hr * 0.3, -hr * 0.12).rotated(tilt), Vector2(hr * 0.66, hr * 0.36), tilt)
+			if creation_look:
+				Look.coat_shape_2d(self, mask, acc, _coat)
+			else:
+				draw_colored_polygon(mask, acc)
 	# near legs again over a belly patch
 	# --- wings sit on the body with their own outline
 	if d["back"] == "Wings":
@@ -322,8 +413,10 @@ func _draw() -> void:
 		for p in [Vector2(0, 0), Vector2(-14, -34), Vector2(-46, -44), Vector2(-40, -24), Vector2(-52, -16),
 				Vector2(-38, -4), Vector2(-44, 8), Vector2(-14, 12)]:
 			wing.append(w0 + (p * Vector2(1.0, 1.0)).rotated(flap))
-		_poly(wing, acc)
+		_poly(wing, main.lerp(acc, 0.38) if creation_look else acc, "glass")
 		_flush()
+		if creation_look:
+			Look.seam_2d(self, w0 + Vector2(-3.0, -5.0).rotated(flap), w0 + Vector2(-7.0, 7.0).rotated(flap))
 
 	# --- face
 	var blink := animate and act_name == "" and fmod(t + float(d["name"].length()) * 0.37, 3.4) < 0.13
@@ -346,13 +439,19 @@ func _draw() -> void:
 			continue
 		match d["eyes"]:
 			"Dot":
-				draw_circle(c, r * 0.5, pup)
-				draw_circle(c + Vector2(-r * 0.15, -r * 0.18), r * 0.14, Color.WHITE)
+				if creation_look:
+					Look.eye_2d(self, c, r, acc.darkened(0.10), pup, true)
+				else:
+					draw_circle(c, r * 0.5, pup)
+					draw_circle(c + Vector2(-r * 0.15, -r * 0.18), r * 0.14, Color.WHITE)
 			_:
-				draw_circle(c, r + 1.5, INK)
-				draw_circle(c, r, Color.WHITE)
-				draw_circle(c + Vector2(r * 0.22, r * 0.05), r * 0.56, pup)
-				draw_circle(c + Vector2(r * 0.02, -r * 0.22), r * 0.2, Color.WHITE)
+				if creation_look:
+					Look.eye_2d(self, c, r, acc.darkened(0.10), pup, false)
+				else:
+					draw_circle(c, r + 1.5, INK)
+					draw_circle(c, r, Color.WHITE)
+					draw_circle(c + Vector2(r * 0.22, r * 0.05), r * 0.56, pup)
+					draw_circle(c + Vector2(r * 0.02, -r * 0.22), r * 0.2, Color.WHITE)
 				if d["eyes"] == "Sleepy":
 					draw_colored_polygon(PackedVector2Array([c + Vector2(-r - 2, -r - 2), c + Vector2(r + 2, -r - 2),
 						c + Vector2(r + 2, -r * 0.05), c + Vector2(-r - 2, -r * 0.05)]), lite.darkened(0.12))
@@ -417,3 +516,12 @@ func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 	var c := pts.duplicate()
 	c.append(pts[0])
 	return c
+
+
+# A seam at the emergence of a different material from the head, not across
+# arbitrary color changes or through the face.
+func _join_2d(center: Vector2, radius: float, toward: Vector2, span: float) -> void:
+	var dir := (toward - center).normalized()
+	var at := center + dir * radius * 0.92
+	var side := dir.orthogonal() * span
+	Look.seam_2d(self, at - side, at + side)
