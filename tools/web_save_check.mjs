@@ -288,7 +288,32 @@ if (what === 'kept') {
   const last = await shown('save');
   console.log(`first "${first}", gave up after ${secs.toFixed(0)} s, after the late answer "${last}"`);
   if (first !== 'Saving...' || secs < 18 || !/isn't keeping/.test(last)) bad.push('the card did not hold to its answer');
-} else bad.push('kept, restart, stuck, lag, title, again, quiet, end, lose, stalled or miss?');
+} else if (what === 'forest') {
+  await open();
+  await tap(...FOREST, 0);
+  const start = await until(woods, 40000, 'the Forest to be kept');
+  const cdp = await p.context().newCDPSession(p);
+  const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x * K, y: y * K, id: 1 }] });
+  await finger('touchStart', 105, 285);          // the stick, pushed to the left and held
+  await finger('touchMove', 60, 285);
+  await until(() => woods().then((f) => apart(start, f) > 1.5), 60000, 'your pet to walk');
+  await finger('touchEnd');
+  await nap(4000);
+  await pause();
+  await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the card to say Saved.');
+  await p.screenshot({ path: '/tmp/web_save_forest.png', timeout: 60000 });
+  const now = await woods();
+  await kill();
+  await open();
+  if (JSON.stringify(await woods()) !== JSON.stringify(now)) bad.push('the browser lost some of the walk');
+  await tap(...FOREST, 0);
+  await fresh('save');
+  await pause();
+  await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the Forest you come back to to say Saved.');
+  const back = await woods();
+  console.log(`walked ${apart(start, now)?.toFixed(1)} m, came back ${apart(now, back)?.toFixed(2)} m from there, ${now?.forest?.hour?.toFixed(2)} h -> ${back?.forest?.hour?.toFixed(2)} h`);
+  if (!(apart(now, back) < 0.6) || !(back.forest.hour >= now.forest.hour && back.forest.hour < now.forest.hour + 1.5) || back.forest.day !== now.forest.day) bad.push('you came back somewhere or some time else');
+} else bad.push('forest, kept, restart, stuck, lag, title, again, quiet, end, lose, stalled or miss?');
 
 await c.close();
 fs.rmSync(dir, { recursive: true, force: true });
