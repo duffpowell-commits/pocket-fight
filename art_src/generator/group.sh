@@ -1,0 +1,1 @@
+cd /home/user/pocket-fight; cp /home/user/wm/group.gd tools/_g.gd; timeout 110 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 --script tools/_g.gd 2>&1 | grep "SCRIPT\|SHADER"; rm -f tools/_g.gd*
