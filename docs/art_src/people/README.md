@@ -1,3 +1,5 @@
+**Go to `../../people/` first.** It holds the four people Duff is keeping, as files that open, with scripts that run from a fresh download. This folder is the older working copy.
+
 # The player's character: where it stands
 
 The first woman's face is approved: "Yes, build from her" (Duff, Dec 24, 7:03 PM CT). She and three new people are in `pictures/51-her-fixed-and-three-new-people.jpg`. The three haven't been approved. None of them is in the game: they're heads and shoulders, with no bones or body.

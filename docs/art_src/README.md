@@ -9,7 +9,7 @@ Everything needed to go on with the art. Godot skips this folder (`.gdignore`), 
 | `animals/` | Eight baked animals on the same 32 bones: fox_snake_owl, fire_fox, moon_stag, night_jaguar, boar, otter, bat, old_moss |
 | `generator/` | The Python that sculpts, paints and inks the animals (`inkgen/`), and the scripts that render them |
 | `photos/` | The photos whose colors or shapes reached a pet |
-| `people/` | The player's character: every attempt's code and pictures, and the clean head to go on from |
+| `people/` | Older working copy. The four people to build on are in `../people/`. The player's character: every attempt's code and pictures, and the clean head to go on from |
 
 ## Put an animal in the game
 `bake/` holds `pet.bin`, `pet.json`, `look.json` (and `wings.*`). Copy the six `sheets/pet_*` files (and `wings_*`) to `assets/pets/NAME/`, then:

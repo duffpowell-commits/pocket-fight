@@ -1,0 +1,183 @@
+extends SceneTree
+## Dresses person.glb in Wildmade's locked look and takes the same six pictures every time.
+## godot --path DIR --script res://studio.gd -- FOLDER OUT     (FOLDER holds person.glb and the six sheets)
+const LINE_INK := Color(0.05, 0.04, 0.06)
+const VIEWS := [["left", Vector3(-0.62, 1.56, 1.60)], ["front", Vector3(0.14, 1.55, 1.72)], ["right", Vector3(0.62, 1.56, 1.60)],
+	["side_left", Vector3(-1.70, 1.55, 0.12)], ["side_right", Vector3(1.70, 1.55, 0.12)], ["above", Vector3(-0.35, 1.85, 1.62)]]
+
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	root.size = Vector2i(900, 900)
+	var s := Node3D.new()
+	root.add_child(s)
+	_world(s)
+	s.add_child(person(a[0]))
+	var cam := Camera3D.new()
+	cam.fov = 15.5
+	s.add_child(cam)
+	await process_frame
+	DirAccess.make_dir_recursive_absolute(a[1])
+	for v: Array in VIEWS:
+		cam.position = v[1]
+		cam.look_at(Vector3(0.02 if v[0] == "left" else 0.0, 1.495, 0))
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/%s.png" % [a[1], v[0]])
+	print("PICTURES SAVED ", a[1])
+	quit()
+
+
+## The look: pet_six.gdshader on the skin, hair and clothes, and pet_line.gdshader as the ink outline.
+static func person(folder: String) -> Node3D:
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	var err := doc.append_from_file(folder + "/person.glb", st)
+	assert(err == OK, "person.glb didn't open")
+	var n: Node3D = doc.generate_scene(st)
+	var mats := [_look(folder, 0), _look(folder, 1)]
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D"):
+		var sheet := 0 if m.mesh.surface_get_material(0).resource_name == "body" else 1
+		m.mesh = _with_rest(m.mesh)
+		m.material_override = mats[sheet]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+static func _look(folder: String, i: int) -> ShaderMaterial:
+	var head := i == 1
+	var m := ShaderMaterial.new()
+	m.shader = load("res://pet_six.gdshader")
+	for k in ["color", "ink", "ink2"]:
+		var im := Image.load_from_file("%s/pet_%d_%s.png" % [folder, i, k])
+		im.generate_mipmaps()
+		m.set_shader_parameter(k + "_tex", ImageTexture.create_from_image(im))
+	m.set_shader_parameter("mark", 0.16 if head else 0.6)          # how big the dots are: small on a face
+	m.set_shader_parameter("lod_base", 0.0 if head else 1.0)
+	var h := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = load("res://pet_line.gdshader").code
+	if head:                                                       # the line sits a little behind the skin, so only real edges get one
+		sh.code = sh.code.replace("VERTEX += NORMAL * COLOR.a", "vec3 eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX); VERTEX -= eye * 0.003; VERTEX += NORMAL * COLOR.a")
+	h.shader = sh
+	h.set_shader_parameter("ink", LINE_INK)
+	h.set_shader_parameter("width", 0.0023 if head else 0.0026)
+	h.set_shader_parameter("rough", 0.12)
+	h.set_shader_parameter("low", 0.75)
+	m.next_pass = h
+	return m
+
+
+## The dots and lines ride on the skin: each point remembers where it stood and faced before any bone moves it.
+static func _with_rest(src: Mesh) -> ArrayMesh:
+	var a := src.surface_get_arrays(0)
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
+		c0.append_array([-v.x, v.y, -v.z])
+	for v: Vector3 in a[Mesh.ARRAY_NORMAL]:
+		c1.append_array([-v.x, v.y, -v.z])
+	a[Mesh.ARRAY_CUSTOM0] = c0
+	a[Mesh.ARRAY_CUSTOM1] = c1
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	return out
+
+
+## The field the pictures are taken in.
+static func _world(s: Node3D) -> void:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("4f87b8")
+	sm.sky_horizon_color = Color("f1d9b4")
+	sm.ground_horizon_color = Color("b9b98a")
+	sm.ground_bottom_color = Color("55663a")
+	sm.sun_angle_max = 20.0
+	sky.sky_material = sm
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("d8d6cc")
+	e.ambient_light_energy = 0.70
+	e.fog_enabled = true
+	e.fog_light_color = Color("e6d6b6")
+	e.fog_density = 0.010
+	e.fog_sky_affect = 0.15
+	var we := WorldEnvironment.new()
+	we.environment = e
+	s.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.72, -0.75, 0)
+	sun.light_color = Color("fff0d2")
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 14.0
+	sun.shadow_blur = 1.6
+	s.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(90, 90)
+	ground.mesh = pl
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://meadow_mix.gdshader")
+	gm.set_shader_parameter("style", 1)
+	ground.material_override = gm
+	s.add_child(ground)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 9:                               # far hills
+		var h := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radial_segments = 32
+		ball.rings = 12
+		h.mesh = ball
+		var a := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+		var r := rng.randf_range(30.0, 38.0)
+		h.position = Vector3(cos(a) * r, -1.5, sin(a) * r)
+		h.scale = Vector3(rng.randf_range(16, 26), rng.randf_range(6, 13), rng.randf_range(16, 26))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("3f5a30").lerp(Color("5c7048"), rng.randf())
+		m.roughness = 1.0
+		var ln := ShaderMaterial.new()                 # the ink line round each hill
+		ln.shader = load("res://pet_line.gdshader")
+		for k: Array in [["width", 0.0012], ["rough", 0.35], ["low", 0.65], ["ink", LINE_INK], ["rest_ok", false]]:
+			ln.set_shader_parameter(k[0], k[1])
+		m.next_pass = ln
+		h.material_override = m
+		s.add_child(h)
+	_grass(s, rng)
+
+
+static func _grass(s: Node3D, rng: RandomNumberGenerator) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 5:                               # one tuft: five bent blades
+		var a := TAU * b / 5.0 + rng.randf()
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-sin(a), 0, cos(a)) * 0.012
+		var root := out * 0.02
+		var tip := out * rng.randf_range(0.05, 0.11) + Vector3(0, rng.randf_range(0.10, 0.20), 0)
+		for q in [[root - side, 0.0], [root + side, 0.0], [tip, 1.0]]:
+			st.set_color(Color(q[1], q[1], q[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	mm.instance_count = 2600
+	for i in mm.instance_count:
+		var r := sqrt(rng.randf()) * 11.0
+		var a := rng.randf() * TAU
+		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.5, 1.15)), Vector3(cos(a) * r, 0, sin(a) * r))
+		mm.set_instance_transform(i, t)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://grass_mix.gdshader")
+	gm.set_shader_parameter("ink", LINE_INK)
+	mi.material_override = gm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.add_child(mi)
