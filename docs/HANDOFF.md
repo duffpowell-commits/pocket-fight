@@ -13,8 +13,17 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
 - Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
+## This branch: the first playable Forest (goes up after #17 merges)
+- `scenes/forest.tscn`: `forest.gd` (the screen, extends `brawl.gd`), `forest_sim.gd` (rules, no drawing, extends `brawl_sim.gd`),
+  `forest_map.gd` (the shapes: trees, grass, stream, home, the boar's bed), `forest_place.gd` (draws them, light by the hour, trees you can see
+  through), `person.gd` (the plain stand-in for the player's avatar).
+- Works: walk free, creep, hide in grass, the stream slows heavy animals, the boar grazes, dozes and notices, an ambush hurts more, a charge ends
+  in a tree, day and night, sleep at home, losing means waking up at home, one save file (`user://forest.json`).
+- Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
+- Browser check: `tools/web_save_check.mjs forest`.
+
 ## Next, in order
-1. A playable Forest: free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
+1. A playable Forest (this branch): free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
    living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
 2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
 3. The pet maker, the quiz and the hand edit, so a new game starts with the narrator's interview.
