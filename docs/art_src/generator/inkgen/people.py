@@ -213,7 +213,7 @@ def draw(P,pos,nn,g):
                     if not w.any(): continue
                     for s_ in range(1,2) if SCALE!=1. else range(4):
                         da=np.angle(np.exp(1j*(A[w,u]-a0-(s_-1.5)*.35))); d=(T[w,u]-t0-.055*(s_-1.5)-.05*np.cos(da*1.3)*(1 if s_%2 else -1))*t['L']; tp=ss(1.35,.45,np.abs(da)); L[w]=np.maximum(L[w],rb(d,.0026*tp)*tp*near[w])
-        if mat in('cloth','denim','check','weave','felt','leather'):              # creases that wander down the cloth like a brush
+        if mat in('cloth','denim','check','weave','felt','leather') and not k.get('inkfold'):              # creases that wander down the cloth like a brush
             sc=np.array([22.,22.,6.5]) if k.get('hem') is None and p.name not in('cloak','coat') else np.array([15.,15.,2.4]); v=vn(q*sc,1.,11+i); v2=vn(q*sc*.7,1.,31+i); tp=ss(.0,.42,v2)*(.55 if mat=='leather' else 1.); L=np.maximum(L,ss(.080*tp+.012,.02*tp,np.abs(v))*tp*.92); S=np.maximum(S,ss(.0,-.35,v)*ss(.0,.42,v2)*.45); G=np.maximum(G,ss(.30,.42,v)*ss(.62,.48,v)*ss(.05,.45,v2)*.7)
         if mat in('cloth','denim','leather'):                                      # hem and stitches: a line a finger's width in from every open edge
             for u,t in enumerate(b.tubes):
