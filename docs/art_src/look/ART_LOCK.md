@@ -36,7 +36,7 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
   - The lead animal is the one the body and head come from. Its own colors never change.
   - A borrowed part keeps its shape, its marks and its own light and dark. It takes the leader's hue, brightness and strength of color, so nothing turns gray on a bright animal. On a gray animal it does turn gray.
   - Eyes, ink and gold joins are not recolored.
-  - The numbers and the code are in `color-rule/`. Nobody paints a mix by hand.
+  - The numbers and the code are in `../color_rule/`. Nobody paints a mix by hand.
 - Ink #2F242F, never pure black. Gold #815219, #DDA23C, #FFE7A2.
 - A lead animal has two or three strong colors plus a cream. Fox #DD5A1E with cream #FBECCB and dark brown feet.
 - Field: #9BAA61, #778F52, #526942, with ink-rooted grass.
@@ -51,8 +51,8 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 - No other overlay stacked on top. Comic dots, engraving, block print and map lines were tried and passed over.
 
 ## Where it lives
-- `pictures/`: what Duff approved. 35 to 37 are from before the color rule, so go by 39 (number 1) and 41 for color. `code/`: the shaders and `mix_look.gd` from commit e0a5345 (local branch pet-looks-local, not on GitHub yet).
-- `color-rule/`: the color rule as code for the game and for the art tools, with its numbers.
-- `animals/`: the five animals as baked, recolored by the color rule except the boar, which is one wild animal. `SHA256SUMS`: check with `sha256sum -c SHA256SUMS`.
-- Don't edit this folder. The working copy goes into the game with the boar fight change: `scripts/mix_look.gd` and `shaders/`.
-- To ink a new animal it needs its ink sheets. The generator is `../blend/source/inkgen` (`ink.py`).
+- `pictures/`: what Duff approved. 35 to 37 are from before the color rule, so go by 39 (number 1) and 41 for color. `code/`: the shaders and `mix_look.gd` from commit e0a5345.
+- `../color_rule/`: the color rule as code for the game and for the art tools, with its numbers.
+- `../animals/`: the animals as baked, recolored by the color rule except the boar, which is one wild animal. 
+- The game's own version of the look is `scripts/look.gd` and `shaders/` in pull request 17.
+- To ink a new animal it needs its ink sheets. The generator is `../generator/inkgen` (`ink.py`).
