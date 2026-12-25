@@ -151,7 +151,7 @@ func from_dict(d: Dictionary) -> bool:
 				if _num(h["wait"].get(m)):
 					s.f.wait[m] = clampf(h["wait"][m], 0.0, 10.0)
 		if _num(h.get("x")) and _num(h.get("z")) and _num(h.get("face")):
-			s.at = Vector3(h["x"], 0, h["z"]).limit_length(t.ground)
+			s.at = Vector3(h["x"], 0, h["z"]).limit_length(_edge())
 			s.face = wrapf(h["face"], -PI, PI)
 		_show(s, 0.0)
 	time = maxf(0.0, d["time"]) if _num(d.get("time")) else 0.0
@@ -549,6 +549,7 @@ func step(dt: float) -> void:
 	for s: Half in [pet, boar]:
 		s.at += s.push * dt * 5.0
 		s.push = s.push.move_toward(Vector3.ZERO, dt * (3.0 + s.push.length() * 6.0))
+	_footing()
 	# A charge comes in low: its head goes under yours before the bodies stop each other, and backs out again after.
 	_under = t.charge_under if boar.move == "charge" and boar.phase == "live" else move_toward(_under, 0.0, dt * t.charge_under_back)
 	if _fence(boar) and boar.move == "charge" and boar.phase == "live":
@@ -582,12 +583,22 @@ func _walk(dt: float) -> void:
 	pet.b.set_meta("turn", turn)
 
 
+## How far from the middle anyone can go.
+func _edge() -> float:
+	return t.ground
+
+
+## What the ground does to a body that just moved: nothing here, water in the Forest (forest_sim.gd).
+func _footing() -> void:
+	pass
+
+
 ## Nobody leaves the ring. True if it had to be held back.
 func _fence(s: Half) -> bool:
 	var r := _flat(s.at)
-	if r.length() <= t.ground + 0.0001:
+	if r.length() <= _edge() + 0.0001:
 		return false
-	s.at = r.normalized() * t.ground
+	s.at = r.normalized() * _edge()
 	return true
 
 

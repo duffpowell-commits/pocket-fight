@@ -233,12 +233,13 @@ func _review_scroll() -> void:
 func _run() -> void:
 	root.size = Vector2i(390, 844)
 	await _frames()
-	# Start at title and tap NEW MONSTER, with a temporary user data directory supplied
+	# Start at title and tap MORE, then NEW MONSTER, with a temporary user data directory supplied
 	# by the runner. The real title and loader are used, not a detached preview mock.
 	root.get_node("Save").clear()
 	root.get_node("Settings").set_value("low_graphics", false)
 	change_scene_to_file("res://scenes/title.tscn")
 	await _frames(8)
+	await _tap("MORE")
 	await _tap("NEW MONSTER")
 	for i in range(900):
 		if current_scene != null and current_scene.name == "Game":
