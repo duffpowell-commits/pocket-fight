@@ -3,7 +3,7 @@ extends RefCounted
 ## Answers move the player along eight traits; every animal is a point in the same eight. The closest leads. The next two cover
 ## what the lead misses, never two from one group. A log is [[question, answer], ...], both counted from 0.
 ## The numbers in `tuned` keep any animal from coming up too often. Change animals or traits and they need tuning again
-## (project files: wildmade/quiz/source/v3, tune.js, refine.js, refine2.js, then proof.js).
+## (tools/pet_quiz/README.md).
 
 const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const TOTAL := 10
