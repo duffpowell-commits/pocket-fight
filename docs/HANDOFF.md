@@ -22,11 +22,20 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
 - Browser check: `tools/web_save_check.mjs forest`.
 
+## This branch: a new game starts with the interview (goes up after the Forest merges)
+- Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, MORE (START OVER lives there).
+- `scenes/new_pet.tscn` + `new_pet.gd`: ten questions, the pet they lead to, the hand edit, colors, a name, KEEP. `NewPet.own = true` opens the
+  pet you have: only its name, colors and moves can change. How the maker works: `docs/PET_MAKER.md`.
+- `scripts/pets/my_pet.gd`: the kept pet, grown once and shared by the fight and the Forest. `loader.gd` grows it behind the LOADING card.
+- `beast.gd`: `mouth_ahead()` stands each pet off by its own neck, low bodies stay above the ground. `tools/pet_sweep.gd` checks 49 pets.
+- Not in it yet: a pet's own moves (Flatten, Ram...) are words only, every pet fights with BITE, POUNCE, STRIKE and DIVE. Hit spots
+  are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
+
 ## Next, in order
 1. A playable Forest (this branch): free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
    living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
 2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
-3. The pet maker, the quiz and the hand edit, so a new game starts with the narrator's interview.
+3. The pet maker, the quiz and the hand edit (this branch): each animal's own move, then the writing review.
 4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
 
 ## Waiting on Duff
