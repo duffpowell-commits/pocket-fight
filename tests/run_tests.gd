@@ -7,6 +7,7 @@ const Config = preload("res://scripts/config.gd")
 const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
+const MadePets = preload("res://tests/test_made_pets.gd")
 
 const OWN_FOLDER := "WildmadeTests"
 
@@ -45,6 +46,169 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		bad += 1
 		print("  failed: " + what)
+
+
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+
+
+## As if nobody had made an animal yet.
+func _no_pet() -> void:
+	MyPet.let_go()
+	load("res://scripts/new_pet.gd").own = false
+	for p: String in [MyPet.path, "user://new_pet.json"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
+## The pet you kept is the one that fights, and its moves land whatever it's made of: a neck like a giraffe's used to swing right over
+## the boar, and a snake sank into the ground and bit behind itself.
+func test_kept_pet_fights_with_any_body() -> void:
+	const Recipe = MyPet.Recipe
+	for names: Array in [["fox", "owl", "snake", "deer", "octopus"], ["giraffe", "bat"], ["snake", "bear"], ["centipede", "eagle"], ["orca", "scorpion"]]:
+		_no_pet()
+		var r := Recipe.fresh(names, names[0], names[0])
+		check(Recipe.store(r, MyPet.path), "kept")
+		MyPet.adopt(r, MyPet.MadePet.data(MyPet.Maker.build(r, 2.6)))
+		var s := _brawl()
+		check(s.pet.b.made != null and s.boar.b.made == null, "%s: the kept pet walks in, the boar is still the boar" % names[0])
+		for m: Array in [["bite", ""], ["strike", "tusks"], ["pounce", "legs"], ["dive", "snout"]]:
+			for at: Array in [[2.0, 0.0], [2.4, 0.5]]:
+				_pose_fight(s, at[0], at[1])
+				s.press(m[0])
+				var low := 9.0
+				var hit := {}
+				for i in 96:
+					s.step(TICK)
+					low = minf(low, s.pet.b.ball(["chest", Vector3.ZERO, 0.0]).y)
+					for e: Dictionary in s.events:
+						if e.kind == "hit" and hit.is_empty():
+							hit = e
+					s.events.clear()
+					if not hit.is_empty():
+						break
+				check(not hit.is_empty() and (m[1] == "" or hit.part == m[1]), "%s: %s from %.1f m at %.1f hits %s" % [names[0], m[0], at[0], at[1], hit.get("part", "nothing")])
+				check(low > 0.05, "%s: %s leaves its chest above the ground, %.2f m" % [names[0], m[0], low])
+		s.free()
+	_no_pet()
+	var plain := _brawl()
+	check(plain.pet.b.made == null, "nobody has made a pet: the first one fights")
+	plain.free()
+
+
+## A pet that still has to grow does it behind the LOADING card, not in a frozen title.
+func test_pet_grows_behind_the_loading_card() -> void:
+	_no_pet()
+	check(not MyPet.first().is_valid(), "no pet, nothing to wait for")
+	var r: Dictionary = MyPet.Recipe.fresh(["frog", "bee"], "frog", "frog")
+	MyPet.Recipe.store(r, MyPet.path)
+	var ld: Node = load("res://scripts/loader.gd").new()
+	root.add_child(ld)
+	ld.set_process(false)
+	var seen := []
+	ld._path = "res://scenes/none.tscn"
+	ld._first = func() -> void: seen.append([ld._card != null and ld._card.is_inside_tree(), ld._card_frames])
+	check(MyPet.first().is_valid(), "a pet that isn't grown yet has to be waited for")
+	for i in 2:
+		ld._first_step()
+	check(seen.is_empty(), "the card gets two frames to be drawn")
+	ld._first_step()
+	check(seen == [[true, 3]], "then the pet grows, once, with the card up: %s" % [seen])
+	ld.free()
+	MyPet.body()
+	check(not MyPet.first().is_valid(), "and once it's grown there's nothing to wait for")
+	_no_pet()
+
+
+## A new game starts with the interview. Somebody who was already in the Forest goes on there and can make their animal when they like.
+func test_title_knows_your_animal() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.forest_path = "user://test_title_forest.json"
+	var words := func() -> Array:
+		var t: Node = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		var out: Array = t.find_children("*", "Button", true, false).map(func(b): return b.text)
+		t.free()
+		return out
+	_no_pet()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	var w: Array = words.call()
+	check(w[0] == "MEET YOUR ANIMAL" and not "THE FOREST" in w, "a new game: %s" % [w])
+	var save: Node = load("res://scripts/save_game.gd").new()
+	save.path = F.forest_path
+	save.write({"forest": {"day": 2}})
+	w = words.call()
+	check(w[0] == "BACK TO THE FOREST" and "MEET YOUR ANIMAL" in w, "in the Forest already, with the first pet: %s" % [w])
+	var r: Dictionary = MyPet.Recipe.fresh(["cat", "owl"], "cat", "cat")
+	r.name = "Pip"
+	MyPet.Recipe.store(r, MyPet.path)
+	w = words.call()
+	check(w[0] == "BACK TO THE FOREST" and "PIP" in w and not "MEET YOUR ANIMAL" in w, "with a pet of your own: %s" % [w])
+	save.clear()
+	save.free()
+	w = words.call()
+	check(w[0] == "THE FOREST" and "PIP" in w, "a pet, and no Forest yet: %s" % [w])
+	F.forest_path = "user://forest.json"
+	_no_pet()
+
+
+## The pet on the interview's screens is all there: once only its horns and claws showed, because its skin lost what its paint reads.
+func test_grown_pet_shows_on_every_screen() -> void:
+	var r: Dictionary = MyPet.Recipe.fresh(["rhino", "shark", "wolf"], "rhino", "rhino")
+	var d := MyPet.MadePet.data(MyPet.Maker.build(r, 2.6))
+	for make: Callable in [func() -> Node: return Pet.new(), func() -> Node: return load("res://scripts/beast.gd").new()]:
+		var p: Node = make.call()
+		p.made = d
+		root.add_child(p)
+		for i in d.mesh.get_surface_count():
+			var nm: String = d.mesh.surface_get_name(i)
+			check(p.body.mesh.surface_get_format(i) == d.mesh.surface_get_format(i), "%s keeps all it was grown with" % nm)
+			var m := p.body.get_surface_override_material(i) as ShaderMaterial
+			check(m != null and (m.shader != null or nm == "marks"), "%s is painted" % nm)
+		p.free()
+
+
+## Your animal's own screen: its name, its colors and its moves can change, and are kept. Its body can't.
+func test_your_animals_screen() -> void:
+	const Recipe = MyPet.Recipe
+	_no_pet()
+	Recipe.store(Recipe.fresh(["fox", "owl", "snake", "bear"], "fox", "fox"), MyPet.path)
+	var N := load("res://scripts/new_pet.gd")
+	N.own = true
+	var m: Node = load("res://scenes/new_pet.tscn").instantiate()
+	root.add_child(m)
+	check(m.page == "mine", "it opens on the pet you have")
+	check(m.find_child("Lock", true, false) == null and m.find_child("P_tail", true, false) == null and m.find_child("Name", true, false) != null, "a name to change, and no parts")
+	m.pet.name = "Bix"
+	m._change(Recipe.toggle(m.pet, "owl"))
+	m._change(Recipe.toggle(m.pet, "bear"))
+	m.colors()
+	await process_frame
+	await process_frame
+	for b: Button in m.find_children("*", "Button", true, false):
+		var wide := 0.0
+		for line in b.text.split("\n"):
+			wide = maxf(wide, b.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x)
+		var pad := b.get_theme_stylebox("normal").get_minimum_size().x
+		check(wide + pad <= b.size.x + 1.0, "the whole word shows on %s: %.0f in %.0f" % [b.text.replace("\n", " "), wide + pad, b.size.x])
+	m._change(Recipe.paint(m.pet, "all", 0, "Blue"))
+	m.back()
+	check(m.page == "mine", "BACK from the colors comes back here")
+	m.keep_draft()
+	var k: Dictionary = Recipe.kept(MyPet.path)
+	check(k.name == "Bix" and Recipe.fighters(k) == ["fox", "snake", "bear"] and k.colors == {"all": ["Blue", "", ""]} and k.names == ["fox", "owl", "snake", "bear"], "all of it is kept: %s" % [k])
+	m.free()
+	_no_pet()
+
+
+func test_quiz_matches_the_page() -> void: MadePets.quiz_matches_the_page(check)
+func test_recipes_stay_in_the_rules() -> void: MadePets.recipes_stay_in_the_rules(check)
+func test_hand_edit_keeps_a_whole_pet() -> void: MadePets.hand_edit_keeps_a_whole_pet(check)
+func test_pet_file() -> void: MadePets.pet_file(check)
+func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
+func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
+func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
+func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)
+func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
 
 
 func test_save_roundtrip() -> void:
@@ -865,6 +1029,7 @@ func test_wide_screens_fit() -> void:
 		s.values["left_handed"] = m[2]
 		for name: String in screens:
 			save.clear()
+			_no_pet()
 			preload("res://scripts/brawl.gd").forget_fight()
 			var v := SubViewport.new()
 			v.size = m[0]
@@ -876,6 +1041,7 @@ func test_wide_screens_fit() -> void:
 			v.free()
 	save.clear()
 	save.path = "user://run.json"
+	_no_pet()
 	preload("res://scripts/brawl.gd").forget_fight()
 	s.reset_for_tests()
 	root.get_node("Subs").clear()
@@ -1533,7 +1699,7 @@ func test_brawl_strike_keeps_its_distance() -> void:
 			s.press("strike")
 			var e := _first_hit(s)
 			var gap: float = Vector2(s.pet.at.x - s.pet.mark.x, s.pet.at.z - s.pet.mark.z).length()
-			check(e.get("part") == "tusks" and gap > s.MOUTH_AHEAD + s.t.pet_strike_back * 0.4, "from %.1f m at %.1f: hits %s with the body %.2f m from them" % [d, angle, e.get("part", "nothing"), gap])
+			check(e.get("part") == "tusks" and gap > s.pet.b.mouth_ahead(0.6) + s.t.pet_strike_back * 0.4, "from %.1f m at %.1f: hits %s with the body %.2f m from them" % [d, angle, e.get("part", "nothing"), gap])
 	s.free()
 
 

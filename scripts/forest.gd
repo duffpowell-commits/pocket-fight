@@ -52,6 +52,7 @@ func _begin(from: Dictionary = {}) -> void:
 	_banner.add_theme_color_override("font_color", UI.ink())
 	_say("DAY %d" % sim.day, "", 2.0)
 	get_node("/root/Audio").set_intensity(0.0)
+	Kept.show("day", sim.day)
 	checkpoint()
 
 

@@ -1,0 +1,6 @@
+const {execSync}=require('child_process'),fs=require('fs'),load=require('./load.js');const t0=Date.now();let it=0,best=9,bt,bb=99;
+while(Date.now()-t0<34000){execSync('node proof.js all & node proof.js taste & wait',{shell:'/bin/bash'});const a=JSON.parse(fs.readFileSync('proof_all.json')).lead,b=JSON.parse(fs.readFileSync('proof_taste.json')).lead,T=JSON.parse(fs.readFileSync('tuned.json'));
+ const E=load(T),bad=E.IDS.filter(k=>{const log=[];while(log.length<E.TOTAL){const q=E.nextQ(log),d=E.QS[q].a.map(o=>E.dot(o.c,E.POINT[k]));log.push([q,d.indexOf(Math.max(...d))])}const s=E.scores(log);return E.IDS.some(x=>s[x]>s[k])});
+ const w=Math.max(...E.IDS.map(k=>Math.max(Math.abs(Math.log(a[k]/2.0833)),Math.abs(Math.log(b[k]/2.0833)))));if(bad.length<=bb&&(bad.length<bb||w<best)){bb=bad.length;best=w;bt=JSON.stringify(T)}
+ it++;const lr=.45/(1+it*.1);E.IDS.forEach(k=>T.bias[k]=+(T.bias[k]-lr*Math.log((a[k]+b[k])/2/2.0833)).toFixed(4));fs.writeFileSync('tuned.json',JSON.stringify(T));if(it%4===0)console.log(it,w.toFixed(3),'self fails',bad.join(),E.IDS.map(k=>[k,Math.abs(Math.log((a[k])/2.0833)),Math.abs(Math.log(b[k]/2.0833))]).sort((x,y)=>Math.max(y[1],y[2])-Math.max(x[1],x[2])).slice(0,2).join("|"))}
+fs.writeFileSync('tuned.json',bt);console.log('best worst-case ratio',Math.exp(best).toFixed(2));

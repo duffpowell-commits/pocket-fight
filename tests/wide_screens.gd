@@ -16,6 +16,22 @@ static func _scene(v: Node, path: String) -> Node:
 	return s
 
 
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+
+
+## A pet with five animals and the longest name: the fullest these screens get.
+static func _keep() -> void:
+	var r: Dictionary = MyPet.Recipe.fresh(["fox", "owl", "snake", "deer", "octopus"], "fox", "fox")
+	r.name = "WWWWWWWWWWWWWWWW"
+	MyPet.Recipe.store(r, MyPet.path)
+
+
+static func _mine(v: Node) -> Node:
+	_keep()
+	load("res://scripts/new_pet.gd").own = true
+	return _scene(v, "res://scenes/new_pet.tscn")
+
+
 static func all() -> Dictionary:
 	return {
 		"title": func(v): _scene(v, "res://scenes/title.tscn"),
@@ -46,6 +62,12 @@ static func all() -> Dictionary:
 		"title more": func(v):
 			_root().get_node("Save").write({"monster": preload("res://scripts/monster.gd").fresh()})
 			_scene(v, "res://scenes/title.tscn")._more(),
+		"interview": func(v): _scene(v, "res://scenes/new_pet.tscn"),
+		"your animal": func(v): _mine(v),
+		"your animal colors": func(v): _mine(v).colors(),
+		"start over": func(v):
+			_keep()
+			_scene(v, "res://scenes/title.tscn")._start_over(),
 		"forest": func(v): _scene(v, "res://scenes/forest.tscn"),
 		"forest pause": func(v): _scene(v, "res://scenes/forest.tscn").pause(),
 		"forest card": func(v):

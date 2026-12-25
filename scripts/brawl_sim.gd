@@ -15,7 +15,6 @@ const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, 
 ## Not a move of its own: what a blow does to you.
 const REELS := ["hurt", "tossed", "bowled", "stun", "down", "win"]
 const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
-const MOUTH_AHEAD := 0.72        # how far in front of its middle the pet's teeth are
 
 
 ## One half of the fight: an animal, where it is and what it is doing.
@@ -296,7 +295,7 @@ func _go_live(s: Half) -> void:
 			_dive_at(s, reach)
 		"bite", "strike":
 			s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
-			var need := _flat(s.mark - s.at).length() - MOUTH_AHEAD - (t.pet_strike_back if m == "strike" else 0.0)      # a strike is all neck: the body stays back
+			var need := _flat(s.mark - s.at).length() - s.b.mouth_ahead(s.mark.y) - (t.pet_strike_back if m == "strike" else 0.0)      # a strike is all neck: the body stays back
 			s.to = s.at + s.fwd() * clampf(need, -0.6, reach)
 		"charge", "shove", "hook":
 			s.to = s.at + s.fwd() * reach

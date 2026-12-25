@@ -1,0 +1,889 @@
+{
+ "_note": "Every animal a pet can be made of. Wording is a draft. nums = body, head, coat, pattern and colors (z up, 1.0 = a big dog's shoulder).",
+ "groups": {
+  "fur": "Fur",
+  "hoof": "Hooves",
+  "sky": "Sky",
+  "water": "Water",
+  "scale": "Cold blood",
+  "bug": "Bugs"
+ },
+ "order": [
+  "fox",
+  "wolf",
+  "cat",
+  "bear",
+  "rabbit",
+  "raccoon",
+  "hyena",
+  "porcupine",
+  "zebra",
+  "deer",
+  "goat",
+  "boar",
+  "rhino",
+  "elephant",
+  "giraffe",
+  "bison",
+  "owl",
+  "eagle",
+  "vulture",
+  "toucan",
+  "peacock",
+  "bat",
+  "penguin",
+  "cassowary",
+  "shark",
+  "orca",
+  "octopus",
+  "manta",
+  "walrus",
+  "lionfish",
+  "eel",
+  "shrimp",
+  "snake",
+  "croc",
+  "turtle",
+  "chameleon",
+  "frilled",
+  "frog",
+  "salamander",
+  "thorny",
+  "beetle",
+  "moth",
+  "butterfly",
+  "mantis",
+  "scorpion",
+  "spider",
+  "centipede",
+  "bee"
+ ],
+ "feet": {
+  "fox": "paws",
+  "cat": "paws",
+  "wolf": "paws",
+  "bear": "paws",
+  "rabbit": "paws",
+  "raccoon": "paws",
+  "croc": "claws",
+  "frog": "toes",
+  "zebra": "hooves",
+  "deer": "hooves",
+  "goat": "hooves",
+  "boar": "hooves",
+  "giraffe": "hooves",
+  "bison": "hooves",
+  "rhino": "feet",
+  "elephant": "feet",
+  "owl": "talons",
+  "eagle": "talons",
+  "cassowary": "talons"
+ },
+ "loud_nums": {
+  "cat": [
+   "tc",
+   "ta"
+  ],
+  "snake": [
+   "nl",
+   "tl"
+  ],
+  "zebra": [],
+  "deer": [],
+  "owl": [],
+  "croc": [
+   "tl"
+  ],
+  "wolf": [],
+  "rabbit": [
+   "rh",
+   "lh",
+   "arch"
+  ],
+  "shark": [
+   "tb"
+  ],
+  "fox": [
+   "tm"
+  ],
+  "bear": [
+   "ch",
+   "cw",
+   "ww",
+   "wh"
+  ],
+  "goat": [],
+  "giraffe": [
+   "nl"
+  ],
+  "elephant": [
+   "ch"
+  ],
+  "eel": [
+   "tl"
+  ],
+  "bison": [
+   "ch"
+  ],
+  "chameleon": [
+   "tc"
+  ]
+ },
+ "animals": {
+  "fox": {
+   "name": "Fox",
+   "group": "fur",
+   "line": "Foxes win by being somewhere else.",
+   "move": "Pounce",
+   "does": "Jumps high and comes down nose first.",
+   "low": "Rears up and comes down nose first.",
+   "traits": [ 0, 0, 0, 2, 0.5, 0, -0.5, 1.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 1, "ears": 2, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.74, "lg": 0.5, "lh": 0.53, "ch": 0.17, "cw": 0.125, "wh": 0.135, "ww": 0.11, "rh": 0.165, "rw": 0.125, "arch": 0.02, "nl": 0.24, "nt": 0.115, "na": 36, "tl": 0.86, "tb": 0.06, "tm": 0.135, "tt": 0.045, "ta": -18, "tc": 30, "ungul": 0, "legt": 0.86, "paw": 0.95, "hs": 0.172 }, "h": { "sl": 1, "sw": 0.98, "sh": 0.84, "ml": 0.86, "mwb": 0.44, "mwt": 0.21, "mhb": 0.36, "mht": 0.2, "mdrop": 0.22, "cheek": 0.75, "brow": 0.35, "er": 0.215, "eaz": 32, "eel": 12, "etilt": 20, "pw": 0.3, "ph": 0.8, "earl": 1.12, "earw": 0.6, "earp": 0.7, "eara": 22, "nose": 0.16 }, "c": { "fur": 0.9, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.35, "freq": 10 }, "col": [ "dd5a1e", "fbeccb", "4a2116", "ffb52e" ], "m": { "line": 0.02, "sock": 1, "tip": -1 }
+   }
+  },
+  "wolf": {
+   "name": "Wolf",
+   "group": "fur",
+   "line": "A wolf counts heads before it eats.",
+   "move": "Run down",
+   "does": "Keeps coming until the other one is tired.",
+   "low": "Keeps coming, slow and low, until the other one is tired.",
+   "traits": [ 1, 1, 2, 0, 0.5, 0, 1, 0.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 1, "ears": 2, "tail": 2
+   },
+   "nums": { "f": { "bl": 0.82, "lg": 0.66, "lh": 0.69, "ch": 0.225, "cw": 0.15, "wh": 0.165, "ww": 0.125, "rh": 0.2, "rw": 0.145, "arch": 0, "nl": 0.3, "nt": 0.145, "na": 30, "tl": 0.72, "tb": 0.06, "tm": 0.085, "tt": 0.03, "ta": -35, "tc": 30, "ungul": 0, "legt": 0.98, "paw": 1.2, "hs": 0.18 }, "h": { "sl": 1, "sw": 0.92, "sh": 0.84, "ml": 0.98, "mwb": 0.5, "mwt": 0.3, "mhb": 0.42, "mht": 0.27, "mdrop": 0.16, "cheek": 0.5, "brow": 0.45, "er": 0.21, "eaz": 36, "eel": 13, "etilt": 20, "pw": 0.6, "ph": 0.6, "earl": 0.8, "earw": 0.44, "earp": 0.75, "eara": 16, "nose": 0.2 }, "c": { "fur": 1, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0.03 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.8, "freq": 10 }, "col": [ "8a8f98", "eef0ee", "2d333d", "f0b63a" ], "m": { "line": -0.05, "sock": -0.3, "tip": 0.8 }
+   }
+  },
+  "cat": {
+   "name": "Cat",
+   "group": "fur",
+   "line": "Cats were never yours. They just live here.",
+   "move": "Ambush",
+   "does": "Waits behind something. Then it’s all claws.",
+   "low": "Waits flat in the grass. Then it’s all claws.",
+   "traits": [ 0.5, 0.5, -2, 1, -1, -0.5, 1, 1
+   ],
+   "sig": [],
+   "loud": { "eyes": 3, "ears": 2, "tail": 2
+   },
+   "nums": { "f": { "bl": 0.74, "lg": 0.5, "lh": 0.54, "ch": 0.185, "cw": 0.135, "wh": 0.15, "ww": 0.12, "rh": 0.185, "rw": 0.135, "arch": 0.035, "nl": 0.2, "nt": 0.115, "na": 40, "tl": 0.98, "tb": 0.055, "tm": 0.045, "tt": 0.036, "ta": -25, "tc": 135, "ungul": 0, "legt": 1, "paw": 1.05, "hs": 0.175 }, "h": { "sl": 1, "sw": 0.98, "sh": 0.9, "ml": 0.33, "mwb": 0.5, "mwt": 0.36, "mhb": 0.38, "mht": 0.25, "mdrop": 0.2, "cheek": 0.55, "brow": 0.3, "er": 0.235, "eaz": 25, "eel": 13, "etilt": 11, "pw": 0.36, "ph": 0.8, "earl": 0.82, "earw": 0.56, "earp": 0.55, "eara": 27, "nose": 0.145 }, "c": { "fur": 0.6, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0.55, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 15 }, "col": [ "c98a4b", "f3e3c8", "6e3d1f", "93ab3a" ], "m": { "line": -0.12, "sock": 0, "tip": 0.6 }
+   }
+  },
+  "bear": {
+   "name": "Bear",
+   "group": "fur",
+   "line": "Bears are lovely until you touch the wrong thing.",
+   "move": "Slam",
+   "does": "Stands up. Comes down.",
+   "low": "Rolls its whole weight on top.",
+   "traits": [ 1, 0, 0, -1, 2, 0.5, 1, -1
+   ],
+   "sig": [],
+   "loud": { "eyes": 0, "ears": 2, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.86, "lg": 0.54, "lh": 0.54, "ch": 0.27, "cw": 0.23, "wh": 0.27, "ww": 0.24, "rh": 0.27, "rw": 0.23, "arch": 0.03, "nl": 0.22, "nt": 0.21, "na": 24, "tl": 0.13, "tb": 0.07, "tm": 0.07, "tt": 0.04, "ta": -30, "tc": 0, "ungul": 0, "legt": 1.25, "paw": 1.45, "hs": 0.215 }, "h": { "sl": 1, "sw": 1.04, "sh": 0.94, "ml": 0.62, "mwb": 0.5, "mwt": 0.34, "mhb": 0.44, "mht": 0.3, "mdrop": 0.22, "cheek": 0.75, "brow": 0.45, "er": 0.155, "eaz": 28, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0.52, "earw": 0.52, "earp": 0.05, "eara": 42, "nose": 0.22 }, "c": { "fur": 1, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.25, "freq": 10 }, "col": [ "6b452b", "a57f58", "2c1a10", "6b3f1c" ], "m": { "line": -0.45, "sock": 0.5, "tip": 0 }
+   }
+  },
+  "rabbit": {
+   "name": "Rabbit",
+   "group": "fur",
+   "line": "A rabbit knows where all the doors are.",
+   "move": "Zigzag",
+   "does": "Two dodges and a thump.",
+   "low": "Two quick wriggles and a thump.",
+   "traits": [ -1.5, -2, 0.5, 1, 1, -0.5, -1, 1.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 1, "ears": 3, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.55, "lg": 0.42, "lh": 0.62, "ch": 0.165, "cw": 0.135, "wh": 0.17, "ww": 0.14, "rh": 0.235, "rw": 0.17, "arch": 0.07, "nl": 0.18, "nt": 0.11, "na": 44, "tl": 0.12, "tb": 0.075, "tm": 0.085, "tt": 0.05, "ta": 30, "tc": 0, "ungul": 0, "legt": 0.95, "paw": 1.1, "hs": 0.165 }, "h": { "sl": 1, "sw": 0.88, "sh": 0.92, "ml": 0.34, "mwb": 0.48, "mwt": 0.32, "mhb": 0.42, "mht": 0.27, "mdrop": 0.22, "cheek": 0.7, "brow": 0.2, "er": 0.27, "eaz": 62, "eel": 12, "etilt": 4, "pw": 0.75, "ph": 0.75, "earl": 2.1, "earw": 0.4, "earp": 0.35, "eara": 14, "nose": 0.1 }, "c": { "fur": 0.75, "scale": 0, "feather": 0, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.25, "freq": 10 }, "col": [ "b79c80", "f7f0e6", "6c5642", "4a2a1c" ], "m": { "line": -0.25, "sock": 0, "tip": -1 }
+   }
+  },
+  "raccoon": {
+   "name": "Raccoon",
+   "group": "fur",
+   "line": "A raccoon has already been through your things.",
+   "move": "Snatch",
+   "does": "Takes something off the other one mid-swing.",
+   "low": "Takes something off the other one mid-swing.",
+   "traits": [ 1, -1, 0.5, 2, 0, 1, 0, 1
+   ],
+   "sig": [],
+   "loud": { "eyes": 1, "ears": 1, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.66, "lg": 0.36, "lh": 0.42, "ch": 0.165, "cw": 0.125, "wh": 0.135, "ww": 0.11, "rh": 0.19, "rw": 0.145, "arch": 0.02, "nl": 0.24, "nt": 0.115, "na": 36, "tl": 0.62, "tb": 0.07, "tm": 0.1, "tt": 0.06, "ta": -16, "tc": 22, "ungul": 0, "legt": 0.86, "paw": 0.95, "hs": 0.172 }, "h": { "sl": 1, "sw": 0.98, "sh": 0.84, "ml": 0.62, "mwb": 0.44, "mwt": 0.21, "mhb": 0.36, "mht": 0.2, "mdrop": 0.22, "cheek": 0.75, "brow": 0.35, "er": 0.215, "eaz": 32, "eel": 12, "etilt": 4, "pw": 0.8, "ph": 0.8, "earl": 0.62, "earw": 0.52, "earp": 0.25, "eara": 22, "nose": 0.16 }, "c": { "fur": 0.9, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 10 }, "m": { "line": -0.15, "sock": 1, "tip": 0.6, "mask": 1, "ring": 9 }, "col": [ "7b7772", "d8d2c3", "211d1b", "2a1b12" ]
+   }
+  },
+  "hyena": {
+   "name": "Hyena",
+   "group": "fur",
+   "line": "Hyenas laugh at the wrong moment, together.",
+   "move": "Cackle",
+   "does": "A laugh, then a bite while they think about the laugh.",
+   "low": "A laugh, then a bite while they think about the laugh.",
+   "traits": [ 1, -0.5, 2, 0.5, -1.5, 2, 0.5, 0
+   ],
+   "sig": [],
+   "loud": { "eyes": 0, "ears": 2, "tail": 1
+   },
+   "nums": { "f": { "bl": 0.82, "lg": 0.68, "lh": 0.56, "ch": 0.225, "cw": 0.15, "wh": 0.165, "ww": 0.125, "rh": 0.165, "rw": 0.145, "arch": 0, "nl": 0.3, "nt": 0.145, "na": 30, "tl": 0.42, "tb": 0.06, "tm": 0.075, "tt": 0.03, "ta": -35, "tc": 30, "ungul": 0, "legt": 0.98, "paw": 1.2, "hs": 0.18 }, "h": { "sl": 1, "sw": 0.92, "sh": 0.84, "ml": 0.8, "mwb": 0.5, "mwt": 0.3, "mhb": 0.42, "mht": 0.27, "mdrop": 0.16, "cheek": 0.5, "brow": 0.45, "er": 0.21, "eaz": 36, "eel": 13, "etilt": 6, "pw": 0.6, "ph": 0.6, "earl": 0.82, "earw": 0.62, "earp": 0.12, "eara": 26, "nose": 0.2 }, "c": { "fur": 0.8, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0.09 }, "p": { "stripe": 0, "spot": 0.95, "diamond": 0, "dorsal": 0.6, "freq": 12 }, "m": { "line": -0.4, "sock": 0.4, "tip": 1 }, "col": [ "b4996e", "d8c9a6", "33261b", "4a2f18" ]
+   }
+  },
+  "porcupine": {
+   "name": "Porcupine",
+   "group": "fur",
+   "line": "Nobody hugs a porcupine twice.",
+   "move": "Quill turn",
+   "does": "Turns around. That’s the whole move.",
+   "low": "Turns around. That’s the whole move.",
+   "traits": [ -0.5, 1, -1, -1, 1, -1, 2, -0.5
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.62, "lg": 0.26, "lh": 0.28, "ch": 0.19, "cw": 0.17, "wh": 0.2, "ww": 0.18, "rh": 0.21, "rw": 0.18, "arch": 0.03, "nl": 0.22, "nt": 0.21, "na": 24, "tl": 0.24, "tb": 0.06, "tm": 0.05, "tt": 0.04, "ta": -30, "tc": 0, "ungul": 0, "legt": 1.25, "paw": 1.05, "hs": 0.165 }, "h": { "sl": 1, "sw": 1.04, "sh": 0.94, "ml": 0.52, "mwb": 0.5, "mwt": 0.34, "mhb": 0.44, "mht": 0.3, "mdrop": 0.22, "cheek": 0.75, "brow": 0.45, "er": 0.16, "eaz": 28, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0.28, "earw": 0.52, "earp": 0.05, "eara": 42, "nose": 0.22 }, "c": { "fur": 1, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.25, "freq": 10 }, "m": { "line": -0.5, "sock": 0, "tip": 0 }, "col": [ "4b3f36", "8c7a64", "241c17", "1a120c" ]
+   }
+  },
+  "zebra": {
+   "name": "Zebra",
+   "group": "hoof",
+   "line": "People have tried to put a saddle on a zebra.",
+   "move": "Back kick",
+   "does": "Both back hooves, no warning.",
+   "low": "Legs too short to kick, so it whips its tail.",
+   "traits": [ 0.5, -0.5, 1.5, -0.5, -1, 1, 2, 0.5
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 0, "ears": 1, "tail": 1
+   },
+   "nums": { "f": { "bl": 0.95, "lg": 0.84, "lh": 0.88, "ch": 0.245, "cw": 0.175, "wh": 0.215, "ww": 0.19, "rh": 0.245, "rw": 0.2, "arch": -0.01, "nl": 0.5, "nt": 0.165, "na": 46, "tl": 0.62, "tb": 0.045, "tm": 0.03, "tt": 0.022, "ta": -62, "tc": 0, "ungul": 1, "legt": 0.86, "paw": 1, "hs": 0.185 }, "h": { "sl": 1, "sw": 0.72, "sh": 0.92, "ml": 1.45, "mwb": 0.5, "mwt": 0.36, "mhb": 0.55, "mht": 0.33, "mdrop": 0.38, "cheek": 0.3, "brow": 0.15, "er": 0.21, "eaz": 66, "eel": 14, "etilt": 4, "pw": 0.95, "ph": 0.5, "earl": 0.95, "earw": 0.32, "earp": 0.55, "eara": 18, "nose": 0.2 }, "c": { "fur": 0.18, "scale": 0, "feather": 0, "gloss": 0.35, "crest": 0.17 }, "p": { "stripe": 1, "spot": 0, "diamond": 0, "dorsal": 0.5, "freq": 11.5 }, "col": [ "f0ebdf", "f7f3ea", "1d1a1c", "4a2c18" ], "m": { "line": -2, "sock": 0, "tip": 1 }
+   }
+  },
+  "deer": {
+   "name": "Deer",
+   "group": "hoof",
+   "line": "A deer hears the plan before you’ve finished it.",
+   "move": "Bolt",
+   "does": "Gone, and back again from the side.",
+   "low": "Darts off, and is back again from the side.",
+   "traits": [ -2, 0.5, 1, 0, 1, -1, -1.5, 2
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 1, "ears": 3, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.8, "lg": 0.8, "lh": 0.84, "ch": 0.2, "cw": 0.145, "wh": 0.165, "ww": 0.14, "rh": 0.205, "rw": 0.155, "arch": 0.015, "nl": 0.5, "nt": 0.105, "na": 56, "tl": 0.22, "tb": 0.05, "tm": 0.05, "tt": 0.02, "ta": 20, "tc": 0, "ungul": 1, "legt": 0.8, "paw": 0.85, "hs": 0.155 }, "h": { "sl": 1, "sw": 0.78, "sh": 0.88, "ml": 1, "mwb": 0.46, "mwt": 0.27, "mhb": 0.46, "mht": 0.25, "mdrop": 0.28, "cheek": 0.25, "brow": 0.2, "er": 0.26, "eaz": 60, "eel": 12, "etilt": 6, "pw": 0.95, "ph": 0.6, "earl": 1.15, "earw": 0.42, "earp": 0.6, "eara": 62, "nose": 0.17 }, "c": { "fur": 0.3, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0.9, "diamond": 0, "dorsal": 0.35, "freq": 12 }, "col": [ "a9683a", "f1e2c6", "f3e6cd", "3a2413" ], "m": { "line": -0.3, "sock": 0, "tip": 0 }
+   }
+  },
+  "goat": {
+   "name": "Goat",
+   "group": "hoof",
+   "line": "Nobody has ever talked a goat out of it.",
+   "move": "Headbutt",
+   "does": "Lowers its head and means it.",
+   "low": "Pops up under the chin.",
+   "traits": [ 1.5, -1, 0, -1, -0.5, 1, 2, 0
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 2, "ears": 1, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.78, "lg": 0.6, "lh": 0.62, "ch": 0.225, "cw": 0.165, "wh": 0.22, "ww": 0.18, "rh": 0.205, "rw": 0.165, "arch": -0.01, "nl": 0.34, "nt": 0.13, "na": 50, "tl": 0.18, "tb": 0.045, "tm": 0.045, "tt": 0.02, "ta": 45, "tc": 0, "ungul": 1, "legt": 0.86, "paw": 0.95, "hs": 0.168 }, "h": { "sl": 1, "sw": 0.76, "sh": 0.88, "ml": 1.05, "mwb": 0.46, "mwt": 0.32, "mhb": 0.5, "mht": 0.29, "mdrop": 0.34, "cheek": 0.25, "brow": 0.25, "er": 0.235, "eaz": 58, "eel": 14, "etilt": 0, "pw": 1.05, "ph": 0.3, "earl": 0.85, "earw": 0.36, "earp": 0.55, "eara": 82, "nose": 0.15 }, "c": { "fur": 0.7, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0.35, "diamond": 0, "dorsal": 0.55, "freq": 8 }, "col": [ "cfc0a4", "f5eedf", "5b4632", "e6b64c" ], "m": { "line": -0.55, "sock": 0.6, "tip": 0 }
+   }
+  },
+  "boar": {
+   "name": "Boar",
+   "group": "hoof",
+   "line": "A boar has never once gone around.",
+   "move": "Charge",
+   "does": "Tusks down, straight line, no brakes.",
+   "low": "Tusks down, straight line, no brakes.",
+   "traits": [ 2, -1.5, 0, -2, -0.5, 1, 1, -1
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 1, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.84, "lg": 0.44, "lh": 0.42, "ch": 0.265, "cw": 0.17, "wh": 0.215, "ww": 0.165, "rh": 0.2, "rw": 0.15, "arch": 0.03, "nl": 0.18, "nt": 0.19, "na": 8, "tl": 0.3, "tb": 0.035, "tm": 0.025, "tt": 0.02, "ta": -50, "tc": 0, "ungul": 1, "legt": 0.82, "paw": 0.9, "hs": 0.2 }, "h": { "sl": 1, "sw": 0.82, "sh": 0.94, "ml": 1.35, "mwb": 0.5, "mwt": 0.37, "mhb": 0.48, "mht": 0.32, "mdrop": 0.2, "cheek": 0.75, "brow": 0.45, "er": 0.14, "eaz": 48, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0.72, "earw": 0.44, "earp": 0.7, "eara": 30, "nose": 0.26 }, "c": { "fur": 0.75, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0.1 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.6, "freq": 10 }, "m": { "line": -0.8, "sock": 0.6, "tip": 0 }, "col": [ "5d4c3f", "86715d", "231a14", "3a2413" ]
+   }
+  },
+  "rhino": {
+   "name": "Rhino",
+   "group": "hoof",
+   "line": "A rhino decides what it was after it hits it.",
+   "move": "Flatten",
+   "does": "Runs through where you were standing.",
+   "low": "Runs through where you were standing.",
+   "traits": [ 1.5, 0, -1.5, -2, -0.5, 0, 2, -1.5
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 1, "tail": 0
+   },
+   "nums": { "f": { "bl": 1, "lg": 0.5, "lh": 0.5, "ch": 0.3, "cw": 0.245, "wh": 0.29, "ww": 0.25, "rh": 0.28, "rw": 0.235, "arch": 0.03, "nl": 0.26, "nt": 0.22, "na": 10, "tl": 0.34, "tb": 0.035, "tm": 0.022, "tt": 0.03, "ta": -70, "tc": 0, "ungul": 0.45, "legt": 1.3, "paw": 1.25, "hs": 0.215 }, "h": { "sl": 1, "sw": 0.84, "sh": 0.94, "ml": 1.25, "mwb": 0.56, "mwt": 0.46, "mhb": 0.5, "mht": 0.36, "mdrop": 0.3, "cheek": 0.75, "brow": 0.45, "er": 0.125, "eaz": 62, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0.62, "earw": 0.34, "earp": 0.5, "eara": 24, "nose": 0.05 }, "c": { "fur": 0, "scale": 0.12, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.1, "freq": 10 }, "m": { "line": -2, "sock": 0, "tip": 0 }, "col": [ "8a867e", "a8a398", "55514b", "2a1c14" ]
+   }
+  },
+  "elephant": {
+   "name": "Elephant",
+   "group": "hoof",
+   "line": "An elephant remembers who was nice.",
+   "move": "Stomp",
+   "does": "One foot. The ground does the rest.",
+   "low": "Leans over and drops on it.",
+   "traits": [ 0, 1.5, 2, -1, 2, 0.5, 1, 1.5
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 3, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.92, "lg": 0.7, "lh": 0.7, "ch": 0.32, "cw": 0.26, "wh": 0.31, "ww": 0.27, "rh": 0.3, "rw": 0.25, "arch": 0.03, "nl": 0.16, "nt": 0.23, "na": 18, "tl": 0.46, "tb": 0.04, "tm": 0.026, "tt": 0.035, "ta": -74, "tc": 0, "ungul": 0.4, "legt": 1.4, "paw": 1.2, "hs": 0.235 }, "h": { "sl": 1, "sw": 0.88, "sh": 1.05, "ml": 0.3, "mwb": 0.5, "mwt": 0.4, "mhb": 0.5, "mht": 0.38, "mdrop": 0.36, "cheek": 0.75, "brow": 0.45, "er": 0.13, "eaz": 56, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 1.25, "earw": 1.35, "earp": 0.02, "eara": 74, "nose": 0 }, "c": { "fur": 0, "scale": 0.1, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.05, "freq": 10 }, "m": { "line": -2, "sock": 0, "tip": 0, "trunk": 1 }, "col": [ "8d8b8c", "a8a5a3", "5d5859", "3a2413" ]
+   }
+  },
+  "giraffe": {
+   "name": "Giraffe",
+   "group": "hoof",
+   "line": "A giraffe saw this coming from the next field.",
+   "move": "Neck swing",
+   "does": "Swings its whole neck like a gate.",
+   "low": "Swings its head round in one long, low arc.",
+   "traits": [ -0.5, 1, 0.5, -0.5, 1, -1.5, 0, 2
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 1, "ears": 1, "tail": 1
+   },
+   "nums": { "f": { "bl": 0.78, "lg": 0.98, "lh": 0.9, "ch": 0.2, "cw": 0.145, "wh": 0.165, "ww": 0.14, "rh": 0.205, "rw": 0.155, "arch": 0.015, "nl": 1.05, "nt": 0.115, "na": 64, "tl": 0.5, "tb": 0.035, "tm": 0.022, "tt": 0.035, "ta": -68, "tc": 0, "ungul": 1, "legt": 0.8, "paw": 0.85, "hs": 0.15 }, "h": { "sl": 1, "sw": 0.78, "sh": 0.88, "ml": 1.15, "mwb": 0.46, "mwt": 0.27, "mhb": 0.46, "mht": 0.25, "mdrop": 0.28, "cheek": 0.25, "brow": 0.2, "er": 0.24, "eaz": 60, "eel": 12, "etilt": 6, "pw": 0.95, "ph": 0.6, "earl": 0.72, "earw": 0.36, "earp": 0.6, "eara": 68, "nose": 0.17 }, "c": { "fur": 0.3, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 1, "diamond": 0, "dorsal": 0, "freq": 4 }, "m": { "line": -2, "sock": -1, "tip": 0.8 }, "col": [ "e3b76c", "f6e6c2", "7f4420", "2a1a10" ]
+   }
+  },
+  "bison": {
+   "name": "Bison",
+   "group": "hoof",
+   "line": "They say bison walk into the storm, so it’s over sooner.",
+   "move": "Shoulder",
+   "does": "Leans in and doesn’t stop leaning.",
+   "low": "Leans in and doesn’t stop leaning.",
+   "traits": [ 1, 1.5, 1.5, -2, 0.5, -1, 2, -1
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.86, "lg": 0.5, "lh": 0.54, "ch": 0.35, "cw": 0.235, "wh": 0.25, "ww": 0.19, "rh": 0.21, "rw": 0.17, "arch": 0.03, "nl": 0.14, "nt": 0.25, "na": -6, "tl": 0.34, "tb": 0.035, "tm": 0.025, "tt": 0.03, "ta": -64, "tc": 0, "ungul": 1, "legt": 1, "paw": 1, "hs": 0.225 }, "h": { "sl": 1, "sw": 1.04, "sh": 0.94, "ml": 0.8, "mwb": 0.54, "mwt": 0.42, "mhb": 0.52, "mht": 0.36, "mdrop": 0.34, "cheek": 0.75, "brow": 0.45, "er": 0.13, "eaz": 58, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0.42, "earw": 0.3, "earp": 0.5, "eara": 72, "nose": 0.24 }, "c": { "fur": 1, "scale": 0, "feather": 0, "gloss": 0.2, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.7, "freq": 10 }, "m": { "line": -2, "sock": 0.7, "tip": 0 }, "col": [ "64432a", "6f4f33", "20150d", "2a1810" ]
+   }
+  },
+  "owl": {
+   "name": "Owl",
+   "group": "sky",
+   "line": "An owl has already seen it.",
+   "move": "Dive",
+   "does": "Comes down from above with no sound at all.",
+   "low": "Rears up tall, then comes down with no sound at all.",
+   "traits": [ 0, 1, -1, 0.5, 0.5, -2, 0, 2
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 3, "ears": 1, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.6, "lg": 0.42, "lh": 0.42, "ch": 0.22, "cw": 0.2, "wh": 0.2, "ww": 0.19, "rh": 0.19, "rw": 0.17, "arch": 0.03, "nl": 0.16, "nt": 0.17, "na": 60, "tl": 0.4, "tb": 0.08, "tm": 0.085, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1.15, "hs": 0.2 }, "h": { "sl": 0.92, "sw": 1.12, "sh": 1, "ml": 0.12, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.55, "er": 0.36, "eaz": 23, "eel": 6, "etilt": 14, "pw": 0.62, "ph": 0.62, "earl": 0.7, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.25, "scale": 0, "feather": 1, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0.6, "diamond": 0, "dorsal": 0.3, "freq": 12 }, "col": [ "9a6a3e", "e9c48a", "3b2a1c", "f2a81d" ], "m": { "line": -0.9, "sock": 0, "tip": 0.4, "disc": 1 }
+   }
+  },
+  "eagle": {
+   "name": "Eagle",
+   "group": "sky",
+   "line": "An eagle picks one fish and forgets the others.",
+   "move": "Talon grab",
+   "does": "Picks one part and closes on it.",
+   "low": "Picks one part and closes on it.",
+   "traits": [ 2, 1, -1, -1, -0.5, 1, 1, 2
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 2, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.6, "lg": 0.42, "lh": 0.42, "ch": 0.205, "cw": 0.175, "wh": 0.2, "ww": 0.19, "rh": 0.19, "rw": 0.17, "arch": 0.03, "nl": 0.24, "nt": 0.13, "na": 60, "tl": 0.44, "tb": 0.08, "tm": 0.085, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1.15, "hs": 0.2 }, "h": { "sl": 0.92, "sw": 0.86, "sh": 0.9, "ml": 0.3, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.9, "er": 0.22, "eaz": 42, "eel": 10, "etilt": 14, "pw": 0.55, "ph": 0.55, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.2, "scale": 0, "feather": 1, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.4, "freq": 12 }, "m": { "line": -2, "sock": 0, "tip": -1, "disc": 0, "beak": [ 0.42, 0.2, 0.55, "e0a62a", "8a5a14" ], "hd": [ "f3eee2", "ffffff", "cfc6b2" ] }, "col": [ "4f3420", "6d4b30", "241710", "f2bd35" ]
+   }
+  },
+  "vulture": {
+   "name": "Vulture",
+   "group": "sky",
+   "line": "Vultures have never had to hurry.",
+   "move": "Circle",
+   "does": "Goes round and round until there’s an opening.",
+   "low": "Goes round and round until there’s an opening.",
+   "traits": [ -1, 2, 0.5, 0.5, -1, -0.5, 0, 1
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.6, "lg": 0.42, "lh": 0.42, "ch": 0.215, "cw": 0.2, "wh": 0.2, "ww": 0.19, "rh": 0.19, "rw": 0.17, "arch": 0.03, "nl": 0.46, "nt": 0.065, "na": 38, "tl": 0.34, "tb": 0.08, "tm": 0.085, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1.15, "hs": 0.155 }, "h": { "sl": 0.92, "sw": 0.8, "sh": 0.84, "ml": 0.42, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.5, "er": 0.2, "eaz": 52, "eel": 10, "etilt": 14, "pw": 0.62, "ph": 0.62, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.2, "scale": 0, "feather": 1, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.2, "freq": 12 }, "m": { "line": -2, "sock": 0, "tip": 0.4, "disc": 0, "beak": [ 0.46, 0.17, 0.7, "e6d6b4", "6a5638" ], "hd": [ "c87a66", "d79a86", "8f4a3c" ], "hs": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85 } }, "col": [ "332d2b", "4c443f", "171311", "6b3a1c" ]
+   }
+  },
+  "toucan": {
+   "name": "Toucan",
+   "group": "sky",
+   "line": "The beak arrives first. Then the toucan.",
+   "move": "Beak clack",
+   "does": "One loud snap that makes everyone flinch.",
+   "low": "One loud snap that makes everyone flinch.",
+   "traits": [ 0.5, -1, 1, 0, 1, 2, -0.5, -0.5
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 2, "ears": 0, "tail": 1
+   },
+   "nums": { "f": { "bl": 0.52, "lg": 0.42, "lh": 0.42, "ch": 0.17, "cw": 0.15, "wh": 0.2, "ww": 0.19, "rh": 0.19, "rw": 0.17, "arch": 0.03, "nl": 0.16, "nt": 0.13, "na": 60, "tl": 0.52, "tb": 0.08, "tm": 0.07, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1.15, "hs": 0.2 }, "h": { "sl": 0.92, "sw": 0.86, "sh": 0.9, "ml": 0.2, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.1, "er": 0.23, "eaz": 54, "eel": 12, "etilt": 14, "pw": 0.6, "ph": 0.6, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.2, "scale": 0, "feather": 1, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 12 }, "m": { "line": 0.05, "sock": 0, "tip": 0, "disc": 0, "beak": [ 1.55, 0.36, 0.35, "f08a24", "2a1712" ] }, "col": [ "232126", "f6e9b8", "100f12", "3aa7d8" ]
+   }
+  },
+  "peacock": {
+   "name": "Peacock",
+   "group": "sky",
+   "line": "A peacock has never wondered if it’s too much.",
+   "move": "Full fan",
+   "does": "Opens everything at once. Nobody can look away.",
+   "low": "Opens everything at once. Nobody can look away.",
+   "traits": [ 1, 0, 0, 0, -1, 2, 1, -0.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 0, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.6, "lg": 0.42, "lh": 0.42, "ch": 0.18, "cw": 0.155, "wh": 0.2, "ww": 0.19, "rh": 0.19, "rw": 0.17, "arch": 0.03, "nl": 0.52, "nt": 0.062, "na": 66, "tl": 0.3, "tb": 0.08, "tm": 0.085, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1.15, "hs": 0.13 }, "h": { "sl": 0.92, "sw": 0.84, "sh": 0.88, "ml": 0.22, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.55, "er": 0.2, "eaz": 56, "eel": 6, "etilt": 14, "pw": 0.62, "ph": 0.62, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.2, "scale": 0, "feather": 1, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.2, "freq": 12 }, "m": { "line": -2, "sock": 0, "tip": 0.4, "disc": 0, "beak": [ 0.34, 0.13, 0.25, "cfc7b4", "8d846f" ], "crown": 1 }, "col": [ "1c5bb0", "1f8a78", "123063", "3a2413" ]
+   }
+  },
+  "bat": {
+   "name": "Bat",
+   "group": "sky",
+   "line": "A bat finds out what a room is like by shouting at it.",
+   "move": "Screech",
+   "does": "Finds you in the dark, then tells everyone.",
+   "low": "Finds you in the dark, then tells everyone.",
+   "traits": [ 0, -1, 1, 1, 0.5, -1, -1.5, 1.5
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 0, "ears": 3, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.5, "lg": 0.3, "lh": 0.3, "ch": 0.155, "cw": 0.125, "wh": 0.135, "ww": 0.11, "rh": 0.135, "rw": 0.125, "arch": 0.02, "nl": 0.24, "nt": 0.115, "na": 36, "tl": 0.14, "tb": 0.05, "tm": 0.045, "tt": 0.045, "ta": -18, "tc": 30, "ungul": 0, "legt": 0.86, "paw": 0.95, "hs": 0.17 }, "h": { "sl": 1, "sw": 0.98, "sh": 0.84, "ml": 0.42, "mwb": 0.44, "mwt": 0.21, "mhb": 0.36, "mht": 0.2, "mdrop": 0.22, "cheek": 0.75, "brow": 0.35, "er": 0.2, "eaz": 32, "eel": 12, "etilt": 20, "pw": 0.9, "ph": 0.9, "earl": 1.35, "earw": 0.74, "earp": 0.5, "eara": 24, "nose": 0.18 }, "c": { "fur": 0.9, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.1, "freq": 10 }, "m": { "line": -0.3, "sock": 0.8, "tip": 0 }, "col": [ "5e4636", "a68a6c", "2b1e17", "1a1010" ]
+   }
+  },
+  "penguin": {
+   "name": "Penguin",
+   "group": "sky",
+   "line": "Penguins take turns standing in the wind.",
+   "move": "Belly slide",
+   "does": "Goes in low and fast on its stomach.",
+   "low": "Goes in low and fast on its stomach.",
+   "traits": [ 0, 1.5, 2, -1, 1.5, 0, 1, -0.5
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.44, "lg": 0.22, "lh": 0.2, "ch": 0.24, "cw": 0.2, "wh": 0.2, "ww": 0.19, "rh": 0.2, "rw": 0.17, "arch": 0.03, "nl": 0.22, "nt": 0.15, "na": 78, "tl": 0.16, "tb": 0.08, "tm": 0.05, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 1, "hs": 0.2 }, "h": { "sl": 0.92, "sw": 0.86, "sh": 0.9, "ml": 0.18, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.55, "er": 0.17, "eaz": 52, "eel": 6, "etilt": 14, "pw": 0.6, "ph": 0.6, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.2, "scale": 0, "feather": 0.5, "gloss": 0.45, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.1, "freq": 12 }, "m": { "line": -0.25, "sock": 0, "tip": 0.4, "disc": 0, "beak": [ 0.62, 0.13, 0.2, "e88a34", "1c1a1c" ], "patch": 0.7, "pcol": "f2b23c" }, "col": [ "23272f", "f6f4ed", "11141a", "a33f22" ]
+   }
+  },
+  "cassowary": {
+   "name": "Cassowary",
+   "group": "sky",
+   "line": "People back away from a cassowary before they know why.",
+   "move": "Kick down",
+   "does": "One kick, from the top, with the big claw.",
+   "low": "Rears up and comes down claw first.",
+   "traits": [ 2, 0, -2, -0.5, -1.5, 1, 1, 0.5
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.6, "lg": 0.62, "lh": 0.6, "ch": 0.25, "cw": 0.2, "wh": 0.2, "ww": 0.19, "rh": 0.23, "rw": 0.19, "arch": 0.03, "nl": 0.52, "nt": 0.075, "na": 60, "tl": 0.18, "tb": 0.08, "tm": 0.085, "tt": 0.06, "ta": -30, "tc": 0, "ungul": 0, "legt": 1.05, "paw": 1.25, "hs": 0.15 }, "h": { "sl": 0.92, "sw": 0.8, "sh": 0.86, "ml": 0.32, "mwb": 0.34, "mwt": 0.17, "mhb": 0.34, "mht": 0.2, "mdrop": 0.22, "cheek": 0.6, "brow": 0.55, "er": 0.21, "eaz": 54, "eel": 6, "etilt": 14, "pw": 0.62, "ph": 0.62, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0.9, "scale": 0, "feather": 0.25, "gloss": 0.15, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 12 }, "m": { "line": -2, "sock": 0, "tip": 0.4, "disc": 0, "beak": [ 0.66, 0.16, 0.25, "4a4640", "1c1917" ], "hd": [ "2f86c9", "3fb0d8", "b8322c" ], "hs": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85 } }, "col": [ "1d1a1b", "2a2526", "0d0b0c", "b4481c" ]
+   }
+  },
+  "shark": {
+   "name": "Shark",
+   "group": "water",
+   "line": "Sharks have one gear.",
+   "move": "Ram",
+   "does": "Straight through, nose first.",
+   "low": "Straight through at ankle height.",
+   "traits": [ 2, -1, -1, -1, -1.5, -0.5, 0.5, 0.5
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 1, "lg": 0.4, "lh": 0.4, "ch": 0.2, "cw": 0.16, "wh": 0.18, "ww": 0.15, "rh": 0.15, "rw": 0.12, "arch": 0.02, "nl": 0.26, "nt": 0.18, "na": 18, "tl": 0.95, "tb": 0.1, "tm": 0.05, "tt": 0.03, "ta": 4, "tc": 14, "ungul": 0, "legt": 1, "paw": 1, "hs": 0.185 }, "h": { "sl": 1.1, "sw": 0.8, "sh": 0.76, "ml": 1, "mwb": 0.6, "mwt": 0.34, "mhb": 0.46, "mht": 0.22, "mdrop": 0.02, "cheek": 0.3, "brow": 0.15, "er": 0.17, "eaz": 62, "eel": 10, "etilt": 2, "pw": 0.75, "ph": 0.9, "earl": 0, "earw": 0.3, "earp": 0.8, "eara": 30, "nose": 0.03 }, "c": { "fur": 0, "scale": 0.12, "feather": 0, "gloss": 0.8, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.95, "freq": 10 }, "col": [ "6f8596", "f2f5f4", "3a4c5e", "15181c" ], "m": { "line": -0.12, "sock": 0, "tip": 0.5 }
+   }
+  },
+  "orca": {
+   "name": "Orca",
+   "group": "water",
+   "line": "Orcas talk it over first. That’s the bad part.",
+   "move": "Tail slap",
+   "does": "Turns side-on and swings the whole back end.",
+   "low": "Turns side-on and swings the whole back end.",
+   "traits": [ 1.5, 0.5, 2, 1.5, -1, 0.5, 0, 1
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 1.08, "lg": 0.4, "lh": 0.4, "ch": 0.23, "cw": 0.19, "wh": 0.18, "ww": 0.15, "rh": 0.15, "rw": 0.12, "arch": 0.02, "nl": 0.26, "nt": 0.18, "na": 18, "tl": 0.95, "tb": 0.1, "tm": 0.05, "tt": 0.03, "ta": 4, "tc": 14, "ungul": 0, "legt": 1, "paw": 1, "hs": 0.185 }, "h": { "sl": 1.05, "sw": 0.86, "sh": 0.86, "ml": 0.62, "mwb": 0.62, "mwt": 0.4, "mhb": 0.52, "mht": 0.3, "mdrop": 0.02, "cheek": 0.3, "brow": 0.15, "er": 0.14, "eaz": 62, "eel": 10, "etilt": 2, "pw": 0.75, "ph": 0.9, "earl": 0, "earw": 0.3, "earp": 0.8, "eara": 30, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 10 }, "m": { "line": -0.18, "sock": 0, "tip": 0, "patch": 1, "pcol": "ffffff" }, "col": [ "17191e", "f6f7f6", "0a0b0e", "2a2a2a" ]
+   }
+  },
+  "octopus": {
+   "name": "Octopus",
+   "group": "water",
+   "line": "The octopus has left, and the lid is back on.",
+   "move": "Ink",
+   "does": "Leaves a cloud where it used to be.",
+   "low": "Leaves a cloud where it used to be.",
+   "traits": [ -0.5, 0, -2, 2, 0.5, -1, -2, 1
+   ],
+   "sig": [ "arms"
+   ],
+   "loud": { "eyes": 3, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.42, "lg": 0.24, "lh": 0.24, "ch": 0.17, "cw": 0.165, "wh": 0.15, "ww": 0.15, "rh": 0.13, "rw": 0.125, "arch": 0.03, "nl": 0.16, "nt": 0.13, "na": 64, "tl": 0.06, "tb": 0.05, "tm": 0.03, "tt": 0.02, "ta": -30, "tc": 0, "ungul": 0, "legt": 0.9, "paw": 0.8, "hs": 0.21 }, "h": { "sl": 1.15, "sw": 0.98, "sh": 1.12, "ml": 0.02, "mwb": 0.34, "mwt": 0.16, "mhb": 0.3, "mht": 0.14, "mdrop": 0.22, "cheek": 0.2, "brow": 0.3, "er": 0.25, "eaz": 50, "eel": -6, "etilt": 14, "pw": 1.05, "ph": 0.3, "earl": 0, "earw": 0.26, "earp": 0.95, "eara": 38, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 0.55, "diamond": 0, "dorsal": 0.1, "freq": 12 }, "m": { "line": -0.9, "sock": 0, "tip": 0.4, "disc": 0, "nomouth": 1, "nc": 1 }, "col": [ "b9553c", "eab592", "7c3024", "ecc04e" ]
+   }
+  },
+  "manta": {
+   "name": "Manta ray",
+   "group": "water",
+   "line": "Nothing in the sea is less worried than a manta ray.",
+   "move": "Glide",
+   "does": "Drifts past everything you throw at it.",
+   "low": "Drifts past everything you throw at it.",
+   "traits": [ -0.5, 1, -0.5, -0.5, 2, -0.5, -1, -0.5
+   ],
+   "sig": [ "wings"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 2
+   },
+   "nums": { "f": { "bl": 0.86, "lg": 0.24, "lh": 0.24, "ch": 0.12, "cw": 0.24, "wh": 0.11, "ww": 0.21, "rh": 0.09, "rw": 0.13, "arch": 0.02, "nl": 0.12, "nt": 0.14, "na": 6, "tl": 1.05, "tb": 0.05, "tm": 0.022, "tt": 0.01, "ta": 0, "tc": 8, "ungul": 0, "legt": 1, "paw": 1, "hs": 0.165 }, "h": { "sl": 0.9, "sw": 1.2, "sh": 0.62, "ml": 0.24, "mwb": 0.8, "mwt": 0.62, "mhb": 0.34, "mht": 0.2, "mdrop": 0.02, "cheek": 0.3, "brow": 0.15, "er": 0.15, "eaz": 82, "eel": 10, "etilt": 2, "pw": 0.75, "ph": 0.9, "earl": 0, "earw": 0.3, "earp": 0.8, "eara": 30, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 0.4, "diamond": 0, "dorsal": 0.2, "freq": 10 }, "m": { "line": -0.2, "sock": 0, "tip": 0 }, "col": [ "2f4257", "f0f3f3", "17222e", "14181c" ]
+   }
+  },
+  "walrus": {
+   "name": "Walrus",
+   "group": "water",
+   "line": "A walrus takes up the whole rock and sleeps fine.",
+   "move": "Belly flop",
+   "does": "All of it lands, all at once.",
+   "low": "All of it lands, all at once.",
+   "traits": [ 0.5, 0.5, 1, -1, 0.5, 1.5, 1.5, -1.5
+   ],
+   "sig": [ "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.86, "lg": 0.24, "lh": 0.2, "ch": 0.28, "cw": 0.24, "wh": 0.25, "ww": 0.21, "rh": 0.19, "rw": 0.16, "arch": 0.03, "nl": 0.24, "nt": 0.22, "na": 42, "tl": 0.1, "tb": 0.07, "tm": 0.07, "tt": 0.04, "ta": -30, "tc": 0, "ungul": 0, "legt": 1.25, "paw": 1.5, "hs": 0.2 }, "h": { "sl": 1, "sw": 0.88, "sh": 0.82, "ml": 0.42, "mwb": 0.66, "mwt": 0.62, "mhb": 0.46, "mht": 0.4, "mdrop": 0.3, "cheek": 0.75, "brow": 0.45, "er": 0.12, "eaz": 48, "eel": 14, "etilt": 4, "pw": 0.7, "ph": 0.7, "earl": 0, "earw": 0.52, "earp": 0.05, "eara": 42, "nose": 0.16 }, "c": { "fur": 0.12, "scale": 0.1, "feather": 0, "gloss": 0.35, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.1, "freq": 10 }, "m": { "line": -2, "sock": 0, "tip": 0, "whisk": 1 }, "col": [ "99694f", "b98b6d", "5c3c2d", "2a1a12" ]
+   }
+  },
+  "lionfish": {
+   "name": "Lionfish",
+   "group": "water",
+   "line": "A lionfish dresses like a warning and means it.",
+   "move": "Flare",
+   "does": "Opens its spines. Whoever bites it is sorry.",
+   "low": "Opens its spines. Whoever bites it is sorry.",
+   "traits": [ 0.5, 1, -1, 0.5, -1.5, 2, 0.5, 0
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 2
+   },
+   "nums": { "f": { "bl": 0.78, "lg": 0.3, "lh": 0.3, "ch": 0.22, "cw": 0.13, "wh": 0.19, "ww": 0.11, "rh": 0.14, "rw": 0.09, "arch": 0.02, "nl": 0.14, "nt": 0.18, "na": 18, "tl": 0.46, "tb": 0.08, "tm": 0.05, "tt": 0.03, "ta": 4, "tc": 14, "ungul": 0, "legt": 1, "paw": 1, "hs": 0.185 }, "h": { "sl": 1.1, "sw": 0.7, "sh": 0.86, "ml": 0.62, "mwb": 0.6, "mwt": 0.36, "mhb": 0.46, "mht": 0.22, "mdrop": 0.02, "cheek": 0.3, "brow": 0.15, "er": 0.21, "eaz": 62, "eel": 10, "etilt": 2, "pw": 0.6, "ph": 0.6, "earl": 0, "earw": 0.3, "earp": 0.8, "eara": 30, "nose": 0 }, "c": { "fur": 0, "scale": 0.4, "feather": 0, "gloss": 0.7, "crest": 0 }, "p": { "stripe": 1, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 15 }, "m": { "line": -2, "sock": 0, "tip": 0 }, "col": [ "f1dfcb", "f8efe0", "a83420", "d99a3a" ]
+   }
+  },
+  "eel": {
+   "name": "Eel",
+   "group": "water",
+   "line": "An eel lives in a hole and likes it there.",
+   "move": "Lunge",
+   "does": "Out of the gap and back before you’ve moved.",
+   "low": "Out of the gap and back before you’ve moved.",
+   "traits": [ -1, 2, -1.5, 1.5, -1, -2, 0.5, 0
+   ],
+   "sig": [],
+   "loud": { "eyes": 1, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 1.15, "lg": 0, "lh": 0, "ch": 0.12, "cw": 0.09, "wh": 0.12, "ww": 0.14, "rh": 0.115, "rw": 0.075, "arch": 0, "nl": 0.72, "nt": 0.075, "na": 62, "tl": 1.35, "tb": 0.11, "tm": 0.075, "tt": 0.02, "ta": 0, "tc": 30, "ungul": 0, "legt": 0.7, "paw": 0.8, "hs": 0.15 }, "h": { "sl": 1.15, "sw": 0.86, "sh": 0.6, "ml": 0.85, "mwb": 0.72, "mwt": 0.32, "mhb": 0.34, "mht": 0.2, "mdrop": 0.1, "cheek": 0.55, "brow": 0.25, "er": 0.17, "eaz": 62, "eel": 20, "etilt": 16, "pw": 0.6, "ph": 0.6, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0.03 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 1, "diamond": 0, "dorsal": 0.1, "freq": 9 }, "m": { "line": -2, "sock": 0, "tip": 0 }, "col": [ "6f7a34", "cdbb58", "2c2a16", "e9e2c4" ]
+   }
+  },
+  "shrimp": {
+   "name": "Mantis shrimp",
+   "group": "water",
+   "line": "A mantis shrimp throws the first punch. It’s usually the last.",
+   "move": "Punch",
+   "does": "One hit, too quick to see. You hear it after.",
+   "low": "One hit, too quick to see. You hear it after.",
+   "traits": [ 2, -2, -1, 0, -1, 1.5, 0, 2
+   ],
+   "sig": [ "arms"
+   ],
+   "loud": { "eyes": 2, "ears": 0, "tail": 1
+   },
+   "nums": { "f": { "bl": 1, "lg": 0.26, "lh": 0.26, "ch": 0.16, "cw": 0.145, "wh": 0.15, "ww": 0.14, "rh": 0.14, "rw": 0.13, "arch": 0, "nl": 0.2, "nt": 0.14, "na": 14, "tl": 0.55, "tb": 0.115, "tm": 0.1, "tt": 0.08, "ta": -6, "tc": 14, "ungul": 0, "legt": 0.7, "paw": 0.7, "hs": 0.17 }, "h": { "sl": 1.1, "sw": 0.86, "sh": 0.8, "ml": 0.4, "mwb": 0.62, "mwt": 0.3, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.3, "eaz": 44, "eel": 34, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 1, "crest": 0 }, "p": { "stripe": 0.8, "spot": 0, "diamond": 0, "dorsal": 0.2, "freq": 13 }, "m": { "line": -2, "sock": -1, "tip": 0.9, "bug": 1 }, "col": [ "2c9a72", "f08a3e", "17506e", "e65a86" ]
+   }
+  },
+  "snake": {
+   "name": "Snake",
+   "group": "scale",
+   "line": "Snakes don’t chase. They wait.",
+   "move": "Strike",
+   "does": "Holds dead still, then hits once.",
+   "low": "Holds dead still, then hits once, from farther away.",
+   "traits": [ 0.5, 2, -0.5, 1.5, -1, -0.5, -0.5, 0.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 2, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 1.35, "lg": 0, "lh": 0, "ch": 0.105, "cw": 0.125, "wh": 0.12, "ww": 0.14, "rh": 0.1, "rw": 0.11, "arch": 0, "nl": 0.72, "nt": 0.075, "na": 62, "tl": 1.7, "tb": 0.105, "tm": 0.07, "tt": 0.012, "ta": 0, "tc": 30, "ungul": 0, "legt": 0.7, "paw": 0.8, "hs": 0.15 }, "h": { "sl": 1.15, "sw": 0.86, "sh": 0.6, "ml": 0.62, "mwb": 0.72, "mwt": 0.42, "mhb": 0.34, "mht": 0.2, "mdrop": 0.1, "cheek": 0.55, "brow": 0.25, "er": 0.23, "eaz": 58, "eel": 20, "etilt": 16, "pw": 0.16, "ph": 0.95, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0.05 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 1, "dorsal": 0.4, "freq": 9 }, "col": [ "3f7a52", "f0c65a", "23382a", "f0b429" ], "m": { "line": -0.25, "sock": 0, "tip": 0 }
+   }
+  },
+  "croc": {
+   "name": "Croc",
+   "group": "scale",
+   "line": "A croc hasn’t changed in ages. Hasn’t had to.",
+   "move": "Death roll",
+   "does": "Grabs on and spins.",
+   "low": "Grabs on and spins, all body.",
+   "traits": [ 1, 2, -0.5, 0, -1.5, -0.5, 2, -1
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 1.15, "lg": 0.3, "lh": 0.32, "ch": 0.15, "cw": 0.19, "wh": 0.15, "ww": 0.2, "rh": 0.14, "rw": 0.17, "arch": 0, "nl": 0.26, "nt": 0.14, "na": 14, "tl": 1.35, "tb": 0.125, "tm": 0.09, "tt": 0.015, "ta": -14, "tc": 14, "ungul": 0, "legt": 1.2, "paw": 1.1, "hs": 0.17 }, "h": { "sl": 1.1, "sw": 0.86, "sh": 0.62, "ml": 1.7, "mwb": 0.62, "mwt": 0.4, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.2, "eaz": 46, "eel": 34, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0.12 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.6, "crest": 0 }, "p": { "stripe": 0.45, "spot": 0, "diamond": 0, "dorsal": 0.7, "freq": 8 }, "col": [ "5e6b3a", "d9d2a0", "2b3320", "d9b22e" ], "m": { "line": -0.3, "sock": 0, "tip": 0 }
+   }
+  },
+  "turtle": {
+   "name": "Turtle",
+   "group": "scale",
+   "line": "A turtle outlives the argument.",
+   "move": "Shell up",
+   "does": "Goes in. Comes out when you’re tired.",
+   "low": "Goes in. Comes out when you’re tired.",
+   "traits": [ -1, 2, -0.5, -1, 1.5, -1.5, 2, 0
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.74, "lg": 0.28, "lh": 0.28, "ch": 0.17, "cw": 0.2, "wh": 0.17, "ww": 0.21, "rh": 0.16, "rw": 0.19, "arch": 0, "nl": 0.3, "nt": 0.095, "na": 30, "tl": 0.26, "tb": 0.05, "tm": 0.035, "tt": 0.015, "ta": -20, "tc": 14, "ungul": 0, "legt": 1.2, "paw": 1.1, "hs": 0.155 }, "h": { "sl": 1, "sw": 0.86, "sh": 0.72, "ml": 0.34, "mwb": 0.62, "mwt": 0.4, "mhb": 0.34, "mht": 0.24, "mdrop": 0.06, "cheek": 0.5, "brow": 0.6, "er": 0.18, "eaz": 50, "eel": 14, "etilt": 12, "pw": 0.8, "ph": 0.8, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.6, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 8 }, "m": { "line": -0.45, "sock": 0, "tip": 0, "beak": [ 0.16, 0.26, 0.5, "8d8352", "4a4428" ] }, "col": [ "70804a", "dccf92", "37401f", "3a2a14" ]
+   }
+  },
+  "chameleon": {
+   "name": "Chameleon",
+   "group": "scale",
+   "line": "A chameleon is looking at you and at the exit.",
+   "move": "Tongue",
+   "does": "Pulls the other one in from across the clearing.",
+   "low": "Pulls the other one in from across the clearing.",
+   "traits": [ -1, 1, 0, 1.5, 0.5, 0, -2, 2
+   ],
+   "sig": [],
+   "loud": { "eyes": 3, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.72, "lg": 0.42, "lh": 0.42, "ch": 0.2, "cw": 0.1, "wh": 0.18, "ww": 0.09, "rh": 0.15, "rw": 0.09, "arch": 0, "nl": 0.12, "nt": 0.12, "na": 24, "tl": 1.15, "tb": 0.07, "tm": 0.045, "tt": 0.02, "ta": -40, "tc": -330, "ungul": 0, "legt": 0.8, "paw": 1.1, "hs": 0.175 }, "h": { "sl": 1.05, "sw": 0.72, "sh": 0.9, "ml": 0.58, "mwb": 0.62, "mwt": 0.34, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.2, "er": 0.34, "eaz": 58, "eel": 14, "etilt": 12, "pw": 0.34, "ph": 0.34, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.6, "crest": 0 }, "p": { "stripe": 0.7, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 7 }, "m": { "line": -0.7, "sock": 0, "tip": 0, "cone": 1 }, "col": [ "57b04a", "d9e38c", "2a748e", "d9a03a" ]
+   }
+  },
+  "frilled": {
+   "name": "Frilled lizard",
+   "group": "scale",
+   "line": "A frilled lizard is mostly umbrella.",
+   "move": "Big show",
+   "does": "Opens the frill, hisses, and hopes.",
+   "low": "Opens the frill, hisses, and hopes.",
+   "traits": [ -0.5, -1, -0.5, 1.5, 0, 2, -1, 0.5
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 2
+   },
+   "nums": { "f": { "bl": 0.74, "lg": 0.4, "lh": 0.44, "ch": 0.135, "cw": 0.115, "wh": 0.125, "ww": 0.115, "rh": 0.13, "rw": 0.12, "arch": 0, "nl": 0.3, "nt": 0.085, "na": 44, "tl": 1.2, "tb": 0.075, "tm": 0.045, "tt": 0.015, "ta": -16, "tc": 24, "ungul": 0, "legt": 0.8, "paw": 1.1, "hs": 0.165 }, "h": { "sl": 1.1, "sw": 0.86, "sh": 0.76, "ml": 0.72, "mwb": 0.62, "mwt": 0.34, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.21, "eaz": 54, "eel": 14, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0.05 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.6, "crest": 0 }, "p": { "stripe": 0.5, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 9 }, "m": { "line": -0.4, "sock": 0, "tip": 0 }, "col": [ "ad8856", "e6cda2", "5c3c22", "dd9a2e" ]
+   }
+  },
+  "frog": {
+   "name": "Tree frog",
+   "group": "scale",
+   "line": "You never meet one frog.",
+   "move": "Leapfrog",
+   "does": "Over the top and behind them.",
+   "low": "Over the top and behind them.",
+   "traits": [ 0, -1, 1.5, 0, 1, 1.5, -1, 0.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 3, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.46, "lg": 0.26, "lh": 0.4, "ch": 0.155, "cw": 0.155, "wh": 0.16, "ww": 0.155, "rh": 0.17, "rw": 0.155, "arch": 0, "nl": 0.08, "nt": 0.15, "na": 30, "tl": 0.03, "tb": 0.05, "tm": 0.03, "tt": 0.02, "ta": -30, "tc": 14, "ungul": 0, "legt": 0.72, "paw": 1.35, "hs": 0.175 }, "h": { "sl": 0.95, "sw": 1.16, "sh": 0.78, "ml": 0.4, "mwb": 0.86, "mwt": 0.66, "mhb": 0.4, "mht": 0.24, "mdrop": 0.12, "cheek": 0.5, "brow": 0.1, "er": 0.36, "eaz": 54, "eel": 38, "etilt": 12, "pw": 0.28, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 8 }, "m": { "line": -0.25, "sock": 0, "tip": 0, "nc": 1 }, "col": [ "5cbf3c", "f4eec8", "2866b8", "e23b2c" ]
+   }
+  },
+  "salamander": {
+   "name": "Salamander",
+   "group": "scale",
+   "line": "A salamander found a damp log years ago. No complaints.",
+   "move": "Slip",
+   "does": "Too wet to hold on to.",
+   "low": "Too wet to hold on to.",
+   "traits": [ -0.5, 1, -1, 0, 1, 0.5, -0.5, -1.5
+   ],
+   "sig": [],
+   "loud": { "eyes": 0, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.94, "lg": 0.22, "lh": 0.22, "ch": 0.125, "cw": 0.13, "wh": 0.12, "ww": 0.125, "rh": 0.12, "rw": 0.12, "arch": 0, "nl": 0.14, "nt": 0.115, "na": 12, "tl": 0.92, "tb": 0.085, "tm": 0.06, "tt": 0.015, "ta": -6, "tc": 16, "ungul": 0, "legt": 0.95, "paw": 1.15, "hs": 0.165 }, "h": { "sl": 1, "sw": 1, "sh": 0.74, "ml": 0.5, "mwb": 0.74, "mwt": 0.56, "mhb": 0.36, "mht": 0.24, "mdrop": 0.06, "cheek": 0.5, "brow": 0.1, "er": 0.22, "eaz": 56, "eel": 28, "etilt": 12, "pw": 0.9, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.85, "crest": 0 }, "p": { "stripe": 0, "spot": 1, "diamond": 0, "dorsal": 0, "freq": 8 }, "m": { "line": -2, "sock": 0, "tip": 0, "nc": 1 }, "col": [ "201e22", "2e2a30", "f4c42c", "141010" ]
+   }
+  },
+  "thorny": {
+   "name": "Thorny devil",
+   "group": "scale",
+   "line": "Everything about a thorny devil says no.",
+   "move": "Spike up",
+   "does": "Stands there. Hitting it hurts.",
+   "low": "Stands there. Hitting it hurts.",
+   "traits": [ 0, 0.5, -1, -0.5, -0.5, 0.5, 2, 0
+   ],
+   "sig": [ "back"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 1
+   },
+   "nums": { "f": { "bl": 0.66, "lg": 0.28, "lh": 0.28, "ch": 0.15, "cw": 0.165, "wh": 0.15, "ww": 0.175, "rh": 0.14, "rw": 0.15, "arch": 0, "nl": 0.12, "nt": 0.115, "na": 24, "tl": 0.55, "tb": 0.075, "tm": 0.05, "tt": 0.015, "ta": 10, "tc": 26, "ungul": 0, "legt": 1.2, "paw": 1.1, "hs": 0.14 }, "h": { "sl": 1.1, "sw": 0.86, "sh": 0.8, "ml": 0.32, "mwb": 0.62, "mwt": 0.36, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.19, "eaz": 54, "eel": 34, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 1, "feather": 0, "gloss": 0.6, "crest": 0 }, "p": { "stripe": 0.8, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 6 }, "m": { "line": -0.8, "sock": 0, "tip": 0, "horned": 1 }, "col": [ "d09a52", "f0dcae", "7c4722", "2a1a10" ]
+   }
+  },
+  "beetle": {
+   "name": "Hercules beetle",
+   "group": "bug",
+   "line": "A hercules beetle lifts things that aren’t its problem.",
+   "move": "Lift",
+   "does": "Gets the horn under and picks them up.",
+   "low": "Gets the horn under and picks them up.",
+   "traits": [ 1.5, 0.5, -0.5, -1.5, 0.5, 0.5, 2, -1
+   ],
+   "sig": [ "horns", "back"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.7, "lg": 0.32, "lh": 0.32, "ch": 0.2, "cw": 0.2, "wh": 0.21, "ww": 0.215, "rh": 0.19, "rw": 0.2, "arch": 0, "nl": 0.1, "nt": 0.18, "na": 8, "tl": 0.05, "tb": 0.08, "tm": 0.05, "tt": 0.03, "ta": -14, "tc": 14, "ungul": 0, "legt": 0.55, "paw": 0.7, "hs": 0.15 }, "h": { "sl": 1.1, "sw": 0.9, "sh": 0.8, "ml": 0.28, "mwb": 0.62, "mwt": 0.4, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.17, "eaz": 62, "eel": 34, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 1, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 8 }, "m": { "line": -2, "sock": 0, "tip": 0, "bug": 1, "jaw": 1 }, "col": [ "2a221b", "3c3126", "100d0a", "0c0a0a" ]
+   }
+  },
+  "moth": {
+   "name": "Luna moth",
+   "group": "bug",
+   "line": "A moth knows one thing. It’s over there, and it’s lit.",
+   "move": "Dust",
+   "does": "One flap, and nobody can see a thing.",
+   "low": "One flap, and nobody can see a thing.",
+   "traits": [ 0.5, -1.5, 0, -0.5, 1, -1, 1, -1
+   ],
+   "sig": [ "wings", "horns"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.52, "lg": 0.26, "lh": 0.26, "ch": 0.18, "cw": 0.165, "wh": 0.16, "ww": 0.15, "rh": 0.15, "rw": 0.14, "arch": 0.035, "nl": 0.1, "nt": 0.15, "na": 20, "tl": 0.1, "tb": 0.07, "tm": 0.05, "tt": 0.03, "ta": -25, "tc": 135, "ungul": 0, "legt": 0.6, "paw": 0.7, "hs": 0.155 }, "h": { "sl": 1, "sw": 0.94, "sh": 0.92, "ml": 0.16, "mwb": 0.5, "mwt": 0.24, "mhb": 0.38, "mht": 0.25, "mdrop": 0.2, "cheek": 0.55, "brow": 0.3, "er": 0.3, "eaz": 58, "eel": 13, "etilt": 11, "pw": 0.36, "ph": 0.8, "earl": 0, "earw": 0.56, "earp": 0.55, "eara": 27, "nose": 0 }, "c": { "fur": 1, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 15 }, "m": { "line": -2, "sock": 0.9, "tip": 0.6, "bug": 1 }, "col": [ "e9ecd2", "fbf8ea", "b45f7e", "1a1414" ]
+   }
+  },
+  "butterfly": {
+   "name": "Butterfly",
+   "group": "bug",
+   "line": "A butterfly has already been somebody else.",
+   "move": "Flutter",
+   "does": "Impossible to hit in a straight line.",
+   "low": "Impossible to hit in a straight line.",
+   "traits": [ 0, 0, 0, 0, 1, 1.5, -2, 0
+   ],
+   "sig": [ "wings", "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.56, "lg": 0.28, "lh": 0.28, "ch": 0.135, "cw": 0.11, "wh": 0.12, "ww": 0.1, "rh": 0.12, "rw": 0.095, "arch": 0.035, "nl": 0.12, "nt": 0.1, "na": 26, "tl": 0.16, "tb": 0.07, "tm": 0.05, "tt": 0.02, "ta": -25, "tc": 135, "ungul": 0, "legt": 0.55, "paw": 0.65, "hs": 0.145 }, "h": { "sl": 1, "sw": 0.92, "sh": 0.9, "ml": 0.22, "mwb": 0.5, "mwt": 0.22, "mhb": 0.38, "mht": 0.25, "mdrop": 0.2, "cheek": 0.55, "brow": 0.3, "er": 0.3, "eaz": 60, "eel": 13, "etilt": 11, "pw": 0.36, "ph": 0.8, "earl": 0, "earw": 0.56, "earp": 0.55, "eara": 27, "nose": 0 }, "c": { "fur": 0.45, "scale": 0, "feather": 0, "gloss": 0.4, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 15 }, "m": { "line": -2, "sock": 0, "tip": 0.6, "bug": 1 }, "col": [ "2a2c38", "6e7286", "12131a", "14100e" ]
+   }
+  },
+  "mantis": {
+   "name": "Mantis",
+   "group": "bug",
+   "line": "A mantis stands very still and thinks about lunch.",
+   "move": "Snap",
+   "does": "Both arms, out and back, already done.",
+   "low": "Both arms, out and back, already done.",
+   "traits": [ 1, 2, -1.5, 1.5, -2, -0.5, 0, 1.5
+   ],
+   "sig": [ "arms", "horns"
+   ],
+   "loud": { "eyes": 3, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.72, "lg": 0.42, "lh": 0.44, "ch": 0.085, "cw": 0.075, "wh": 0.1, "ww": 0.09, "rh": 0.115, "rw": 0.1, "arch": 0, "nl": 0.52, "nt": 0.055, "na": 62, "tl": 0.44, "tb": 0.095, "tm": 0.08, "tt": 0.03, "ta": 6, "tc": 0, "ungul": 0, "legt": 0.55, "paw": 0.6, "hs": 0.135 }, "h": { "sl": 0.72, "sw": 1.2, "sh": 0.9, "ml": 0.42, "mwb": 0.46, "mwt": 0.18, "mhb": 0.44, "mht": 0.18, "mdrop": 0.42, "cheek": 0.1, "brow": 0, "er": 0.36, "eaz": 66, "eel": 22, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 0.5, "crest": 0 }, "p": { "stripe": 0, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 8 }, "m": { "line": -2, "sock": 0, "tip": 0, "bug": 1, "dot": 1 }, "col": [ "94c24a", "dbe79a", "567a28", "5f7a24" ]
+   }
+  },
+  "scorpion": {
+   "name": "Scorpion",
+   "group": "bug",
+   "line": "A scorpion is perfectly polite from a distance.",
+   "move": "Sting",
+   "does": "Holds on in front, stings over the top.",
+   "low": "Holds on in front, stings over the top.",
+   "traits": [ 0.5, 1, -2, 0.5, -1.5, -1, 1.5, 0
+   ],
+   "sig": [ "arms"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 3
+   },
+   "nums": { "f": { "bl": 0.78, "lg": 0.24, "lh": 0.24, "ch": 0.12, "cw": 0.16, "wh": 0.12, "ww": 0.165, "rh": 0.12, "rw": 0.14, "arch": 0, "nl": 0.08, "nt": 0.12, "na": 6, "tl": 1.25, "tb": 0.085, "tm": 0.065, "tt": 0.05, "ta": 32, "tc": 128, "ungul": 0, "legt": 0.5, "paw": 0.6, "hs": 0.13 }, "h": { "sl": 1.1, "sw": 0.96, "sh": 0.7, "ml": 0.22, "mwb": 0.62, "mwt": 0.44, "mhb": 0.34, "mht": 0.2, "mdrop": 0.06, "cheek": 0.5, "brow": 0.5, "er": 0.12, "eaz": 30, "eel": 34, "etilt": 12, "pw": 0.16, "ph": 0.9, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 1, "crest": 0 }, "p": { "stripe": 0.5, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 12 }, "m": { "line": -2, "sock": 0, "tip": 0, "bug": 1, "jaw": 1 }, "col": [ "33313c", "55505e", "131218", "0c0a0a" ]
+   }
+  },
+  "spider": {
+   "name": "Jumping spider",
+   "group": "bug",
+   "line": "A jumping spider looks at you first. Then it does the math.",
+   "move": "Leap",
+   "does": "Lands exactly where it was looking.",
+   "low": "Lands exactly where it was looking.",
+   "traits": [ 1, 1, -1, 1, 0.5, 0, 0, 2
+   ],
+   "sig": [ "arms"
+   ],
+   "loud": { "eyes": 3, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.52, "lg": 0.26, "lh": 0.26, "ch": 0.165, "cw": 0.155, "wh": 0.13, "ww": 0.12, "rh": 0.21, "rw": 0.19, "arch": 0.035, "nl": 0.06, "nt": 0.15, "na": 14, "tl": 0.06, "tb": 0.06, "tm": 0.04, "tt": 0.02, "ta": -25, "tc": 135, "ungul": 0, "legt": 0.6, "paw": 0.7, "hs": 0.175 }, "h": { "sl": 1, "sw": 1, "sh": 0.86, "ml": 0.1, "mwb": 0.5, "mwt": 0.34, "mhb": 0.38, "mht": 0.25, "mdrop": 0.2, "cheek": 0.55, "brow": 0.2, "er": 0.3, "eaz": 22, "eel": 4, "etilt": 11, "pw": 0.36, "ph": 0.8, "earl": 0, "earw": 0.56, "earp": 0.55, "eara": 27, "nose": 0 }, "c": { "fur": 0.8, "scale": 0, "feather": 0, "gloss": 0.3, "crest": 0 }, "p": { "stripe": 0, "spot": 0.5, "diamond": 0, "dorsal": 0.5, "freq": 15 }, "m": { "line": -2, "sock": 0.4, "tip": 0.6, "bug": 2, "jaw": 1 }, "col": [ "4a403c", "a08f7c", "1a1412", "17705a" ]
+   }
+  },
+  "centipede": {
+   "name": "Centipede",
+   "group": "bug",
+   "line": "A centipede is never where you stopped looking.",
+   "move": "Scramble",
+   "does": "Underneath, up the back, gone.",
+   "low": "Underneath, up the back, gone.",
+   "traits": [ 1.5, -2, -1, 1, -1.5, -1, 0, 0
+   ],
+   "sig": [ "arms", "horns"
+   ],
+   "loud": { "eyes": 0, "ears": 0, "tail": 2
+   },
+   "nums": { "f": { "bl": 1.3, "lg": 0, "lh": 0, "ch": 0.09, "cw": 0.12, "wh": 0.12, "ww": 0.14, "rh": 0.085, "rw": 0.11, "arch": 0, "nl": 0.3, "nt": 0.075, "na": 34, "tl": 1, "tb": 0.09, "tm": 0.075, "tt": 0.04, "ta": 0, "tc": 30, "ungul": 0, "legt": 0.7, "paw": 0.8, "hs": 0.15 }, "h": { "sl": 0.9, "sw": 0.86, "sh": 0.6, "ml": 0.2, "mwb": 0.72, "mwt": 0.46, "mhb": 0.34, "mht": 0.2, "mdrop": 0.1, "cheek": 0.55, "brow": 0.25, "er": 0.13, "eaz": 46, "eel": 20, "etilt": 16, "pw": 0.16, "ph": 0.95, "earl": 0, "earw": 0.2, "earp": 0.9, "eara": 40, "nose": 0 }, "c": { "fur": 0, "scale": 0, "feather": 0, "gloss": 1, "crest": 0 }, "p": { "stripe": 0.9, "spot": 0, "diamond": 0, "dorsal": 0, "freq": 16 }, "m": { "line": -2, "sock": 0, "tip": 0, "bug": 1, "jaw": 1 }, "col": [ "b8602a", "e6a656", "4a1e12", "14100e" ]
+   }
+  },
+  "bee": {
+   "name": "Bee",
+   "group": "bug",
+   "line": "No bee has ever said “not my job”.",
+   "move": "Dive-bomb",
+   "does": "Straight at the face, again and again.",
+   "low": "Straight at the face, again and again.",
+   "traits": [ 1, 0, 2, -0.5, 1.5, 0.5, 1, 1
+   ],
+   "sig": [ "wings", "horns"
+   ],
+   "loud": { "eyes": 1, "ears": 0, "tail": 0
+   },
+   "nums": { "f": { "bl": 0.52, "lg": 0.26, "lh": 0.26, "ch": 0.19, "cw": 0.175, "wh": 0.17, "ww": 0.16, "rh": 0.2, "rw": 0.185, "arch": 0.035, "nl": 0.08, "nt": 0.16, "na": 12, "tl": 0.13, "tb": 0.1, "tm": 0.05, "tt": 0.008, "ta": -24, "tc": 135, "ungul": 0, "legt": 0.6, "paw": 0.7, "hs": 0.155 }, "h": { "sl": 1, "sw": 0.94, "sh": 0.92, "ml": 0.2, "mwb": 0.5, "mwt": 0.26, "mhb": 0.38, "mht": 0.25, "mdrop": 0.2, "cheek": 0.55, "brow": 0.3, "er": 0.28, "eaz": 62, "eel": 13, "etilt": 11, "pw": 0.36, "ph": 0.8, "earl": 0, "earw": 0.56, "earp": 0.55, "eara": 27, "nose": 0 }, "c": { "fur": 0.75, "scale": 0, "feather": 0, "gloss": 0.25, "crest": 0 }, "p": { "stripe": 1, "spot": 0, "diamond": 0, "dorsal": 0.3, "freq": 7 }, "m": { "line": -2, "sock": 1, "tip": 0.6, "bug": 1 }, "col": [ "eab02e", "f3d684", "1d1712", "14100e" ]
+   }
+  }
+ }
+}
