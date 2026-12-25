@@ -69,6 +69,7 @@ var _pause_btn: Button
 var _sheet: VBoxContainer
 var _bits: Array = []            # bits of tusk in the air: [node, velocity, spin, seconds]
 var _step_l := false
+var _most := 2                     # the most detail this fight may still use: a slow phone lowers it, nothing raises it until the next fight
 var _slow_t := -2.0              # seconds watched so far; below 0 = the first frames, which don't count
 var _slow_n := 0
 var _last_us := 0
@@ -102,7 +103,9 @@ func _ready() -> void:
 	_build_hud()
 	get_node("/root/Settings").changed.connect(func(k: String):
 		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
-			_build_hud())
+			_build_hud()
+		if k == "tier":
+			_dress())
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
@@ -224,6 +227,9 @@ func _clean() -> void:
 	_bits.clear()
 	_last_us = 0
 	_slow_t = -1.5
+	_slow_n = 0
+	_most = 2                                 # a new fight or a new day starts at the detail GRAPHICS asks for
+	_dress()
 
 
 ## The edge of the ground: a ring of darker, taller tufts and stones, so you can see where it ends.
@@ -439,12 +445,19 @@ func _keep_up() -> void:
 	_slow_t = 0.0
 	_slow_n = 0
 	var n: int = sim.pet.b.detail
-	var less := plainer(n, fps)
-	if less != n:
-		for b in [sim.pet.b, sim.boar.b]:
-			b.set_detail(less)
+	_most = plainer(n, fps)
+	if _most != n:
+		_dress()
 		_slow_t = -0.7                     # new drawing has to load: those frames don't count
 		_slow_t = -0.7
+
+
+## Both animals as plain as GRAPHICS asks for, and never fancier than this fight has shown the phone can take.
+func _dress() -> void:
+	var want: int = mini(sim.pet.b.detail_for_tier(), _most)
+	for b: Node in [sim.pet.b, sim.boar.b]:
+		if b.detail != want:
+			b.set_detail(want)
 
 
 ## How much detail to draw next, after seeing this frame rate with `n`: a phone that can't keep up loses the dots, then the outline.

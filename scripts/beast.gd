@@ -116,6 +116,7 @@ func set_detail(n: int) -> void:
 		_keep(w.material_override)
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
+		m.set_shader_parameter("flash", flash)      # a hit freezes the picture, and drive() waits: the flash has to come along
 	for p: String in shown_broken:          # drawn again, same wounds: what came off stays off
 		_take_off(p)
 
