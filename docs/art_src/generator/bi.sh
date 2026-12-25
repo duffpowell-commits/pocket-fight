@@ -1,0 +1,1 @@
+cd /home/user/wm/inkgen; for k in $1; do (timeout 280 python3 phone_export.py $k ${2---quick} --wings --out /home/user/wm/rev_$k > /tmp/b$k.log 2>&1) & done; wait; for k in $1; do tail -n1 /tmp/b$k.log|cut -c1-300; done

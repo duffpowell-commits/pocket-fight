@@ -1,0 +1,198 @@
+extends RefCounted
+## Cartoon with one other style mixed in (Duff, Dec 24 2026: "Keep the cartoon style and show me other styles to blend in with it").
+const MIX = preload("res://shaders/pet_mix.gdshader")
+const LINE = preload("res://shaders/pet_line.gdshader")
+const MIXES := {                              # line width, how much it wanders, how much heavier underneath, breaks in it, its colour
+	"flat": [0, 0.0042, 0.0, 0.0, 0.0, Color(0.16, 0.07, 0.10)], "tattoo": [1, 0.0066, 0.35, 0.65, 0.0, Color(0.05, 0.04, 0.06)],
+	"block": [2, 0.0070, 0.55, 0.20, 0.12, Color(0.09, 0.06, 0.08)], "comic": [3, 0.0056, 0.10, 0.25, 0.0, Color(0.06, 0.05, 0.10)],
+	"story": [4, 0.0036, 0.60, 0.10, 0.30, Color(0.26, 0.15, 0.10)], "glass": [5, 0.0078, 0.05, 0.10, 0.0, Color(0.03, 0.02, 0.03)]}
+
+
+## A copy of a mesh that also remembers where each point stood and faced before any bone moved it, so ink and dots ride on the skin.
+static func with_rest(src: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	if src is ArrayMesh:
+		out.blend_shape_mode = src.blend_shape_mode
+		for i in src.get_blend_shape_count():
+			out.add_blend_shape(src.get_blend_shape_name(i))
+	for i in src.get_surface_count():
+		var a := src.surface_get_arrays(i)
+		var c0 := PackedFloat32Array()
+		var c1 := PackedFloat32Array()
+		for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
+			c0.append_array([v.x, v.y, v.z])
+		for v: Vector3 in a[Mesh.ARRAY_NORMAL]:
+			c1.append_array([v.x, v.y, v.z])
+		a[Mesh.ARRAY_CUSTOM0] = c0
+		a[Mesh.ARRAY_CUSTOM1] = c1
+		var f := (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, src.surface_get_blend_shape_arrays(i) if src is ArrayMesh else [], {}, f)
+		out.surface_set_name(i, src.surface_get_name(i) if src is ArrayMesh else "s%d" % i)
+		out.surface_set_material(i, src.surface_get_material(i))
+	return out
+
+
+static func mix_material(look: String, mark: float) -> ShaderMaterial:
+	var k: Array = MIXES[look]
+	var m := ShaderMaterial.new()
+	m.shader = MIX
+	m.set_shader_parameter("style", k[0])
+	m.set_shader_parameter("mark", mark)
+	return m
+
+
+static func line_material(look: String, mark: float) -> ShaderMaterial:
+	var k: Array = MIXES[look]
+	var h := ShaderMaterial.new()
+	h.shader = LINE
+	for j in 5:
+		h.set_shader_parameter(["width", "rough", "low", "grain", "ink"][j], k[j + 1] * (lerpf(1.0, mark, 0.35) if j == 0 else 1.0))
+	return h
+
+
+const INK = preload("res://shaders/pet_ink.gdshader")
+## The tattoo look with drawn detail (Duff, Dec 24 2026: "a brush stroke or comic line ... that defines details on the animal"). Needs a pet baked with its ink sheets.
+const INKS := {
+	"dots": {}, "brush": {"brush": 1.0, "dots": 0.55}, "pen": {"pen": 1.0, "dots": 0.0},
+	"glass2": {"glass": 1.0, "dots": 0.35, "pen": 0.8}, "gold": {"gold": 1.0, "brush": 1.0, "dots": 0.5},
+	"graver": {"graver": 1.0, "dots": 0.0}, "folk": {"folk": 1.0, "brush": 1.0, "dots": 0.5}, "map": {"map": 1.0, "brush": 0.8, "dots": 0.4},
+	"merge": {"brush": 1.0, "dots": 0.55, "glass": 0.5, "gold": 1.0}, "merge_pen": {"pen": 1.0, "dots": 0.35, "glass": 0.5, "gold": 1.0}}
+
+
+static func ink_material(look: String, mark: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = INK
+	m.set_shader_parameter("mark", mark)
+	for k: String in INKS[look]:
+		m.set_shader_parameter(k, INKS[look][k])
+	return m
+
+
+static func dress_ink(body: MeshInstance3D, wings: Array, folder: String, look: String, mark := 1.0, calm := 2.2, feathered := true) -> void:
+	_remember(body)
+	for i in body.mesh.get_surface_count():
+		var nm: String = body.mesh.surface_get_name(i)
+		if nm == "eye":
+			continue
+		var m := ink_material(look, mark)
+		m.set_shader_parameter("lod_base", calm)
+		if nm in ["body", "head"]:
+			var s := 0 if nm == "body" else 1
+			m.set_shader_parameter("color_tex", load(folder + "/pet_%d_color.png" % s))
+			m.set_shader_parameter("ink_tex", load(folder + "/pet_%d_ink.png" % s))
+			m.set_shader_parameter("ink2_tex", load(folder + "/pet_%d_ink2.png" % s))
+			m.next_pass = line_material("tattoo", mark)
+		else:
+			m.set_shader_parameter("plain", true)
+		body.set_surface_override_material(i, m)
+	for w: MeshInstance3D in wings:
+		_remember(w)
+		var m := ink_material(look, mark)
+		m.set_shader_parameter("color_tex", load(folder + "/wings_color.png"))
+		m.set_shader_parameter("part", true)
+		m.set_shader_parameter("feathered", 1.0 if feathered else 0.0)
+		m.next_pass = line_material("tattoo", mark)
+		w.material_override = m
+
+
+## The chosen look. Everything it needs is in the pet's own folder: its sheets, its ink sheets and look.json (eye colour and pupil).
+const SIX := preload("res://shaders/pet_six.gdshader")
+const EYE := preload("res://shaders/pet_eye.gdshader")
+
+
+static func dress_six(body: MeshInstance3D, wings: Array, folder: String, mark := 1.0) -> void:
+	_remember(body)
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/look.json"))
+	var edge := func(w: float) -> ShaderMaterial:
+		var h := line_material("tattoo", 1.0)
+		h.set_shader_parameter("width", w * lerpf(1.0, mark, 0.5))
+		h.set_shader_parameter("rough", 0.12)
+		h.set_shader_parameter("low", 0.75)
+		return h
+	for i in body.mesh.get_surface_count():
+		var nm: String = body.mesh.surface_get_name(i)
+		var m := ShaderMaterial.new()
+		if nm == "eye":
+			m.shader = EYE
+			m.set_shader_parameter("iris", Color(info["iris"]))
+			m.set_shader_parameter("pupil", Vector2(info["pw"], info["ph"]))
+			body.set_surface_override_material(i, m)
+			continue
+		m.shader = SIX
+		m.set_shader_parameter("mark", mark)
+		if nm in ["body", "head"]:
+			var s := 0 if nm == "body" else 1
+			m.set_shader_parameter("color_tex", load(folder + "/pet_%d_color.png" % s))
+			m.set_shader_parameter("ink_tex", load(folder + "/pet_%d_ink.png" % s))
+			m.set_shader_parameter("ink2_tex", load(folder + "/pet_%d_ink2.png" % s))
+			m.next_pass = edge.call(0.0058)
+		else:
+			m.set_shader_parameter("plain", true)
+			if nm != "whiskers":
+				m.next_pass = edge.call(0.0040)
+		body.set_surface_override_material(i, m)
+	for w: MeshInstance3D in wings:
+		_remember(w)
+		var m := ShaderMaterial.new()
+		m.shader = SIX
+		m.set_shader_parameter("mark", mark)
+		m.set_shader_parameter("part", true)
+		m.set_shader_parameter("color_tex", load(folder + "/wings_color.png"))
+		m.set_shader_parameter("moth", 1.0 if info["moth"] else 0.0)
+		if info["moth"]:
+			m.set_shader_parameter("ink_tex", load(folder + "/wings_ink.png"))
+		m.next_pass = edge.call(0.0048)
+		w.material_override = m
+
+
+static func _remember(m: MeshInstance3D) -> void:
+	if not m.has_meta("rest"):
+		m.set_meta("rest", true)
+		m.mesh = with_rest(m.mesh)
+
+
+## A whole animal: any body whose surfaces are named body, head, claws, eye, whiskers and whose sheets sit in `folder`.
+static func dress(body: MeshInstance3D, folder: String, look: String, mark := 1.0, calm := 3.4) -> void:
+	_remember(body)
+	for i in body.mesh.get_surface_count():
+		var nm: String = body.mesh.surface_get_name(i)
+		if nm == "eye":                                          # the eyes stay glossy
+			continue
+		var m := mix_material(look, mark)
+		m.set_shader_parameter("lod_base", calm)                 # photo coats need smoothing; a coat painted from the start needs little
+		if nm in ["body", "head"]:
+			m.set_shader_parameter("color_tex", load(folder + "/pet_%d_color.png" % (0 if nm == "body" else 1)))
+			m.next_pass = line_material(look, mark)
+		else:
+			m.set_shader_parameter("plain", true)
+		body.set_surface_override_material(i, m)
+
+
+static func dress_wing(w: MeshInstance3D, folder: String, look: String, mark := 1.0) -> void:
+	_remember(w)
+	var m := mix_material(look, mark)
+	m.set_shader_parameter("color_tex", load(folder + "/wings_color.png"))
+	m.set_shader_parameter("part", true)
+	m.next_pass = line_material(look, mark)
+	w.material_override = m
+
+
+## The place the animals stand: flat greens with the same marks, grass as single strokes, hills with the same line round them.
+static func dress_meadow(parent: Node3D, look: String) -> void:
+	var k: Array = MIXES[look]
+	for c in parent.get_children():
+		if c is MeshInstance3D and c.mesh is PlaneMesh:
+			var g := ShaderMaterial.new()
+			g.shader = preload("res://shaders/meadow_mix.gdshader")
+			g.set_shader_parameter("style", k[0])
+			c.material_override = g
+		elif c is MultiMeshInstance3D:
+			var g := ShaderMaterial.new()
+			g.shader = preload("res://shaders/grass_mix.gdshader")
+			g.set_shader_parameter("ink", k[5])
+			c.material_override = g
+		elif c is MeshInstance3D and c.mesh is SphereMesh:
+			var h := line_material(look, 1.0)
+			h.set_shader_parameter("rest_ok", false)
+			h.set_shader_parameter("width", 0.0012)
+			c.material_override.next_pass = h

@@ -1,0 +1,53 @@
+func test_pet_wears_the_leaders_colors() -> void:
+	for f in FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
+		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
+		img.decompress()
+		var a: Array = p.body.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var hips: Vector3 = p._rest["hips"]
+		var rust := 0
+		var tail := 0
+		var green_ones := 0
+		var light: Array[float] = []
+		for i in v.size():
+			var c := img.get_pixelv(Vector2i(uv[i] * Vector2(img.get_size() - Vector2i.ONE)))
+			var green := c.g > c.r * 1.03 and c.g > c.b * 1.15
+			green_ones += int(green)
+			if v[i].z > hips.z + 0.30:
+				tail += 1
+				rust += int(c.r > c.g * 1.25 and c.g > c.b)
+				light.append(ColorRule.lab(c).x)
+		light.sort()
+		check(green_ones < v.size() / 200, "%s has %d green points of %d" % [f[0], green_ones, v.size()])
+		check(rust > tail * 0.6, "%s tail is fox colored: %d of %d points" % [f[0], rust, tail])
+		check(light[int(tail * 0.9)] - light[int(tail * 0.1)] > 0.2, "%s tail keeps its dark and pale marks" % f[0])
+		p.free()
+
+
+## It gets where it is sent, and a planted foot stays where it was put.
+## The color rule (docs/ART_LOCK.md): a borrowed part takes the lead animal's colors, stays as strong as the leader, and keeps its marks.
+func test_color_rule_leader_owns_the_colors() -> void:
+	var skin := func(cols: Array) -> PackedVector3Array:
+		var o := PackedVector3Array()
+		for i in 1200:
+			o.append(ColorRule.lab(cols[i % cols.size()].lerp(cols[(i + 1) % cols.size()], (i % 7) * 0.03)))
+		return o
+	var snake := [Color("1d3a26"), Color("3f7a52"), Color("3f7a52"), Color("f0c65a")]
+	var part := ColorRule.own(skin.call(snake))
+	for leader: Array in [["fox", [Color("dd5a1e"), Color("dd5a1e"), Color("4a241c"), Color("fbeccb")]], ["mint stag", [Color("9fd6b8"), Color("9fd6b8"), Color("4d3a58"), Color("fbeccb")]], ["gray", [Color("9a9a9e"), Color("9a9a9e"), Color("3a3a3e"), Color("f2f2f4")]]]:
+		var r := ColorRule.ramp(skin.call(leader[1]))
+		var coat := ColorRule.lab(leader[1][0])
+		var got := ColorRule.lab(ColorRule.move(snake[1], r, part))
+		var strong := Vector2(got.y, got.z).length() / Vector2(coat.y, coat.z).length()
+		check(strong > 0.75 or leader[0] == "gray", "%s: the green part stays strong, %.2f of the coat" % [leader[0], strong])
+		if leader[0] == "gray":
+			check(Vector2(got.y, got.z).length() < 0.02, "a gray leader makes a gray part")
+		else:
+			check(absf(angle_difference(atan2(got.z, got.y), atan2(coat.z, coat.y))) < 0.35, "%s: the green part takes the coat's hue" % leader[0])
+		var dark := ColorRule.lab(ColorRule.move(snake[0], r, part)).x
+		var pale := ColorRule.lab(ColorRule.move(snake[3], r, part)).x
+		check(got.x - dark > 0.08 and pale - got.x > 0.08, "%s: dark and pale marks still read: %.2f %.2f %.2f" % [leader[0], dark, got.x, pale])

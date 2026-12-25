@@ -1,0 +1,37 @@
+extends SceneTree
+const Ink = preload("res://scripts/mix_look.gd")
+func _initialize() -> void:
+	await process_frame
+	root.get_node("Settings").set_value("tier", 2)
+	var s: Node = load("res://scenes/pet_test.tscn").instantiate()
+	root.add_child(s)
+	current_scene = s
+	s.set_process(false)
+	for c in s.get_children():
+		if c is CanvasLayer: c.visible = false
+	s.pet.visible = false
+	Ink.dress_meadow(s, "tattoo")
+	var cam: Camera3D = s.cam
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	for k in OS.get_cmdline_user_args()[0].split(","):
+		var f := "res://assets/pets/_rev_p_" + k
+		var m := MeshInstance3D.new()
+		m.mesh = load(f + "/pet.res").mesh
+		s.add_child(m)
+		Ink.dress_six(m, [], f, 1.0)
+		for q in m.mesh.get_surface_count():
+			var hd: bool = m.mesh.surface_get_name(q) == "head"
+			var mt: ShaderMaterial = m.get_surface_override_material(q)
+			var t: String = k.right(1)
+			mt.set_shader_parameter("mark", {"a": 0.16, "b": 0.16, "c": 0.16}[t] if hd else 0.7)
+			mt.set_shader_parameter("lod_base", 0.3 if hd else 1.0)
+			mt.next_pass.set_shader_parameter("width", {"a": 0.0023, "b": 0.0036, "c": 0.0046}[t] if hd else {"a": 0.0034, "b": 0.0044, "c": 0.0054}[t])
+		m.rotation.y = PI
+		cam.fov = 20.0 if k.ends_with('c') else 18.0
+		cam.position = Vector3(-0.30, 1.555, 1.78)
+		cam.look_at(Vector3(0, 1.515 if k.ends_with('c') else 1.490, 0))
+		for j in 2: await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("/tmp/ppl/%s_bust.png" % k)
+		m.visible = false
+	quit()

@@ -1,0 +1,32 @@
+extends SceneTree
+const Ink = preload("res://scripts/mix_look.gd")
+func _initialize() -> void:
+	await process_frame
+	root.get_node("Settings").set_value("tier", 2)
+	var s: Node = load("res://scenes/pet_test.tscn").instantiate()
+	root.add_child(s)
+	current_scene = s
+	s.set_process(false)
+	for c in s.get_children():
+		if c is CanvasLayer: c.visible = false
+	s.pet.visible = false
+	Ink.dress_meadow(s, "tattoo")
+	var cam: Camera3D = s.cam
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	var i := 0
+	for k in OS.get_cmdline_user_args()[0].split(","):
+		var f := "res://assets/pets/_rev_p_" + k
+		var m := MeshInstance3D.new()
+		m.mesh = load(f + "/pet.res").mesh
+		s.add_child(m)
+		Ink.dress_six(m, [], f, 1.0)
+		m.rotation.y = PI
+		for v: Array in [["full", Vector3(-0.95, 1.15, 3.4), Vector3(0, 0.84, 0), 33.0], ["face", Vector3(-0.42, 1.50, 1.05), Vector3(0, 1.40, 0), 34.0], ["back", Vector3(1.5, 1.5, -3.1), Vector3(0, 0.84, 0), 33.0]]:
+			cam.fov = v[3]
+			cam.position = v[1]
+			cam.look_at(v[2])
+			for j in 2: await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/ppl/%s_%s.png" % [k, v[0]])
+		m.visible = false
+	quit()
