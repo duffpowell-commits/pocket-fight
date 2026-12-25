@@ -1586,6 +1586,36 @@ func test_brawl_graphics_setting_reaches_the_animals() -> void:
 	root.scaling_3d_scale = was[2]
 
 
+## Aim the rising part name directly at the line that explains what the break stopped.
+func test_brawl_tusks_clear_the_break_message() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	boar.take(0.0, "tusks", boar.part_max)
+	g._broke({"who": "boar", "part": "tusks", "at": g.sim.boar.at, "words": g.Rules.said(boar, "tusks")})
+	await process_frame
+	var sub: Label = g._sub
+	check(sub.text == "No more HOOK" and not boar.has_move("hook"), "the message matches the disabled move")
+	var at: Vector3 = g.cam.project_position(sub.get_rect().get_center(), 4.0)
+	g._float("TUSKS", at, Color.WHITE, 20)
+	var part: Label = g._floats[0][0]
+	g._words(0.0)
+	var projected: Vector2 = g.cam.unproject_position(at) - part.size * 0.5
+	var edge := sub.get_rect().end.y + sub.get_theme_constant("outline_size")
+	check(part.visible and part.modulate.a == 1.0 and part.position.y - part.get_theme_constant("outline_size") >= edge,
+		"TUSKS and its outline stay below No more HOOK")
+	check(is_equal_approx(part.position.x, projected.x), "the part still follows the hit across the screen")
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._words(0.0)
+	var other: Label = g._floats[1][0]
+	check(other.position.is_equal_approx(g.cam.unproject_position(at) - other.size * 0.5), "unrelated cues keep their position")
+	g._banner_left = 0.0
+	g._words(0.0)
+	check(part.position.is_equal_approx(projected), "without the banner the part can rise freely")
+	g.free()
+
+
 ## Vig's review, Dec 23: tusks that broke came back when the animal was redrawn, and could still be hit while hidden.
 ## Break them, land a blow, let the detail drop by itself: they stay gone, and nothing touches where they were.
 func test_brawl_broken_tusks_stay_gone() -> void:

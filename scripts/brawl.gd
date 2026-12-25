@@ -533,6 +533,10 @@ func _words(dt: float) -> void:
 			continue
 		l.visible = not cam.is_position_behind(f[1])
 		l.position = cam.unproject_position(f[1]) - l.size * 0.5
+		# Keep the rising tusk name below the break explanation, including both outlines.
+		if _banner_left > 0.0 and l.text == Rules.WORDS.tusks and sim.boar.f.broken("tusks"):
+			var bottom := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size")
+			l.position.y = maxf(l.position.y, bottom + l.get_theme_constant("outline_size") + 2.0)
 		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
 
 
