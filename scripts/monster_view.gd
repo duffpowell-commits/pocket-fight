@@ -105,6 +105,7 @@ func _flush() -> void:
 				"e": Look.coat_shape_2d(self, _ell_pts(s[1], s[2], s[3]), s[4], s[5])
 				"c": Look.coat_shape_2d(self, Look.capsule_2d(s[1], s[2], s[3]), s[4], s[5])
 				"p": Look.coat_shape_2d(self, s[1], s[2], s[3])
+				"seam": Look.seam_2d(self, s[1], s[2])
 			continue
 		match s[0]:
 			"e":
@@ -146,8 +147,9 @@ func _draw() -> void:
 	var head_off: Vector2 = dims[4] * Vector2(lerpf(0.9, 1.15, d["chub"]), 1.0)
 
 	if creation_look:
-		# Frame the standing silhouette rather than anchoring every design's feet
-		# to the very bottom. Its own size slider still determines relative scale.
+		# Frame the standing silhouette, reserving room in the same stable scale
+		# and anchor for the creator's largest move (Climb). Do not zoom or move
+		# the camera mid-action; the size slider still sets relative scale.
 		var left := -rx
 		if d["tail"] != "None":
 			left = minf(left, -rx * 0.82 - float({"Paddle": 70, "Whip": 57, "Puff": 43, "Club": 61}[d["tail"]]))
@@ -158,11 +160,23 @@ func _draw() -> void:
 		var body_y := -(leg + ry * 0.82)
 		var top := minf(body_y - ry - (22.0 if d["back"] == "Spikes" else 0.0), body_y + head_off.y - hr * 1.15)
 		if d["top"] in ["Horns", "Antenna"] or d["ears"] == "Long":
-			top = minf(top, body_y + head_off.y - hr * 2.1)
+			top = minf(top, body_y + head_off.y - hr * 2.25)
 		if d["back"] == "Wings":
 			top = minf(top, body_y - ry * 0.55 - 55.0)
-		k = minf(k, minf(size.x * 0.89 / maxf(right - left, 1.0), size.y * 0.79 / maxf(8.0 - top, 1.0)))
-		ground = Vector2(size.x * 0.5 - (left + right) * k * 0.5, size.y * 0.5 - (top + 8.0) * k * 0.5)
+		# Climb lifts by 58 and travels 10 to the right. The additional padding
+		# includes the outline, breathing squash and the flapping wing's reach.
+		# Prefer the resting centre, shifting it only as much as clearance needs.
+		var motion_top := top - 58.0 - 12.0
+		var bottom := 12.0
+		var motion_left := left - OUT - 4.0
+		var motion_right := right + 10.0 + OUT + 4.0
+		k = minf(k, minf(size.x * 0.89 / maxf(motion_right - motion_left, 1.0),
+			size.y * 0.88 / maxf(bottom - motion_top, 1.0)))
+		var margin := size * 0.055
+		var centre := Vector2(size.x * 0.5 - (left + right) * k * 0.5,
+			size.y * 0.5 - (top + 8.0) * k * 0.5)
+		ground = Vector2(clampf(centre.x, margin.x - motion_left * k, size.x - margin.x - motion_right * k),
+			clampf(centre.y, margin.y - motion_top * k, size.y - margin.y - bottom * k))
 	if stage:
 		if creation_look:
 			draw_set_transform(size * 0.5, 0.0, Vector2(base, base))
@@ -277,6 +291,15 @@ func _draw() -> void:
 		_cap(Vector2(hip, bc.y + ry * 0.55), Vector2(hip, foot_y), leg_w, dark)
 		_ell(Vector2(-hip + 4, foot_y), leg_w * 0.75, 6, dark)
 		_ell(Vector2(hip + 4, foot_y), leg_w * 0.75, 6, dark)
+	# The spike roots lie on the body, but behind the ears and foreground head.
+	# Queue their gold after the body fill, before the head fill. The same painter
+	# order as the silhouette then hides even a partly occluded ridge.
+	if creation_look and d["back"] == "Spikes":
+		for i in 4:
+			var a2 := -PI * 0.5 - 0.95 + 0.48 * i
+			var on := bc + Vector2(cos(a2) * rx, sin(a2) * ry) * 0.96
+			var outward := (on - bc).normalized()
+			_q.append(["seam", on - outward.orthogonal() * 5.5, on + outward.orthogonal() * 5.5])
 	# --- behind the head: ears, mane
 	var e1 := hc + Vector2(-hr * 0.55, -hr * 0.62).rotated(tilt)
 	var e2 := hc + Vector2(hr * 0.35, -hr * 0.78).rotated(tilt)
@@ -350,12 +373,6 @@ func _draw() -> void:
 				var at := club_tip + direction * 13.0
 				var across := direction.orthogonal() * 3.2
 				Look.seam_2d(self, at - across, at + across)
-		if d["back"] == "Spikes":
-			for i in 4:
-				var a2 := -PI * 0.5 - 0.95 + 0.48 * i
-				var on := bc + Vector2(cos(a2) * rx, sin(a2) * ry) * 0.96
-				var outward := (on - bc).normalized()
-				Look.seam_2d(self, on - outward.orthogonal() * 5.5, on + outward.orthogonal() * 5.5)
 		if d["top"] == "Horns":
 			for crown in [crown1, crown2]:
 				_join_2d(hc, hr, crown, 4.0)

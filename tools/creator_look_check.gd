@@ -66,6 +66,170 @@ func _all_tabs() -> bool:
 			return false
 	return true
 
+# Render the visible game, not a model-only geometry proxy. Freeze the breathing
+# phase so screenshots can be compared pixel for pixel.
+func _frame_image() -> Image:
+	await _frames(3)
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+func _fixture(parts: Dictionary) -> void:
+	var d := Monster.fresh()
+	d.merge({"name": "ReviewCase", "body": "Bean", "color": "Plum", "accent": "Mint",
+		"mood": "Bold", "ears": "None", "top": "None", "tail": "None",
+		"back": "None", "marks": "None", "snout": "Flat", "eyes": "Dot",
+		"chub": 0.0, "head": 1.0, "size": 1.0, "legs": 0.0}, true)
+	d.merge(parts, true)
+	game.design = Monster.clean(d)
+	game._refresh()
+	game.view.animate = false
+	game.view.act_name = ""
+	game.view.t = 0.0
+	game.view.queue_redraw()
+
+
+func _close_color(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.025 and absf(a.g - b.g) < 0.025 and absf(a.b - b.b) < 0.025
+
+
+func _gold(c: Color) -> bool:
+	for shade in Look.GOLD_2D:
+		if _close_color(c, shade):
+			return true
+	return false
+
+
+func _review_occlusion() -> void:
+	# With/without spikes share the same Bean head-dominated framing. A gold
+	# pixel replacing a head-colour pixel in the control image is an occluded join.
+	_fixture({})
+	await _tap("BACK")
+	var plain := await _frame_image()
+	await _tap("SPIKES")
+	var spiked := await _frame_image()
+	var lite := Monster.COLORS["Plum"].lightened(0.22)
+	var covered := 0
+	var exposed := 0
+	var preview: Rect2 = game.view.get_global_rect()
+	var tf := root.get_final_transform()
+	var bounds := Rect2i(tf * preview.position, tf * preview.end - tf * preview.position)
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var after := spiked.get_pixel(x, y)
+			var before := plain.get_pixel(x, y)
+			if _gold(after) and not _gold(before):
+				if _close_color(before, lite) or _close_color(before, lite.darkened(0.20)):
+					covered += 1
+				else:
+					exposed += 1
+	_check(covered == 0, "hidden back spike cannot paint gold over Bean cheek (%d head pixels)" % covered)
+	_check(exposed > 0, "exposed back spike retains visible gold (%d pixels)" % exposed)
+	await _shot("spike_occlusion")
+
+
+func _review_climb() -> void:
+	_fixture({"ears": "Long"})
+	await _tap("MOVE")
+	await _tap("CLIMB")
+	_check(game.view.act_name == "Climb", "CLIMB begins from actual MOVE tap")
+	# Deterministic peak of the existing animation after the real tap, without
+	# racing the CI renderer or changing the duration/distance of the action.
+	game.view.act_t = game.view.act_len * 0.5
+	game.view.stage = false
+	game.view.queue_redraw()
+	var apex := await _frame_image()
+	game.view.hide()
+	var blank := await _frame_image()
+	game.view.show()
+	game.view.stage = true
+	game.view.queue_redraw()
+	# Compare to the same live UI with only the creature hidden. This measures
+	# the actual ink silhouette (not an assumed rect), including stray pixels
+	# over the header. Require clear space before the edge to catch clipping.
+	var min_y := apex.get_height()
+	var max_y := -1
+	var min_x := apex.get_width()
+	var max_x := -1
+	for y in range(apex.get_height()):
+		for x in range(apex.get_width()):
+			if not _close_color(apex.get_pixel(x, y), blank.get_pixel(x, y)):
+				min_y = mini(min_y, y)
+				max_y = maxi(max_y, y)
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+	var preview: Rect2 = game.view.get_global_rect()
+	var tf := root.get_final_transform()
+	var start := tf * preview.position
+	var end := tf * preview.end
+	_check(max_y > min_y and max_x > min_x and min_y >= ceili(start.y) + 3 and max_y <= floori(end.y) - 3
+		and min_x >= ceili(start.x) + 3 and max_x <= floori(end.x) - 3,
+		"CLIMB apex ink inside preview with clearance (ink y=%d..%d; preview y=%.1f..%.1f)" % [min_y, max_y, start.y, end.y])
+	await _shot("climb_apex")
+	game.view.act_name = ""
+	game.view.animate = true
+	game.view.queue_redraw()
+
+
+func _review_scroll() -> void:
+	# At 390x844 the ten choices fit even at huge text. A shorter upright
+	# window (e.g. a browser with chrome onscreen) makes the overflow real.
+	root.size = Vector2i(390, 650)
+	await _frames(8)
+	await _tap("COLOR")
+	var scroll := game.find_child("Options", true, false) as ScrollContainer
+	var target := _button("EMBER")
+	if scroll == null or target == null:
+		_check(false, "scrollable COLOR choice present")
+		return
+	var area := scroll.get_global_rect()
+	_check(not area.encloses(target.get_global_rect()), "COLOR Ember initially offscreen")
+	# Swipe the actual ScrollContainer and tap the revealed chip using the
+	# game's normal touchscreen input. No direct scroll setters or button signals.
+	var initial := scroll.scroll_vertical
+	var tf := root.get_final_transform()
+	var start := tf * Vector2(area.get_center().x, area.end.y - 28.0)
+	var end := tf * Vector2(area.get_center().x, area.position.y + 28.0)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = start
+	touch.pressed = true
+	Input.parse_input_event(touch)
+	await _frames(4)
+	var last := start
+	for i in range(1, 7):
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = start.lerp(end, float(i) / 6.0)
+		drag.relative = drag.position - last
+		drag.screen_relative = drag.relative
+		last = drag.position
+		Input.parse_input_event(drag)
+		await _frames(3)
+	touch = InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = end
+	touch.pressed = false
+	Input.parse_input_event(touch)
+	await _frames(16)
+	_check(scroll.scroll_vertical > initial and area.encloses(target.get_global_rect()), "actual touch scroll reveals initially hidden Ember")
+	var point := tf * target.get_global_rect().get_center()
+	for down in [true, false]:
+		touch = InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = point
+		touch.pressed = down
+		Input.parse_input_event(touch)
+		await _frames(4)
+	_check(game.design["color"] == "Ember" and game.view.design["color"] == "Ember", "scrolled color button activates styled recolor")
+	if shots != "":
+		var image := await _frame_image()
+		_check(image.get_size() == Vector2i(390, 650) and image.save_png(shots.path_join("creation_scrolled_choice.png")) == OK,
+			"saved 390x650 scroll evidence")
+	root.size = Vector2i(390, 844)
+	await _frames(8)
+
+
 func _run() -> void:
 	root.size = Vector2i(390, 844)
 	await _frames()
@@ -138,9 +302,12 @@ func _run() -> void:
 	_check(_all_tabs() and game.view.creation_look and game.design["name"] == "LookTest", "huge text and left-handed creator retain all tabs and design")
 	await _tap("2ND COLOR")
 	_check(game.field == "accent", "full second-color tab still tappable at huge text")
+	await _review_scroll()
 	settings.set_value("text_size", 1)
 	settings.set_value("left_handed", false)
 	await _frames(8)
+	await _review_occlusion()
+	await _review_climb()
 	# Render every existing visual part type on the actual view. This catches invalid
 	# polygons or unsupported parts without minting a single new design option.
 	var tested_parts := 0
