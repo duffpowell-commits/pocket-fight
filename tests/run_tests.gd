@@ -20,17 +20,15 @@ func _init() -> void:
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", OWN_FOLDER)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
-	if OS.get_user_data_dir().get_file() == OWN_FOLDER:
-		for f in DirAccess.get_files_at("user://"):              # what an interrupted run left there
-			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	if OS.get_user_data_dir().get_file() != OWN_FOLDER or not DirAccess.dir_exists_absolute(OS.get_user_data_dir()):
+		print("FAILED: the tests have no folder of their own, so nothing was run")
+		OS.kill(OS.get_process_id())                         # quit() would still let the autoloads open the player's files
+	for f in DirAccess.get_files_at("user://"):              # what an interrupted run left there
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
-	if OS.get_user_data_dir().get_file() != OWN_FOLDER:
-		print("FAILED: the tests have no folder of their own, so nothing was run")
-		quit(1)
-		return
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			n += 1
@@ -519,7 +517,7 @@ func test_pet_eyes_level() -> void:
 
 ## No version may cost a phone more than the first pet did (Dec 22: 45,778 triangles, 32 bones, two 2048 sheets).
 func test_pet_costs_no_more() -> void:
-	for f in FACES:
+	for f in FACES + [["the boar", "res://assets/pets/boar"]]:
 		var p := Pet.new()
 		p.folder = f[1]
 		root.add_child(p)
@@ -531,13 +529,14 @@ func test_pet_costs_no_more() -> void:
 		check(tris <= PET_TRIANGLES, "%s has %d triangles, budget %d" % [f[0], tris, PET_TRIANGLES])
 		check(p.skeleton.get_bone_count() <= 32, "%s has %d bones" % [f[0], p.skeleton.get_bone_count()])
 		var sheets := _painted_sheets(p)
-		check(sheets.size() == 2, "%s is painted on two sheets, wings and all: %s" % [f[0], sheets.keys()])
+		var all := 0
 		for at: String in sheets:
-			check(sheets[at] <= 2048, "%s is %d wide" % [at, sheets[at]])
+			all += sheets[at]
+		check(all <= 2 * 2048 * 2048, "%s fits in two 2048 sheets' worth, ink and wings counted: %.1f million texels in %d sheets" % [f[0], all / 1e6, sheets.size()])
 		p.free()
 
 
-## Every colour sheet an animal puts on the graphics chip, whichever part of it uses it: path -> width.
+## Every sheet an animal puts on the graphics chip, colour, ink and wings, whichever part of it uses it: path -> texels.
 func _painted_sheets(p: Node) -> Dictionary:
 	var out := {}
 	for n: Node in p.find_children("*", "MeshInstance3D", true, false):
@@ -545,9 +544,13 @@ func _painted_sheets(p: Node) -> Dictionary:
 		for i in n.mesh.get_surface_count():
 			mats.append(n.get_active_material(i))
 		for m: Variant in mats:
-			var t: Variant = m.albedo_texture if m is BaseMaterial3D else m.get_shader_parameter("color_tex") if m is ShaderMaterial else null
-			if t is Texture2D:
-				out[t.resource_path] = t.get_width()
+			if m is ShaderMaterial:
+				for u: Dictionary in m.shader.get_shader_uniform_list():
+					var t: Variant = m.get_shader_parameter(u.name)
+					if t is Texture2D:
+						out[t.resource_path] = t.get_width() * t.get_height()
+			elif m is BaseMaterial3D and m.albedo_texture != null:
+				out[m.albedo_texture.resource_path] = m.albedo_texture.get_width() * m.albedo_texture.get_height()
 	return out
 
 
@@ -564,8 +567,11 @@ func test_boar_costs_no_more() -> void:
 	check(tris <= PET_TRIANGLES, "the boar has %d triangles, budget %d" % [tris, PET_TRIANGLES])
 	check(p.skeleton.get_bone_count() == 32, "and %d bones" % p.skeleton.get_bone_count())
 	check(names == ["body", "head", "claws", "tusks", "eye", "eye"], "and draws in %d parts: %s" % [names.size(), names])
+	var all := 0
 	var sheets := _painted_sheets(p)
-	check(sheets.size() == 2 and sheets.values().all(func(w): return w <= 2048), "and is painted on two sheets: %s" % [sheets])
+	for at: String in sheets:
+		all += sheets[at]
+	check(all > 0 and all <= 2 * 2048 * 2048, "and fits in two 2048 sheets' worth, ink counted: %.1f million texels in %d sheets" % [all / 1e6, sheets.size()])
 	p.free()
 
 
@@ -618,12 +624,13 @@ func test_pet_wings_start_in_the_coat() -> void:
 			for k in c:
 				shades[Color(snappedf(k.r, 0.1), snappedf(k.g, 0.1), snappedf(k.b, 0.1))] = true
 			check(shades.size() > 6, "%s wing runs from coat to owl in %d shades" % [f[0], shades.size()])
-			check((w.material_override as StandardMaterial3D).vertex_color_use_as_albedo, "%s wing shows them" % f[0])
+			check(w.material_override.get_shader_parameter("part") == true, "%s wing shows them" % f[0])
 		p.free()
 
 
 ## Duff, Dec 23 2026: keep sculpting. Folded, a wing is deep over the shoulder and narrows to a point by the tail. The
-## old one was a slab, one height from end to end, and every reader called it stuck on.
+## old one was a slab, one height from end to end, and every reader called it stuck on. (1.4 and not 1.8 since the new
+## sculpt Duff put in the fight on Dec 24: its feathers fan out over the hip.)
 func test_pet_folded_wing_has_a_shoulder() -> void:
 	for f in FACES:
 		var p := Pet.new()
@@ -644,33 +651,46 @@ func test_pet_folded_wing_has_a_shoulder() -> void:
 					ends[e] = Vector2(minf(ends[e].x, v.y), maxf(ends[e].y, v.y))
 			var a: float = ends[0].y - ends[0].x
 			var b: float = ends[1].y - ends[1].x
-			check(maxf(a, b) > 1.8 * minf(a, b), "%s folded wing is %.2f deep at one end and %.2f at the other" % [f[0], a, b])
+			check(maxf(a, b) > 1.4 * minf(a, b), "%s folded wing is %.2f deep at one end and %.2f at the other" % [f[0], a, b])
 		p.free()
 
 
-## Duff, Dec 23 2026: real fur, with a way out for weaker phones. OFF draws no fur layers at all, LIGHT fewer than FULL.
-func test_pet_fur_turns_down() -> void:
-	var p := Pet.new()
-	p.folder = FACES[0][1]
+## The new tail is a snake's, 1.6 m long. In a crouch it once went through the ground, and the rattle hung on by a thread.
+func test_pet_tail_stays_above_ground() -> void:
+	const Beast = preload("res://scripts/beast.gd")
+	var p: Node3D = Beast.make("pet", "")
 	root.add_child(p)
-	var layers := []
-	for level in 3:
-		p.set_fur(level)
-		layers.append(p.shell_count())
-		var skin: ShaderMaterial = p.body.get_surface_override_material(0)
-		check((skin.next_pass == null) == (level == 0), "%s fur draws %d layers" % [Pet.FUR_NAMES[level], p.shell_count()])
-	check(layers[0] == 0 and layers[1] < layers[2], "fur steps down: %s" % [layers])
-	var fur := 0
-	var c: PackedColorArray = p.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	for k in c:
-		if k.r > 0.12:
-			fur += 1
-	check(fur > c.size() * 0.45, "hair grows on %d%% of the body" % (100 * fur / c.size()))
+	for m: String in Beast.MOVES:
+		if m in ["down", "tossed", "bowled"]:              # on its side or in the air
+			continue
+		p.still()
+		p.move = m
+		var low := INF
+		for ph in ["tell", "live"]:
+			p.phase = ph
+			for i in 40:
+				p.drive(1.0 / 60.0, 0.0, 0.0)
+				for j in 8:
+					low = minf(low, (p.skeleton.global_transform * p.skeleton.get_bone_global_pose(p._ix["tail%d" % j])).origin.y)
+		check(low > 0.02, "%s: the tail's lowest point is %.2f m up" % [m, low])
 	p.free()
 
 
-## Duff, Dec 23 2026: the pet keeps its fur. A phone on LOW graphics starts on LIGHT fur, the others on FULL.
-func test_pet_low_graphics_gets_light_fur() -> void:
+## The locked look steps down for weaker phones: FULL has the dots, MEDIUM keeps the outline, LOW is colour, lines and gold.
+func test_pet_detail_steps_down() -> void:
+	var p := Pet.new()
+	p.folder = FACES[0][1]
+	root.add_child(p)
+	for level in 3:
+		p.set_detail(level)
+		var skin: ShaderMaterial = p.body.get_surface_override_material(0)
+		check(skin.shader == p.Look.BODY and skin.get_shader_parameter("detail") == level, "%s tells the shader" % p.Look.DETAIL[level])
+		check((skin.next_pass == null) == (level == 0), "%s %s an outline" % [p.Look.DETAIL[level], "has" if skin.next_pass else "has no"])
+	p.free()
+
+
+## LOW graphics starts on LOW detail, the best on FULL.
+func test_pet_detail_follows_graphics() -> void:
 	var s := root.get_node("Settings")
 	var was: int = s.get_value("tier")
 	for tier in 3:
@@ -678,12 +698,27 @@ func test_pet_low_graphics_gets_light_fur() -> void:
 		var p := Pet.new()
 		p.folder = FACES[0][1]
 		root.add_child(p)
-		var got := p.shell_count()
-		var level := 1 if tier == 0 else 2
-		p.set_fur(level)
-		check(got > 0 and got == p.shell_count(), "graphics %d starts on %s fur: %d layers, %d expected" % [tier, Pet.FUR_NAMES[level], got, p.shell_count()])
+		check(p.detail == tier, "graphics %d starts on %s" % [tier, p.Look.DETAIL[p.detail]])
 		p.free()
 	s.set_value("tier", was)
+
+
+## Every animal carries what the look reads: its sheets, its ink, its eye. Marks ride on the skin, so each point knows its rest.
+func test_pet_folders_carry_the_look() -> void:
+	for folder: String in ["res://assets/pets/fso_owl", "res://assets/pets/boar"]:
+		for f: String in ["color", "ink", "ink2"]:
+			for n in 2:
+				check(ResourceLoader.exists("%s/pet_%d_%s.png" % [folder, n, f]), "%s has pet_%d_%s" % [folder, n, f])
+		var eye: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/look.json"))
+		check(eye is Dictionary and ["iris", "pw", "ph", "moth"].all(func(k): return eye.has(k)), "%s says what its eye looks like" % folder)
+		var p := Pet.new()
+		p.folder = folder
+		root.add_child(p)
+		for w: MeshInstance3D in [p.body] + p._wings:
+			for i in w.mesh.get_surface_count():
+				var a: Array = w.mesh.surface_get_arrays(i)
+				check(a[Mesh.ARRAY_CUSTOM0].size() == a[Mesh.ARRAY_VERTEX].size() * 3, "%s %d remembers its rest" % [folder, i])
+		p.free()
 
 
 ## How far out from the shoulder a wing reaches at this much open.
@@ -740,18 +775,34 @@ func _leg_depth(p: Node, leg: String, k: float) -> float:
 	return maxf(0.0, hi - lo)
 
 
-func test_pet_has_one_palette() -> void:
+## Duff, Dec 24 2026: "1, all over". The fox leads, so its colours go all over the pet: no green tail. The scales still have to
+## show, by their own dark and pale marks.
+func test_pet_wears_the_leaders_colors() -> void:
 	for f in FACES:
+		var p := Pet.new()
+		p.folder = f[1]
+		root.add_child(p)
 		var img := (load(str(f[1]) + "/pet_0_color.png") as Texture2D).get_image()
 		img.decompress()
-		img.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+		var a: Array = p.body.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var hips: Vector3 = p._rest["hips"]
+		var rust := 0
 		var green := 0
-		for y in 256:
-			for x in 256:
-				var c := img.get_pixel(x, y)
-				if c.g > c.r * 1.03 and c.g > c.b * 1.15:
-					green += 1
-		check(green < 256 * 256 / 100, "%s body is %.1f%% green" % [f[0], green * 100.0 / 65536.0])
+		var light: Array[float] = []
+		for i in v.size():
+			var c := img.get_pixelv(Vector2i(uv[i] * Vector2(img.get_size() - Vector2i.ONE)))
+			green += int(c.g > c.r * 1.03 and c.g > c.b * 1.15)
+			if v[i].z > hips.z + 0.30:                      # the tail
+				rust += int(c.r > c.g * 1.25 and c.g > c.b)
+				light.append(c.ok_hsl_l)
+		light.sort()
+		var tail := light.size()
+		check(tail > 200 and green < v.size() / 200, "%s has %d green points of %d" % [f[0], green, v.size()])
+		check(rust > tail * 0.6, "%s tail is fox coloured: %d of %d points" % [f[0], rust, tail])
+		check(light[int(tail * 0.9)] - light[int(tail * 0.1)] > 0.2, "%s tail keeps its dark and pale marks" % f[0])
+		p.free()
 
 
 ## It gets where it is sent, and a planted foot stays where it was put.
@@ -878,7 +929,7 @@ func test_speed_test_numbers() -> void:
 	check(Speed.summary(PackedFloat32Array()) == [0, 0], "no frames, no crash")
 
 
-## Three amounts of fur really are three amounts of work, on both animals, and the 60 cap is off while measuring.
+## Three amounts of detail really are three, on both animals, and the 60 cap is off while measuring.
 func test_speed_test_levels() -> void:
 	const Speed = preload("res://scripts/speed_test.gd")
 	var s := Speed.new()
@@ -886,9 +937,9 @@ func test_speed_test_levels() -> void:
 	var seen := []
 	for i in 3:
 		s.pick(i)
-		check(s.pets[0].shell_count() == s.pets[1].shell_count(), "same fur on both")
-		seen.append(s.pets[0].shell_count())
-	check(seen == [6, 10, 16], "LIGHT, MEDIUM, FULL = 6, 10, 16 layers, got %s" % [seen])
+		check(s.pets[0].detail == s.pets[1].detail, "same detail on both")
+		seen.append(s.pets[0].detail)
+	check(seen == [0, 1, 2], "LOW, MEDIUM, FULL, got %s" % [seen])
 	check(s.measure_fps, "asks for the uncapped frame rate")
 	var before: Vector3 = s.pets[0].position
 	for i in 30:
@@ -1424,26 +1475,257 @@ func test_brawl_breaks_show() -> void:
 	s.free()
 
 
-## A phone that can't keep up gets thinner fur, step by step, and one that can keeps all of it.
-func test_brawl_fur_thins_when_slow() -> void:
+## A phone that can't keep up loses detail, step by step, and one that can keeps all of it.
+func test_brawl_detail_drops_when_slow() -> void:
 	const G = preload("res://scripts/brawl.gd")
-	check(G.thinner(16, 60) == 16 and G.thinner(16, 45) == 16, "fast enough: nothing changes")
-	check(G.thinner(16, 30) == 10 and G.thinner(10, 30) == 6 and G.thinner(6, 30) == 4 and G.thinner(4, 20) == 2, "slow: one step down")
-	check(G.thinner(2, 5) == 2, "never bald")
+	check(G.plainer(2, 60) == 2 and G.plainer(2, 45) == 2, "fast enough: nothing changes")
+	check(G.plainer(2, 30) == 1 and G.plainer(1, 30) == 0 and G.plainer(0, 5) == 0, "slow: one step down, and no further than LOW")
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
 	root.add_child(g)
-	var had: int = g.sim.pet.b.shell_count()
+	g.sim.pet.b.set_detail(2)
+	var had: int = g.sim.pet.b.detail
 	g._slow_t = 0.01
 	g._slow_n = 3
 	for i in 8:                                    # a handful of frames spread over seconds: about 5 FPS
 		g._last_us = Time.get_ticks_usec() - 400000
 		g._keep_up()
-	check(g.sim.pet.b.shell_count() < had and g.sim.boar.b.shell_count() == g.sim.pet.b.shell_count(), "both animals got thinner fur, from %d to %d" % [had, g.sim.pet.b.shell_count()])
+	check(g.sim.pet.b.detail < had and g.sim.boar.b.detail == g.sim.pet.b.detail, "both animals got plainer, from %d to %d" % [had, g.sim.pet.b.detail])
 	g.free()
 
 
-## Vig's review, Dec 23: tusks that broke came back when the fur was redrawn, and could still be hit while hidden.
-## Break them, land a blow, let the fur thin out by itself: they stay gone, and nothing touches where they were.
+## Codex on #17: the detail can drop in the frozen moment of a hit, when nothing else touches the paint. The flash, the wounds and the
+## missing tusks have to be on the new paint too.
+func test_brawl_detail_drop_keeps_the_hit() -> void:
+	var tier_was: int = root.get_node("Settings").get_value("tier")
+	root.get_node("Settings").set_value("tier", 2)
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	for b: Node in [g.sim.pet.b, g.sim.boar.b]:
+		b.show_break("legs")
+		b.hit_flash()
+		b.drive(0.0, 0.0, 0.0)
+	g.sim.boar.b.show_break("tusks")
+	g.sim.freeze = 0.2
+	g._slow_t = 0.01
+	g._slow_n = 3
+	for i in 8:
+		if g.sim.pet.b.detail < 2:
+			break
+		g._last_us = Time.get_ticks_usec() - 400000
+		g._keep_up()
+	for b: Node in [g.sim.pet.b, g.sim.boar.b]:
+		var paint: Array = [b.body.get_surface_override_material(0)] + b._wings.map(func(w): return w.material_override)
+		check(b.detail == 1, "%s went from FULL to MEDIUM in the frozen moment" % b.kind)
+		check(paint.all(func(m): return is_equal_approx(m.get_shader_parameter("flash"), b.flash) and b.flash > 0.9), "%s still flashes, wings too: %s" % [b.kind, paint.map(func(m): return m.get_shader_parameter("flash"))])
+		check(paint[0].get_shader_parameter("raw") == b.raw and b.raw.x == 1.0, "%s still has its raw legs" % b.kind)
+	check(not g.sim.boar.b.shows("tusks"), "and the tusks are still gone")
+	g.free()
+	root.get_node("Settings").set_value("tier", tier_was)
+
+
+## Codex on #17: GRAPHICS changed from the pause card did nothing to the animals already there. Through the real card and the real button.
+func test_brawl_graphics_setting_reaches_the_animals() -> void:
+	var st: Node = root.get_node("Settings")
+	var was := [st.get_value("tier"), st.get_value("low_graphics"), root.scaling_3d_scale]
+	preload("res://scripts/quality.gd").apply(self, 2)
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	var both := func() -> Array: return [g.sim.pet.b.detail, g.sim.boar.b.detail]
+	var lined := func() -> bool: return g.sim.pet.b.body.get_surface_override_material(0).next_pass != null
+	check(both.call() == [2, 2] and lined.call(), "HIGH: both on FULL")
+	var press := func(text: String) -> void:
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b.text.begins_with(text) and not b.is_queued_for_deletion():
+				b.pressed.emit()
+				return
+		check(false, "there is a %s button" % text)
+	g.pause()
+	press.call("SETTINGS")
+	press.call("GRAPHICS")
+	check(int(st.get_value("tier")) == 0 and both.call() == [0, 0] and not lined.call(), "one tap, HIGH to LOW: both on LOW, no outline: %s" % [both.call()])
+	press.call("GRAPHICS")
+	press.call("GRAPHICS")
+	check(both.call() == [2, 2], "round to HIGH again: both back on FULL")
+	press.call("GRAPHICS")
+	press.call("DONE")
+	press.call("RESUME")
+	check(both.call() == [0, 0] and not g.paused, "still LOW after RESUME")
+	g.pause()
+	press.call("START OVER")
+	check(both.call() == [0, 0], "and after START OVER")
+	# One reading of the frame rate, as the game takes it: 20 frames spread over `gap` ms each.
+	var sample := func(gap: int) -> void:
+		g._slow_t = 0.01
+		g._slow_n = 0
+		for i in 200:
+			g._last_us = Time.get_ticks_usec() - gap * 1000
+			g._keep_up()
+			if g._slow_t <= 0.0:
+				return
+	# LOW picked, a fast stretch of fight, then HIGH: nothing fell behind, so HIGH is what you get (Codex on 4ce9d6e).
+	sample.call(10)
+	check(g.fps >= 45, "a fast reading: %d" % g.fps)
+	st.set_value("tier", 2)
+	check(both.call() == [2, 2], "LOW, then a fast stretch, then HIGH: both on FULL: %s" % [both.call()])
+	# A phone that couldn't keep up doesn't get its detail back in the middle of a fight, only in the next one.
+	sample.call(200)
+	check(g.fps < 45 and both.call() == [1, 1], "a slow reading (%d) takes both down one step: %s" % [g.fps, both.call()])
+	st.set_value("tier", 0)
+	sample.call(10)
+	st.set_value("tier", 2)
+	check(both.call() == [1, 1], "stepped down by itself, then HIGH picked again: stays on MEDIUM in this fight: %s" % [both.call()])
+	g._begin()
+	check(both.call() == [2, 2], "the next fight starts at what was picked")
+	g.free()
+	st.set_value("tier", was[0])
+	st.set_value("low_graphics", was[1])
+	root.scaling_3d_scale = was[2]
+
+
+## Aim the rising part name directly at the line that explains what the break stopped.
+func test_brawl_tusks_clear_the_break_message() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	boar.take(0.0, "tusks", boar.part_max)
+	g._broke({"who": "boar", "part": "tusks", "at": g.sim.boar.at, "words": g.Rules.said(boar, "tusks")})
+	await process_frame
+	var sub: Label = g._sub
+	check(sub.text == "No more HOOK" and not boar.has_move("hook"), "the message matches the disabled move")
+	var at: Vector3 = g.cam.project_position(sub.get_rect().get_center(), 4.0)
+	g._float("TUSKS", at, Color.WHITE, 20)
+	var part: Label = g._floats[0][0]
+	g._words(0.0)
+	var projected: Vector2 = g.cam.unproject_position(at) - part.size * 0.5
+	var edge := sub.get_rect().end.y + sub.get_theme_constant("outline_size")
+	check(part.visible and part.modulate.a == 1.0 and part.position.y - part.get_theme_constant("outline_size") >= edge,
+		"TUSKS and its outline stay below No more HOOK")
+	check(is_equal_approx(part.position.x, projected.x), "the part still follows the hit across the screen")
+	# A dodge beside the text is unrelated. One directly over it must also clear the part.
+	var side: Vector3 = g.cam.project_position(Vector2(80, sub.get_rect().get_center().y), 4.0)
+	g._float("CLOSE!", side, Color.WHITE, 26)
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._words(0.0)
+	var other: Label = g._floats[1][0]
+	var near: Label = g._floats[2][0]
+	check(other.position.is_equal_approx(g.cam.unproject_position(side) - other.size * 0.5), "unrelated cues keep their position")
+	check(near.position.y - near.get_theme_constant("outline_size") >= part.get_rect().end.y + part.get_theme_constant("outline_size"),
+		"a simultaneous CLOSE! clears the part and the break explanation")
+	g._banner_left = 0.0
+	g._words(0.0)
+	check(part.position.is_equal_approx(projected), "without the banner the part can rise freely")
+	g.free()
+
+
+## Pounce and dive also raise part names. A dive can interrupt a warning on the same hit.
+func test_brawl_other_hits_clear_the_break_message() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	for part: String in ["legs", "snout"]:
+		g._build_hud()
+		boar.take(0.0, part, boar.part_max)
+		g._broke({"who": "boar", "part": part, "at": g.sim.boar.at, "words": g.Rules.said(boar, part)})
+		await process_frame
+		var sub: Label = g._sub
+		var move := "charge" if part == "legs" else "fling"
+		check(sub.text == "No more " + g.Rules.MOVE_WORDS[move] and not boar.has_move(move), part + " stops " + move)
+		var at: Vector3 = g.cam.project_position(sub.get_rect().get_center(), 4.0)
+		g._float(g.Rules.WORDS[part], at, Color.WHITE, 20)
+		if part == "snout":
+			g._react({"kind": "stopped", "at": at - Vector3.UP * 0.6})
+		g._words(0.0)
+		var edge := sub.get_rect().end.y + sub.get_theme_constant("outline_size")
+		check(g._floats.size() == (2 if part == "snout" else 1), part + " shows all hit cues")
+		for f: Array in g._floats:
+			var l: Label = f[0]
+			var rect := l.get_rect().grow(l.get_theme_constant("outline_size"))
+			check(l.visible and rect.position.y >= edge, l.text + " clears " + sub.text + " and the previous hit cue")
+			edge = rect.end.y
+		g._words(0.6)
+		for f: Array in g._floats:
+			check(is_equal_approx(f[0].modulate.a, 0.6), "the feedback fades on its original clock")
+	g.free()
+
+
+## Stagger the dodge below two colliding cues. A single pass can push one back onto the dodge.
+func test_brawl_break_cues_fit_the_hud() -> void:
+	var screen := root.size
+	root.size = Vector2i(862, 484)
+	await process_frame
+	root.get_node("Subs").clear()
+	var st := root.get_node("Settings")
+	var was: int = st.values.text_size
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	boar.take(0.0, "snout", boar.part_max)
+	var event := {"who": "boar", "part": "snout", "at": g.sim.boar.at, "words": g.Rules.said(boar, "snout")}
+	var names := ["CLOSE!", "SNOUT", "STOPPED IT"]
+	for scale in [1, 3]:
+		st.values.text_size = scale
+		for order in [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0], [1,0]]:
+			g._build_hud()
+			g._hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			g._hud.size = Vector2(960, 540)
+			g._broke(event)
+			for i: int in order:
+				var y := 504.0 if order.size() == 2 else (296.0 if i == 0 else 228.0)
+				g._float(names[i], g.cam.project_position(Vector2(480, y), 4.0), Color.WHITE, 20 if i == 1 else 26)
+			await process_frame
+			g._words(0.0)
+			var placed: Array[Rect2] = []
+			var what := "%s at %s" % [order, st.text_scale()]
+			var caption: Control = root.get_node("Subs")._bg
+			if order.size() == 2:
+				check(caption.visible and caption.get_rect().has_point(Vector2(480, 504)), "the bottom row contains the sound caption")
+			for f: Array in g._floats:
+				var l: Label = f[0]
+				var box := l.get_rect().grow(l.get_theme_constant("outline_size"))
+				check(l.visible and g._hud.get_rect().encloses(box), l.text + " stays in view " + what)
+				check(not caption.visible or not box.intersects(caption.get_rect()), l.text + " clears the sound caption " + what)
+				check(box.position.y >= g._sub.get_rect().end.y + g._sub.get_theme_constant("outline_size"), "clear subtitle " + what)
+				for prior in placed:
+					check(not box.intersects(prior), l.text + " clears every earlier cue " + what)
+				placed.append(box)
+	# Only the part can fit. Keep the persistent result and let the other cue return if space opens.
+	g._build_hud()
+	g._hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	g._hud.size = Vector2(960, 300)
+	g._broke(event)
+	var at: Vector3 = g.cam.project_position(Vector2(480, 210), 4.0)
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._float("SNOUT", at, Color.WHITE, 20)
+	g._words(0.0)
+	var dodge: Label = g._floats[0][0]
+	var part: Label = g._floats[1][0]
+	check(not dodge.visible and part.visible and part.get_rect().end.y + part.get_theme_constant("outline_size") <= 300.0,
+		"the part gets the only available row")
+	check(not boar.has_move("fling") and g._sub.text == "No more MUD", "the break result stays")
+	g._hud.size = Vector2(960, 540)
+	g._words(0.6)
+	check(dodge.visible and is_equal_approx(dodge.modulate.a, 0.6), "the returning cue kept fading")
+	st.values.text_size = was
+	g._build_hud()
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._words(0.0)
+	var fresh: Label = g._floats[0][0]
+	check(g._sub.text.is_empty() and g._banner_left <= 0.0 and g._break_half_width == 0.0, "no stale break after HUD rebuild")
+	check(fresh.position.is_equal_approx(g.cam.unproject_position(at) - fresh.size * 0.5), "empty HUD reserves no break space")
+	g.free()
+	root.get_node("Subs").clear()
+	root.size = screen
+
+
+## Vig's review, Dec 23: tusks that broke came back when the animal was redrawn, and could still be hit while hidden.
+## Break them, land a blow, let the detail drop by itself: they stay gone, and nothing touches where they were.
 func test_brawl_broken_tusks_stay_gone() -> void:
 	var g: Node = load("res://scenes/brawl.tscn").instantiate()
 	root.add_child(g)
@@ -1456,19 +1738,21 @@ func test_brawl_broken_tusks_stay_gone() -> void:
 	s.boar.f.parts["tusks"] = 1.0
 	s.press("strike")
 	check(_first_hit(s).get("part") == "tusks" and s.boar.f.broken("tusks") and not b.shows("tusks"), "a real strike breaks them off")
-	var had: int = b.shell_count()
+	g.sim.pet.b.set_detail(2)
+	b.set_detail(2)
+	var had: int = b.detail
 	g._slow_t = 0.01
 	g._slow_n = 3
 	for i in 8:
 		g._last_us = Time.get_ticks_usec() - 400000
 		g._keep_up()
-	check(b.shell_count() < had, "the fur thinned out")
+	check(b.detail < had, "the detail dropped")
 	check(not b.shows("tusks") and b.raw == Vector3.ZERO, "and the tusks are still gone")
 	check(_mouth_on_tusk(s) != "tusks", "teeth where a tusk used to be touch no tusk")
 	s.boar.f.take(0.0, "snout", 999.0)
 	b.show_break("snout")
-	b.set_shells(2)
-	check(b.raw.z == 1.0 and b._mats.all(func(m): return m.get_shader_parameter("raw") == b.raw), "a raw snout stays raw on new fur")
+	b.set_detail(1)
+	check(b.raw.z == 1.0 and b._mats.all(func(m): return m.get_shader_parameter("raw") == b.raw), "a raw snout stays raw when drawn again")
 	for m: String in ["strike", "bite", "dive"]:
 		for angle: float in [0.0, 0.5]:
 			s.boar.move = ""

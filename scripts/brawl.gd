@@ -8,6 +8,7 @@ const Sim = preload("res://scripts/brawl_sim.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
 const Pad = preload("res://scripts/fight_pad.gd")
 const Meadow = preload("res://scripts/meadow.gd")
+const Look = preload("res://scripts/look.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
@@ -61,6 +62,7 @@ var _bars: Control
 var _banner: Label
 var _sub: Label
 var _banner_left := 0.0
+var _break_half_width := 0.0
 var _tell: Label
 var _floats: Array = []          # [label, world point, seconds left]
 var _mark: MeshInstance3D        # telegraph on the ground
@@ -68,6 +70,7 @@ var _pause_btn: Button
 var _sheet: VBoxContainer
 var _bits: Array = []            # bits of tusk in the air: [node, velocity, spin, seconds]
 var _step_l := false
+var _most := 2                     # the most detail this fight may still use: a slow phone lowers it, nothing raises it until the next fight
 var _slow_t := -2.0              # seconds watched so far; below 0 = the first frames, which don't count
 var _slow_n := 0
 var _last_us := 0
@@ -102,7 +105,9 @@ func _ready() -> void:
 	_build_hud()
 	get_node("/root/Settings").changed.connect(func(k: String):
 		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
-			_build_hud())
+			_build_hud()
+		if k == "tier":
+			_dress())
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
@@ -194,6 +199,9 @@ func _begin(from: Dictionary = {}) -> void:
 	_bits.clear()
 	_last_us = 0
 	_slow_t = -1.5
+	_slow_n = 0
+	_most = 2                                 # a new fight starts at the detail GRAPHICS asks for
+	_dress()
 	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
 	_trauma = 0.0
 	_dist = cam_near + sim.pet.at.distance_to(sim.boar.at) * cam_gap
@@ -225,11 +233,7 @@ func _ring() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(cos(a) * r, s * 0.12, sin(a) * r)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("4d4a40")
-	m.roughness = 1.0
-	m.metallic_specular = 0.0
-	mi.material_override = m
+	mi.material_override = Look.thing(Color("6f6856"), 0.0060)
 	add_child(mi)
 
 
@@ -263,6 +267,7 @@ func _build_hud() -> void:
 	_hud.add_child(_bars)
 	_banner = _line(38, 100)
 	_sub = _line(24, 148)
+	_say("", "", 0.0)       # The new HUD has no active break or reserved space.
 	_tell = _line(30, 0)
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tell.size = Vector2(260, 40)
@@ -352,6 +357,7 @@ func _say(big: String, small: String, secs: float) -> void:
 	_banner.text = big
 	_sub.text = small
 	_banner_left = secs
+	_break_half_width = 0.0
 
 
 func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
@@ -409,7 +415,7 @@ func _process(dt: float) -> void:
 	_bars.queue_redraw()
 
 
-## Too slow for a fight? Thin the fur out, one step at a time, until it keeps up. Never back up mid-fight.
+## Too slow for a fight? Draw less, one step at a time, until it keeps up. Never back up mid-fight.
 func _keep_up() -> void:
 	var now := Time.get_ticks_usec()
 	var real := (now - _last_us) / 1000000.0 if _last_us > 0 else 0.0
@@ -423,23 +429,26 @@ func _keep_up() -> void:
 	fps = roundi(_slow_n / _slow_t)
 	_slow_t = 0.0
 	_slow_n = 0
-	var n: int = sim.pet.b.shell_count()
-	var less := thinner(n, fps)
-	if less != n:
-		for b in [sim.pet.b, sim.boar.b]:
-			b.set_shells(less)
-		_slow_t = -0.7                     # new fur has to load: those frames don't count
+	var n: int = sim.pet.b.detail
+	var less := plainer(n, fps)
+	if less != n:                          # only a phone that really fell behind lowers what this fight may use
+		_most = less
+		_dress()
+		_slow_t = -0.7                     # new drawing has to load: those frames don't count
 		_slow_t = -0.7
 
 
-## How many layers of fur to draw next, after seeing this frame rate with `n` of them.
-static func thinner(n: int, at_fps: int) -> int:
-	if at_fps >= 45:
-		return n
-	for k: int in [10, 6, 4, 2]:
-		if k < n:
-			return k
-	return n
+## Both animals as plain as GRAPHICS asks for, and never fancier than this fight has shown the phone can take.
+func _dress() -> void:
+	var want: int = mini(sim.pet.b.detail_for_tier(), _most)
+	for b: Node in [sim.pet.b, sim.boar.b]:
+		if b.detail != want:
+			b.set_detail(want)
+
+
+## How much detail to draw next, after seeing this frame rate with `n`: a phone that can't keep up loses the dots, then the outline.
+static func plainer(n: int, at_fps: int) -> int:
+	return n if at_fps >= 45 else maxi(0, n - 1)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -517,6 +526,7 @@ func _words(dt: float) -> void:
 	_banner_left -= dt
 	_banner.modulate.a = clampf(_banner_left * 3.0, 0.0, 1.0)
 	_sub.modulate.a = _banner.modulate.a
+	var cues: Array[Label] = []
 	for f: Array in _floats.duplicate():
 		f[2] -= dt
 		f[1] += Vector3(0, dt * 0.7, 0)
@@ -527,7 +537,84 @@ func _words(dt: float) -> void:
 			continue
 		l.visible = not cam.is_position_behind(f[1])
 		l.position = cam.unproject_position(f[1]) - l.size * 0.5
+		if _banner_left > 0.0 and _break_half_width > 0.0 and l.visible:
+			# Place the broken part first, even if CLOSE! arrived before the hit.
+			if _banner.text.begins_with(l.text + " "):
+				cues.push_front(l)
+			else:
+				cues.append(l)
 		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
+	if not cues.is_empty():
+		_place_break_cues(cues)
+
+
+## Keep normal projections when possible. If they split the free space, pack from the
+## subtitle once. A cue that still cannot fit keeps fading and can return next frame.
+func _place_break_cues(cues: Array[Label]) -> void:
+	var below := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size") + 2.0
+	# The sound caption is on a higher layer. A cue behind it is still unreadable.
+	var reserved: Array[Rect2] = []
+	var subs := get_node("/root/Subs")
+	if subs._bg.visible:
+		var rect: Rect2 = subs._bg.get_rect()
+		# Before the first container sort, the caption can wrap at one pixel.
+		# Reserve its drawn height when the text fits on a single line.
+		var line: Label = subs._label
+		var margin: Vector2 = subs._bg.get_theme_stylebox("panel").get_minimum_size()
+		var font := line.get_theme_font("font")
+		if font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x <= rect.size.x - margin.x:
+			rect.position.y = rect.end.y - line.get_line_height() - margin.y
+			rect.size.y = line.get_line_height() + margin.y
+		reserved.append(rect)
+	for compact in [false, true]:
+		var placed := reserved.duplicate()
+		for l in cues:
+			var outline := l.get_theme_constant("outline_size")
+			var width := l.get_minimum_size().x
+			var box := Rect2(l.position.x + (l.size.x - width) * 0.5, l.position.y, width, l.size.y).grow(outline)
+			if box.size.x > _hud.size.x:
+				l.visible = false
+				continue
+			var x := clampf(box.position.x, 0.0, _hud.size.x - box.size.x)
+			l.position.x += x - box.position.x
+			box.position.x = x
+			var across := absf(box.get_center().x - _hud.size.x * 0.5) < _break_half_width + box.size.x * 0.5
+			var top := below if across or Rules.WORDS.find_key(l.text) != null else 0.0
+			if compact and top > 0.0:
+				box.position.y = top
+			box.position.y = _free_row(box, top, placed)
+			l.visible = box.position.y >= 0.0
+			if l.visible:
+				placed.append(box)
+				l.position.y = box.position.y + outline
+		if placed.size() == cues.size() + reserved.size():
+			return
+
+
+## The closest free row is the projection or an obstacle edge. Check every proposed
+## rectangle against all earlier ones, including those above the last collision.
+func _free_row(box: Rect2, top: float, placed: Array[Rect2]) -> float:
+	var last := _hud.size.y - box.size.y
+	if last < top:
+		return -1.0
+	var preferred := box.position.y
+	var rows: Array[float] = [clampf(preferred, top, last), top]
+	for prior in placed:
+		rows.append(prior.end.y + 2.0)
+		rows.append(prior.position.y - box.size.y - 2.0)
+	var best := -1.0
+	for y in rows:
+		if y < top or y > last or (best >= 0.0 and absf(y - preferred) >= absf(best - preferred)):
+			continue
+		box.position.y = y
+		var free := true
+		for prior in placed:
+			if box.intersects(prior):
+				free = false
+				break
+		if free:
+			best = y
+	return best
 
 
 func _steps(_dt: float) -> void:
@@ -635,6 +722,11 @@ func _hit(e: Dictionary) -> void:
 func _broke(e: Dictionary) -> void:
 	var words: PackedStringArray = str(e.words).split(": ")
 	_say(words[0], "N" + words[1].trim_prefix("n"), 2.4)
+	# Both labels span the HUD. Only their centered text needs the space.
+	for line: Label in [_banner, _sub]:
+		var font := line.get_theme_font("font")
+		var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+		_break_half_width = maxf(_break_half_width, width * 0.5 + line.get_theme_constant("outline_size"))
 	_banner.add_theme_color_override("font_color", UI.key("good") if e.who == "boar" else UI.key("bad"))
 	_sfx("beast_crack")
 	_sfx("beast_squeal" if e.who == "boar" else "beast_pet_hurt", 1.15, -3.0)
@@ -661,11 +753,12 @@ func _over(won: bool) -> void:
 func _card(won: bool, n: Array) -> void:
 	pad.let_go()                         # the next fight starts still, even if a thumb never left the glass
 	_close_sheet()
+	Kept.show("over", "won" if won else "lost")
 	_sheet = UI.sheet(_over_layer(), 660)
 	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, fur %d." % [roundi(sim.time), n[0], n[1], fps, sim.pet.b.shell_count()], 18, UI.DIM))
+	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, %s detail." % [roundi(sim.time), n[0], n[1], fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
 	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
 	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
@@ -877,5 +970,5 @@ func debug_skip_level() -> void:
 
 
 func bug_state() -> String:
-	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+	return "%d fps, detail %d, " % [fps, sim.pet.b.detail] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
 		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

@@ -2,6 +2,8 @@ extends RefCounted
 ## The plain grass the pet test, the speed test and the boar fight all stand on. No nodes of its own:
 ##   Meadow.build(self, low_graphics)
 
+const Look = preload("res://scripts/look.gd")
+
 
 ## Sky, sun, ground, far hills and grass, added under `parent`. `low` = no shadows, a fifth of the grass.
 static func build(parent: Node3D, low: bool) -> void:
@@ -56,11 +58,7 @@ static func build(parent: Node3D, low: bool) -> void:
 		var r := rng.randf_range(30.0, 38.0)
 		h.position = Vector3(cos(a) * r, -1.5, sin(a) * r)
 		h.scale = Vector3(rng.randf_range(16, 26), rng.randf_range(6, 13), rng.randf_range(16, 26))
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("2c4526").lerp(Color("46603a"), rng.randf())
-		m.roughness = 1.0
-		m.metallic_specular = 0.0
-		h.material_override = m
+		h.material_override = Look.thing(Color("4c5f2c").lerp(Color("687642"), rng.randf()))
 		parent.add_child(h)
 	_grass(parent, rng, low)
 

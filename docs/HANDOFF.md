@@ -4,26 +4,24 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (2026-12-24, PR #16 on branch `duff/project-thread-cjb131`)
-- **Active.** Main has widescreen, Godot 4.8 and the boar fight with Duff's fox, snake and owl. A merge to main puts out a public dev build.
-- #16: bigger attacks (throws, bodies that give way, slow motion) and a rebuilt boar. `docs/BOAR_FIGHT.md`.
-- Duff locked the full game scope (Dec 22) and the art style (Dec 24), and said "Start putting the pieces together please". The order: #16, the
-  locked look, a playable Forest, scars and powers with the otter, the bat and Old Moss, then the pet maker and the quiz.
-- One open pull request at a time. Codex reviews the code, Vig plays it.
-- Title: FIGHT THE BOAR, SPEED TEST, BLENDED PET, the old monster maker.
-- The pet is `assets/pets/fso_owl`, set in one place: `folder` in `scripts/pet_3d.gd`. The boar is `assets/pets/boar`.
+## Current state (2026-12-24)
+- **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
+  plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
+- On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
+- **The look is locked:** `docs/style-guide.md` and `scripts/look.gd`. The pet is `assets/pets/fso_owl`, the boar `assets/pets/boar`.
+- Title: FIGHT THE BOAR, SPEED TEST (two animals, three amounts of detail), BLENDED PET, the old monster maker.
+- The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
 - Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
-## Waiting on Duff
-- His SPEED TEST card for the new look. (Dec 24, the old furred pet twice: 120 FPS on every level.) CI signs with the studio key now.
+## Next, in order
+1. A playable Forest: free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
+   living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
+2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
+3. The pet maker, the quiz and the hand edit, so a new game starts with the narrator's interview.
+4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
 
-## If Duff keeps it: next steps, in order
-1. Studio mascot: the three-eyed fox is a rare cameo in every game, never a pal, never game-ruining;
-   Duff OKs the art on a card first. Copy `docs/MASCOT.md` from godot-game-starter and plan this game's cameo.
-2. 8.5 rule: write what it takes to reach an 8.5/10 blind first-timer review, get Duff's OK on one
-   card, build it in one pass. Blind reviews only when Duff asks.
-3. QUEUE.md NEXT #1 (photo to monster) needs Duff's OK on a paid image service first.
-4. Copy the web export job from godot-game-starter (#26) for an iPhone browser build.
+## Waiting on Duff
+- His SPEED TEST card for the locked look, what the avatar looks like, and the narrator's lines after their writing review.
 
 ## Build and test (cloud sandbox)
 - Godot 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
@@ -38,6 +36,11 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-24 Claude: fixes from the review of #17: GRAPHICS changed in the pause card reaches both animals at once, a new fight starts at the
+  detail you picked, and a drop in detail during the frozen moment of a hit keeps the flash.
+- 2026-12-24 Claude: CI films 12 s of the boar fight for the download page's clip (`_record_clip` in autoplay.gd). It replaces the starter's
+  yellow test figure there once this is merged to main, not before.
+- 2026-12-24 Claude: the locked look on the new fox, the boar and the field; fur is gone. Bigger attacks and a rebuilt boar (#16).
 - 2026-12-24 Claude: the rule tests save in a folder of their own (`WildmadeTests`), however they're started, so they never open a player's
   files. The downed-pet test now also proves each second blow reaches the pet when nothing keeps it safe.
 - 2026-12-24 Claude: bigger attacks, a rebuilt boar, and the fixes from the second review of #16: restarts leave nothing behind, tools keep to
