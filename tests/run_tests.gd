@@ -1606,14 +1606,122 @@ func test_brawl_tusks_clear_the_break_message() -> void:
 	check(part.visible and part.modulate.a == 1.0 and part.position.y - part.get_theme_constant("outline_size") >= edge,
 		"TUSKS and its outline stay below No more HOOK")
 	check(is_equal_approx(part.position.x, projected.x), "the part still follows the hit across the screen")
+	# A dodge beside the text is unrelated. One directly over it must also clear the part.
+	var side: Vector3 = g.cam.project_position(Vector2(80, sub.get_rect().get_center().y), 4.0)
+	g._float("CLOSE!", side, Color.WHITE, 26)
 	g._float("CLOSE!", at, Color.WHITE, 26)
 	g._words(0.0)
 	var other: Label = g._floats[1][0]
-	check(other.position.is_equal_approx(g.cam.unproject_position(at) - other.size * 0.5), "unrelated cues keep their position")
+	var near: Label = g._floats[2][0]
+	check(other.position.is_equal_approx(g.cam.unproject_position(side) - other.size * 0.5), "unrelated cues keep their position")
+	check(near.position.y - near.get_theme_constant("outline_size") >= part.get_rect().end.y + part.get_theme_constant("outline_size"),
+		"a simultaneous CLOSE! clears the part and the break explanation")
 	g._banner_left = 0.0
 	g._words(0.0)
 	check(part.position.is_equal_approx(projected), "without the banner the part can rise freely")
 	g.free()
+
+
+## Pounce and dive also raise part names. A dive can interrupt a warning on the same hit.
+func test_brawl_other_hits_clear_the_break_message() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	for part: String in ["legs", "snout"]:
+		g._build_hud()
+		boar.take(0.0, part, boar.part_max)
+		g._broke({"who": "boar", "part": part, "at": g.sim.boar.at, "words": g.Rules.said(boar, part)})
+		await process_frame
+		var sub: Label = g._sub
+		var move := "charge" if part == "legs" else "fling"
+		check(sub.text == "No more " + g.Rules.MOVE_WORDS[move] and not boar.has_move(move), part + " stops " + move)
+		var at: Vector3 = g.cam.project_position(sub.get_rect().get_center(), 4.0)
+		g._float(g.Rules.WORDS[part], at, Color.WHITE, 20)
+		if part == "snout":
+			g._react({"kind": "stopped", "at": at - Vector3.UP * 0.6})
+		g._words(0.0)
+		var edge := sub.get_rect().end.y + sub.get_theme_constant("outline_size")
+		check(g._floats.size() == (2 if part == "snout" else 1), part + " shows all hit cues")
+		for f: Array in g._floats:
+			var l: Label = f[0]
+			var rect := l.get_rect().grow(l.get_theme_constant("outline_size"))
+			check(l.visible and rect.position.y >= edge, l.text + " clears " + sub.text + " and the previous hit cue")
+			edge = rect.end.y
+		g._words(0.6)
+		for f: Array in g._floats:
+			check(is_equal_approx(f[0].modulate.a, 0.6), "the feedback fades on its original clock")
+	g.free()
+
+
+## Stagger the dodge below two colliding cues. A single pass can push one back onto the dodge.
+func test_brawl_break_cues_fit_the_hud() -> void:
+	var screen := root.size
+	root.size = Vector2i(862, 484)
+	await process_frame
+	root.get_node("Subs").clear()
+	var st := root.get_node("Settings")
+	var was: int = st.values.text_size
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	var boar: Variant = g.sim.boar.f
+	boar.take(0.0, "snout", boar.part_max)
+	var event := {"who": "boar", "part": "snout", "at": g.sim.boar.at, "words": g.Rules.said(boar, "snout")}
+	var names := ["CLOSE!", "SNOUT", "STOPPED IT"]
+	for scale in [1, 3]:
+		st.values.text_size = scale
+		for order in [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0], [1,0]]:
+			g._build_hud()
+			g._hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			g._hud.size = Vector2(960, 540)
+			g._broke(event)
+			for i: int in order:
+				var y := 504.0 if order.size() == 2 else (296.0 if i == 0 else 228.0)
+				g._float(names[i], g.cam.project_position(Vector2(480, y), 4.0), Color.WHITE, 20 if i == 1 else 26)
+			await process_frame
+			g._words(0.0)
+			var placed: Array[Rect2] = []
+			var what := "%s at %s" % [order, st.text_scale()]
+			var caption: Control = root.get_node("Subs")._bg
+			if order.size() == 2:
+				check(caption.visible and caption.get_rect().has_point(Vector2(480, 504)), "the bottom row contains the sound caption")
+			for f: Array in g._floats:
+				var l: Label = f[0]
+				var box := l.get_rect().grow(l.get_theme_constant("outline_size"))
+				check(l.visible and g._hud.get_rect().encloses(box), l.text + " stays in view " + what)
+				check(not caption.visible or not box.intersects(caption.get_rect()), l.text + " clears the sound caption " + what)
+				check(box.position.y >= g._sub.get_rect().end.y + g._sub.get_theme_constant("outline_size"), "clear subtitle " + what)
+				for prior in placed:
+					check(not box.intersects(prior), l.text + " clears every earlier cue " + what)
+				placed.append(box)
+	# Only the part can fit. Keep the persistent result and let the other cue return if space opens.
+	g._build_hud()
+	g._hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	g._hud.size = Vector2(960, 300)
+	g._broke(event)
+	var at: Vector3 = g.cam.project_position(Vector2(480, 210), 4.0)
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._float("SNOUT", at, Color.WHITE, 20)
+	g._words(0.0)
+	var dodge: Label = g._floats[0][0]
+	var part: Label = g._floats[1][0]
+	check(not dodge.visible and part.visible and part.get_rect().end.y + part.get_theme_constant("outline_size") <= 300.0,
+		"the part gets the only available row")
+	check(not boar.has_move("fling") and g._sub.text == "No more MUD", "the break result stays")
+	g._hud.size = Vector2(960, 540)
+	g._words(0.6)
+	check(dodge.visible and is_equal_approx(dodge.modulate.a, 0.6), "the returning cue kept fading")
+	st.values.text_size = was
+	g._build_hud()
+	g._float("CLOSE!", at, Color.WHITE, 26)
+	g._words(0.0)
+	var fresh: Label = g._floats[0][0]
+	check(g._sub.text.is_empty() and g._banner_left <= 0.0 and g._break_half_width == 0.0, "no stale break after HUD rebuild")
+	check(fresh.position.is_equal_approx(g.cam.unproject_position(at) - fresh.size * 0.5), "empty HUD reserves no break space")
+	g.free()
+	root.get_node("Subs").clear()
+	root.size = screen
 
 
 ## Vig's review, Dec 23: tusks that broke came back when the animal was redrawn, and could still be hit while hidden.

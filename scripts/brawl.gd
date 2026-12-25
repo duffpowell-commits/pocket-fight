@@ -62,6 +62,7 @@ var _bars: Control
 var _banner: Label
 var _sub: Label
 var _banner_left := 0.0
+var _break_half_width := 0.0
 var _tell: Label
 var _floats: Array = []          # [label, world point, seconds left]
 var _mark: MeshInstance3D        # telegraph on the ground
@@ -266,6 +267,7 @@ func _build_hud() -> void:
 	_hud.add_child(_bars)
 	_banner = _line(38, 100)
 	_sub = _line(24, 148)
+	_say("", "", 0.0)       # The new HUD has no active break or reserved space.
 	_tell = _line(30, 0)
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tell.size = Vector2(260, 40)
@@ -355,6 +357,7 @@ func _say(big: String, small: String, secs: float) -> void:
 	_banner.text = big
 	_sub.text = small
 	_banner_left = secs
+	_break_half_width = 0.0
 
 
 func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
@@ -523,6 +526,7 @@ func _words(dt: float) -> void:
 	_banner_left -= dt
 	_banner.modulate.a = clampf(_banner_left * 3.0, 0.0, 1.0)
 	_sub.modulate.a = _banner.modulate.a
+	var cues: Array[Label] = []
 	for f: Array in _floats.duplicate():
 		f[2] -= dt
 		f[1] += Vector3(0, dt * 0.7, 0)
@@ -533,11 +537,84 @@ func _words(dt: float) -> void:
 			continue
 		l.visible = not cam.is_position_behind(f[1])
 		l.position = cam.unproject_position(f[1]) - l.size * 0.5
-		# Keep the rising tusk name below the break explanation, including both outlines.
-		if _banner_left > 0.0 and l.text == Rules.WORDS.tusks and sim.boar.f.broken("tusks"):
-			var bottom := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size")
-			l.position.y = maxf(l.position.y, bottom + l.get_theme_constant("outline_size") + 2.0)
+		if _banner_left > 0.0 and _break_half_width > 0.0 and l.visible:
+			# Place the broken part first, even if CLOSE! arrived before the hit.
+			if _banner.text.begins_with(l.text + " "):
+				cues.push_front(l)
+			else:
+				cues.append(l)
 		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
+	if not cues.is_empty():
+		_place_break_cues(cues)
+
+
+## Keep normal projections when possible. If they split the free space, pack from the
+## subtitle once. A cue that still cannot fit keeps fading and can return next frame.
+func _place_break_cues(cues: Array[Label]) -> void:
+	var below := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size") + 2.0
+	# The sound caption is on a higher layer. A cue behind it is still unreadable.
+	var reserved: Array[Rect2] = []
+	var subs := get_node("/root/Subs")
+	if subs._bg.visible:
+		var rect: Rect2 = subs._bg.get_rect()
+		# Before the first container sort, the caption can wrap at one pixel.
+		# Reserve its drawn height when the text fits on a single line.
+		var line: Label = subs._label
+		var margin: Vector2 = subs._bg.get_theme_stylebox("panel").get_minimum_size()
+		var font := line.get_theme_font("font")
+		if font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x <= rect.size.x - margin.x:
+			rect.position.y = rect.end.y - line.get_line_height() - margin.y
+			rect.size.y = line.get_line_height() + margin.y
+		reserved.append(rect)
+	for compact in [false, true]:
+		var placed := reserved.duplicate()
+		for l in cues:
+			var outline := l.get_theme_constant("outline_size")
+			var width := l.get_minimum_size().x
+			var box := Rect2(l.position.x + (l.size.x - width) * 0.5, l.position.y, width, l.size.y).grow(outline)
+			if box.size.x > _hud.size.x:
+				l.visible = false
+				continue
+			var x := clampf(box.position.x, 0.0, _hud.size.x - box.size.x)
+			l.position.x += x - box.position.x
+			box.position.x = x
+			var across := absf(box.get_center().x - _hud.size.x * 0.5) < _break_half_width + box.size.x * 0.5
+			var top := below if across or Rules.WORDS.find_key(l.text) != null else 0.0
+			if compact and top > 0.0:
+				box.position.y = top
+			box.position.y = _free_row(box, top, placed)
+			l.visible = box.position.y >= 0.0
+			if l.visible:
+				placed.append(box)
+				l.position.y = box.position.y + outline
+		if placed.size() == cues.size() + reserved.size():
+			return
+
+
+## The closest free row is the projection or an obstacle edge. Check every proposed
+## rectangle against all earlier ones, including those above the last collision.
+func _free_row(box: Rect2, top: float, placed: Array[Rect2]) -> float:
+	var last := _hud.size.y - box.size.y
+	if last < top:
+		return -1.0
+	var preferred := box.position.y
+	var rows: Array[float] = [clampf(preferred, top, last), top]
+	for prior in placed:
+		rows.append(prior.end.y + 2.0)
+		rows.append(prior.position.y - box.size.y - 2.0)
+	var best := -1.0
+	for y in rows:
+		if y < top or y > last or (best >= 0.0 and absf(y - preferred) >= absf(best - preferred)):
+			continue
+		box.position.y = y
+		var free := true
+		for prior in placed:
+			if box.intersects(prior):
+				free = false
+				break
+		if free:
+			best = y
+	return best
 
 
 func _steps(_dt: float) -> void:
@@ -645,6 +722,11 @@ func _hit(e: Dictionary) -> void:
 func _broke(e: Dictionary) -> void:
 	var words: PackedStringArray = str(e.words).split(": ")
 	_say(words[0], "N" + words[1].trim_prefix("n"), 2.4)
+	# Both labels span the HUD. Only their centered text needs the space.
+	for line: Label in [_banner, _sub]:
+		var font := line.get_theme_font("font")
+		var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+		_break_half_width = maxf(_break_half_width, width * 0.5 + line.get_theme_constant("outline_size"))
 	_banner.add_theme_color_override("font_color", UI.key("good") if e.who == "boar" else UI.key("bad"))
 	_sfx("beast_crack")
 	_sfx("beast_squeal" if e.who == "boar" else "beast_pet_hurt", 1.15, -3.0)
