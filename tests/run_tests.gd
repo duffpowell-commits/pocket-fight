@@ -1557,11 +1557,25 @@ func test_brawl_graphics_setting_reaches_the_animals() -> void:
 	g.pause()
 	press.call("START OVER")
 	check(both.call() == [0, 0], "and after START OVER")
-	# A phone that couldn't keep up doesn't get its detail back in the middle of a fight, only in the next one.
+	# One reading of the frame rate, as the game takes it: 20 frames spread over `gap` ms each.
+	var sample := func(gap: int) -> void:
+		g._slow_t = 0.01
+		g._slow_n = 0
+		for i in 200:
+			g._last_us = Time.get_ticks_usec() - gap * 1000
+			g._keep_up()
+			if g._slow_t <= 0.0:
+				return
+	# LOW picked, a fast stretch of fight, then HIGH: nothing fell behind, so HIGH is what you get (Codex on 4ce9d6e).
+	sample.call(10)
+	check(g.fps >= 45, "a fast reading: %d" % g.fps)
 	st.set_value("tier", 2)
-	g._most = 1
-	g._dress()
+	check(both.call() == [2, 2], "LOW, then a fast stretch, then HIGH: both on FULL: %s" % [both.call()])
+	# A phone that couldn't keep up doesn't get its detail back in the middle of a fight, only in the next one.
+	sample.call(200)
+	check(g.fps < 45 and both.call() == [1, 1], "a slow reading (%d) takes both down one step: %s" % [g.fps, both.call()])
 	st.set_value("tier", 0)
+	sample.call(10)
 	st.set_value("tier", 2)
 	check(both.call() == [1, 1], "stepped down by itself, then HIGH picked again: stays on MEDIUM in this fight: %s" % [both.call()])
 	g._begin()

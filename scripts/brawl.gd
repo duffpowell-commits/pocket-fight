@@ -427,8 +427,9 @@ func _keep_up() -> void:
 	_slow_t = 0.0
 	_slow_n = 0
 	var n: int = sim.pet.b.detail
-	_most = plainer(n, fps)
-	if _most != n:
+	var less := plainer(n, fps)
+	if less != n:                          # only a phone that really fell behind lowers what this fight may use
+		_most = less
 		_dress()
 		_slow_t = -0.7                     # new drawing has to load: those frames don't count
 		_slow_t = -0.7
