@@ -9,5 +9,5 @@ Unfinished work, put here so whoever builds next has it. Godot skips this folder
   `BOAR_BALLS` in `scripts/beast.gd`.
 - All three were built this way on Dec 24 (`PET SAVED ... err=0 surfaces=6 bones=32`). They weren't put in a scene.
 - `generator/`: a copy of the Python scripts that shape, paint and ink the animals, as used for the fox and the boar that are in the game (`animals.py`,
-  `boar.py`, `ink.py`, `phone_export.py`). They need Blender as a Python module (`bpy`), numba, scipy, scikit-image and pillow. Paths inside point at
+  `boar.py`, `ink.py`, `phone_export.py`). The `.gd.txt` files are Godot scripts for looking at them. They need Blender as a Python module (`bpy`), numba, scipy, scikit-image and pillow. Paths inside point at
   the computer they ran on, so expect to change them. The art handoff knows these scripts better than this page does.
