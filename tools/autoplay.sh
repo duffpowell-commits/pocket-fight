@@ -20,3 +20,12 @@ if command -v ffmpeg >/dev/null && [ -f "$CLIP/fps.txt" ]; then
 fi
 rm -rf "$CLIP"
 grep -q "^AUTOPLAY PASS" autoplay.log && ! grep -qE "^FAIL|^AUTOPLAY FAIL|SCRIPT ERROR" autoplay.log || { echo "autoplay failed"; exit 1; }
+
+# Wildmade's creator also supports the owner's 390x844 portrait view. This is a
+# separate real-input/render gate so the existing wide flow and clip remain intact.
+PORTRAIT_DATA=$(mktemp -d)
+XDG_DATA_HOME=$PORTRAIT_DATA timeout 120 xvfb-run -a -s "-screen 0 1920x1920x24" godot --path . \
+  --rendering-driver opengl3 --audio-driver Dummy --resolution 390x844 --script tools/creator_look_check.gd \
+  -- --shots="$SHOTS/creator-portrait" 2>&1 | tee "$SHOTS/creator-portrait.log"
+rm -rf "$PORTRAIT_DATA"
+grep -q "^CREATOR LOOK PASS" "$SHOTS/creator-portrait.log" && ! grep -qE "^CREATOR FAIL|SCRIPT ERROR" "$SHOTS/creator-portrait.log" || { echo "creator portrait failed"; exit 1; }

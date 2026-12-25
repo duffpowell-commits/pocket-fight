@@ -37,12 +37,13 @@ var name_btn: Button
 var pause_btn: Button
 var status: Label
 var undo_btn: Button
-var strip: HBoxContainer
+var strip: Container
 var options: Control
 var sheet_box: VBoxContainer
 var fight: Control
 var _settings: Node
 var _save: Node
+var _portrait := false
 
 
 func _ready() -> void:
@@ -58,6 +59,7 @@ func _ready() -> void:
 		var w: Variant = d.get("wins", 0)
 		wins = int(w) if typeof(w) in [TYPE_INT, TYPE_FLOAT] else 0
 	_build()
+	resized.connect(_on_resize)
 	checkpoint()
 	get_node("/root/Audio").music("music_loop")
 
@@ -85,10 +87,18 @@ func _on_setting(key: String) -> void:
 		_build()
 
 
+func _on_resize() -> void:
+	# Native portrait and expanded web canvases share the same create flow.
+	if (size.y > size.x) != _portrait:
+		_build.call_deferred()
+
+
 func _build() -> void:
 	for c in get_children():
 		if not c.is_in_group("sheet") and c != fight:
+			remove_child(c)
 			c.queue_free()
+	_portrait = size.y > size.x
 	theme = UI.theme()
 	var bg := ColorRect.new()
 	bg.color = UI.BG
@@ -99,6 +109,11 @@ func _build() -> void:
 	view = View.new()
 	view.design = design
 	view.animate = not _settings.get_value("low_graphics")
+	view.creation_look = true
+	if _portrait:
+		_build_portrait()
+		_finish_layout()
+		return
 	view.fit = 1.25
 	view.anchor_right = SPLIT             # wide: the monster on the left, its parts on the right
 	view.anchor_bottom = 1.0
@@ -219,6 +234,10 @@ func _build() -> void:
 		b2.add_theme_font_size_override("font_size", mini(UI.font_size(24), 26))
 		bar.add_child(b2)
 
+	_finish_layout()
+
+
+func _finish_layout() -> void:
 	if is_instance_valid(fight):
 		move_child(fight, -1)
 	for sh in get_tree().get_nodes_in_group("sheet"):   # open sheets stay on top of the rebuilt screen
@@ -226,6 +245,108 @@ func _build() -> void:
 			move_child(sh, -1)
 	_refresh()
 	pick_field(field)
+
+
+## Portrait: the preview is centred above four readable columns of tabs; no horizontal
+## scrolling or half-visible labels. The choices alone scroll, with the three verbs fixed.
+func _build_portrait() -> void:
+	var left: bool = _settings.get_value("left_handed")
+	var page := VBoxContainer.new()
+	page.name = "CreatorPortrait"
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.offset_left = 18
+	page.offset_right = -18
+	page.offset_top = 18
+	page.offset_bottom = -18
+	page.add_theme_constant_override("separation", 10)
+	add_child(page)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	page.add_child(header)
+	pause_btn = UI.button("PAUSE", pause, 100)
+	pause_btn.custom_minimum_size.x = 180
+	pause_btn.add_theme_font_size_override("font_size", UI.font_size(30))
+	name_btn = UI.button("", _name_sheet, 100)
+	name_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_btn.clip_text = true
+	name_btn.add_theme_font_size_override("font_size", UI.font_size(30))
+	if left:
+		header.add_child(pause_btn)
+		header.add_child(name_btn)
+	else:
+		header.add_child(name_btn)
+		header.add_child(pause_btn)
+
+	# This region has a real preview and poke target with matching bounds.
+	var preview := Control.new()
+	preview.name = "CreatorPreview"
+	preview.custom_minimum_size.y = 380
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview.size_flags_stretch_ratio = 1.5
+	page.add_child(preview)
+	view.fit = 1.0
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	preview.add_child(view)
+	var poke := Control.new()
+	poke.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	poke.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			view.act("hop")
+			get_node("/root/Audio").sfx("good", 1.2))
+	preview.add_child(poke)
+
+	var info := HBoxContainer.new()
+	info.add_theme_constant_override("separation", 12)
+	page.add_child(info)
+	status = UI.label("", 26)
+	status.custom_minimum_size.y = 94
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info.add_child(status)
+	undo_btn = UI.button("UNDO", undo, 96)
+	undo_btn.custom_minimum_size.x = 170
+	undo_btn.add_theme_font_size_override("font_size", UI.font_size(30))
+	info.add_child(undo_btn)
+
+	var grid := UI.columns(4)
+	grid.name = "Strip"
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	strip = grid
+	page.add_child(grid)
+	for f in FIELDS:
+		var b := UI.button(_field_title(f), func(): pick_field(f), 104)
+		b.add_theme_font_size_override("font_size", UI.font_size(30))
+		b.toggle_mode = true
+		b.set_meta("field", f)
+		grid.add_child(b)
+
+	var opt_scroll := ScrollContainer.new()
+	opt_scroll.name = "Options"
+	opt_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	opt_scroll.size_flags_stretch_ratio = 1.0
+	opt_scroll.custom_minimum_size.y = 170
+	opt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(opt_scroll)
+	options = VBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_theme_constant_override("separation", 10)
+	opt_scroll.add_child(options)
+
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 12)
+	page.add_child(bar)
+	var verbs := [["DESCRIBE", describe_sheet], ["SURPRISE", surprise], ["FIGHT", open_fight]]
+	if left:
+		verbs.reverse()
+	for v in verbs:
+		var b := UI.button(v[0], v[1], 108)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size", UI.font_size(30))
+		bar.add_child(b)
 
 
 func _field_title(f: String) -> String:
@@ -249,7 +370,7 @@ func pick_field(f: String) -> void:
 	field = f
 	for b in strip.get_children():
 		b.set_pressed_no_signal(b.get_meta("field") == f)
-		if b.get_meta("field") == f:      # keep the picked tab on screen (after a rebuild too)
+		if b.get_meta("field") == f and strip.get_parent() is ScrollContainer: # wide strip only
 			(strip.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(b)
 	for c in options.get_children():
 		options.remove_child(c)
@@ -282,6 +403,9 @@ func pick_field(f: String) -> void:
 	for o in Monster.PARTS[f]:
 		var b := UI.button(o.to_upper(), func(): set_part(f, o))
 		b.custom_minimum_size.x = 118
+		if _portrait:
+			b.custom_minimum_size = Vector2(200, 104)
+			b.add_theme_font_size_override("font_size", UI.font_size(30))
 		b.toggle_mode = true
 		b.set_meta("option", o)
 		b.set_pressed_no_signal(design[f] == o)
