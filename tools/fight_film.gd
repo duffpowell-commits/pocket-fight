@@ -6,7 +6,7 @@ var _held := {}
 
 
 func _initialize() -> void:
-	var o := {"out": "/tmp/film", "secs": "20", "as": "ok", "seed": "3", "skip": "0", "shells": "4"}
+	var o := {"out": "/tmp/film", "secs": "20", "as": "ok", "seed": "3", "skip": "0", "detail": "2"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		if kv.size() == 2:
@@ -14,7 +14,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(o["out"])
 	await process_frame
 	root.get_node("Settings").values["tier"] = 0
-	load("res://scripts/brawl.gd").forget_fight()                # a saved fight would open paused
+	load("res://scripts/brawl.gd").pretend()                     # its own save: never the player's
 	change_scene_to_file("res://scenes/brawl.tscn")
 	for i in 3: await process_frame
 	var g := current_scene
@@ -22,7 +22,7 @@ func _initialize() -> void:
 	g.sim.rng.seed = int(o["seed"])
 	g._begin()
 	for b in [g.sim.pet.b, g.sim.boar.b]:
-		b.set_shells(int(o["shells"]))
+		b.set_detail(int(o["detail"]))
 	var bot := Bot.new(o["as"], int(o["seed"]))
 	var stick := Vector2.ZERO
 	_finger(g, 0, g.pad.home(), "down")

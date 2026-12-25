@@ -67,9 +67,6 @@ func _initialize() -> void:
 		d.bone_names.append(b["name"])
 		d.bone_parents.append(int(b["parent"]))
 		d.bone_pos.append(_v(b["pos"][0], b["pos"][1], b["pos"][2]))
-	var look: Variant = JSON.parse_string(FileAccess.get_file_as_string(src + "/look.json")) if FileAccess.file_exists(src + "/look.json") else null
-	if look is Dictionary:
-		d.look = {"iris": look["iris"], "pupil": Vector2(look["pw"], look["ph"]), "moth": look["moth"]}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var err := ResourceSaver.save(d, out + "/pet.res", ResourceSaver.FLAG_COMPRESS)
 	print("PET SAVED %s err=%d surfaces=%d bones=%d" % [out, err, mesh.get_surface_count(), d.bone_names.size()])

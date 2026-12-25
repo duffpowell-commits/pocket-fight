@@ -1,6 +1,6 @@
 extends Node3D
 ## BLENDED PET: a look test (Duff, Dec 22 2026). One pet made from fox, snake and owl, in a meadow.
-## WINGS and DETAIL change what it wears.
+## WINGS and DETAIL change what is drawn.
 ## Drag to walk around it, pinch or mouse wheel to zoom, tap the grass and it goes there.
 ## No fights, no saves: nothing here changes the player's monster.
 
@@ -25,8 +25,7 @@ var _pinch := 0.0
 var _fps: Label
 var _face_btn: Button
 var _wing_btn: Button
-var _fur_btn: Button
-var _fur := 2                   # 0 off, 1 light, 2 full
+var _detail_btn: Button
 var _row: GridContainer
 var _hint: Label
 var _wings := 1                # 0 off, 1 folded, 2 open
@@ -56,11 +55,10 @@ func next_wings() -> void:
 	_wing_btn.text = ["WINGS: OFF", "WINGS: FOLDED", "WINGS: OPEN"][_wings]
 
 
-## Fur off, light or full, to compare the look and the FPS on this phone.
-func next_fur() -> void:
-	_fur = (_fur + 1) % 3
-	pet.set_fur(_fur)
-	_fur_btn.text = "DETAIL: " + Pet.FUR_NAMES[_fur]
+## How much is drawn, to compare the look and the FPS on this phone.
+func next_detail() -> void:
+	pet.set_detail((pet.detail + 1) % 3)
+	_detail_btn.text = "DETAIL: " + Pet.Look.DETAIL[pet.detail]
 
 
 func _hud() -> void:
@@ -85,9 +83,8 @@ func _hud() -> void:
 	var back := UI.button("BACK", leave)
 	_face_btn = UI.button("SEE FACE", _toggle_face)
 	_wing_btn = UI.button("WINGS: FOLDED", next_wings)
-	_fur = 2 if pet.shell_count() > 6 else 1           # the graphics setting picks where it starts
-	_fur_btn = UI.button("DETAIL: " + Pet.FUR_NAMES[_fur], next_fur)
-	for b in [back, _face_btn, _wing_btn, _fur_btn]:
+	_detail_btn = UI.button("DETAIL: " + Pet.Look.DETAIL[pet.detail], next_detail)       # the graphics setting picks where it starts
+	for b in [back, _face_btn, _wing_btn, _detail_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	_fit()

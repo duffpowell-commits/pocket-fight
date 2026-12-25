@@ -1,5 +1,21 @@
 # Decisions (newest first)
 
+## 2026-12-24 (2:35 PM CT): one animal's colors, all over the pet
+- **Duff:** "We just need to figure out how to make the colors more cohesive to the overall animal once that's chosen. The scaly snake tail
+  being green stands out." Shown three ways: "1, all over". And: "customizable at the pet screen", which comes with the pet maker.
+- So the fox's snake tail and owl parts are painted in the fox's colors, with their scales and bars still showing. The rule is in
+  `docs/style-guide.md`. It replaces the green tail that never reached main. Test: `test_pet_wears_the_leaders_colors`.
+
+## 2026-12-24 (1:47 PM CT): the art style is locked, and the game gets put together
+- **Duff:** "Lock that in to theres our art style for the game", about look number 6: cartoon colour, tattoo dots, brush lines, glass wings
+  and gold where animals meet. "Yes, keep the gold" about the wild boar. The rules are in `docs/style-guide.md`.
+- **It replaces the fur.** Fur drew the body another 6 to 16 times; the look draws it once, plus an outline. The FUR button and the speed
+  test's three amounts of fur are now three amounts of DETAIL.
+- **The new fox** (Duff asked for a resculpt at 1:06 PM) replaces the first one, with a snake tail. Its hit spots were measured again.
+- **Broken parts** are inked raw red with scratches, and the hit flash reaches the wings now.
+- **Duff, 1:47 PM:** "Start putting the pieces together please". Order: the attacks, this look, a playable Forest, scars and powers with the
+  otter, the bat and Old Moss, then the pet maker and the quiz. One open pull request at a time, each one playable.
+
 ## 2026-12-24 (later): attacks you can feel, and a boar that looks like one
 - **Duff, Dec 24, 11:40 AM CT:** "I like where this is headed, animals still need some maintenance looks wise, I want more
   dramatic and realistic attacks, and the players avatars should be visible too". Asked whether his avatar should walk with the

@@ -10,7 +10,9 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
-const CLIP_SECS := 15.0                 # vertical 9:16 (the game is portrait), sized for Shorts/Reels/TikTok
+const CLIP_SECS := 12.0
+const CLIP_FPS := 20.0
+const CLIP_SEED := 3
 var failed := false
 var _start_ms := 0                      # when game code first runs (engine/driver start-up excluded)
 
@@ -73,6 +75,8 @@ func _run() -> void:
 	await _pet_checks()
 	await _speed_checks()
 	await _brawl_checks()
+	if clip != "":
+		await _record_clip()
 	await _click("NEW MONSTER")
 	await _wait_scene("Game")
 	var game := get_tree().current_scene
@@ -341,8 +345,6 @@ func _run() -> void:
 	await _movement_checks(get_tree().current_scene)
 	await _standards_checks(get_tree().current_scene, coach_was)
 	await _tune_checks(get_tree().current_scene)
-	if clip != "":
-		await _record_clip(get_tree().current_scene)
 
 	if not failed:
 		print("AUTOPLAY PASS")
@@ -746,62 +748,51 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	_check(not tel.allowed() and tel.events().size() > 0, "TELEMETRY PASS (%d events kept on the phone, nothing sent)" % tel.events().size())
 
 
-# ---------------------------------------------------------------- 15 s gameplay clip (vertical)
+# ---------------------------------------------------------------- the gameplay clip
 
-## Plays a 15 s scripted fight (run, jump, punch combo, dodge, knockback) and saves every drawn
-## frame as JPG in `clip` + fps.txt (frames / real seconds). tools/autoplay.sh turns it into
-## gameplay.mp4; CI attaches it to the build. Watch it to see a build without installing it.
-func _record_clip(ct: Node) -> void:
+## CLIP_SECS of the boar fight, played by the bot that reads its warnings: what somebody sees of Wildmade before they install it.
+## The game's clock moves one video frame at a time, so the clip is smooth however slowly this machine draws. Each frame goes to
+## `clip` as a JPG, with fps.txt beside them. tools/autoplay.sh turns them into gameplay.mp4 and CI puts that on the download page.
+func _record_clip() -> void:
 	DirAccess.make_dir_recursive_absolute(clip)
-	var hero: Node = ct.hero
-	var dummy: Node = ct.dummy
-	ct.reset_dummy()
-	ct.legend.visible = false                   # the clip shows the game, not the key list
-	ct.legend.set_process_input(false)
-	_place(hero, Vector3(1.5, 0.05, 1.0), PI)
-	ct.bot_stick = Vector2.ZERO
-	await _physics(10)
+	var Fight = load("res://scripts/brawl.gd")
+	var Bot = preload("res://scripts/brawl_bot.gd")
+	var had := [Fight.save_path, Fight.tally_path]
+	Fight.pretend()                              # its own save: the checks around this one keep theirs
+	get_tree().change_scene_to_file("res://scenes/brawl.tscn")
+	await _wait_scene("Brawl")
+	var g := get_tree().current_scene
+	g.set_process(false)
+	g.sim.rng.seed = CLIP_SEED
+	g._begin()
+	for b: Node in [g.sim.pet.b, g.sim.boar.b]:
+		b.set_detail(2)                          # the look as Duff locked it, dots and outlines included
+	var full: float = g.sim.boar.f.hp
+	var bot: RefCounted = Bot.new("good", CLIP_SEED)
+	var moves := {}
 	var frames := 0
-	var t0 := Time.get_ticks_msec()
-	var beats := [   # [seconds from start, what]
-		[0.0, "run_circle"], [1.4, "toward"], [1.5, "aim"], [3.0, "punch"], [3.5, "punch"], [4.0, "punch"],
-		[4.8, "jump"], [5.6, "dodge"], [6.2, "toward"], [7.2, "punch"], [7.7, "punch"], [8.2, "punch"],
-		[9.0, "strafe"], [11.0, "dodge"], [11.6, "toward"], [12.4, "punch"], [12.9, "punch"], [13.4, "punch"],
-		[14.2, "back"]]
-	var next := 0
-	var mode := "stop"
-	while true:
-		var t := (Time.get_ticks_msec() - t0) / 1000.0
-		if t >= CLIP_SECS:
-			break
-		while next < beats.size() and t >= beats[next][0]:
-			var what: String = beats[next][1]
-			next += 1
-			match what:
-				"punch": ct.punch()
-				"jump": hero.jump()
-				"dodge": hero.act("dodge")
-				"aim": hero.aim_at(dummy)
-				_: mode = what
-		var to_dummy: Vector3 = dummy.global_position - hero.global_position
-		match mode:
-			"run_circle": ct.bot_stick = Vector2(cos(t * 1.6), sin(t * 1.6)) * 0.9
-			"toward": ct.bot_stick = Vector2(to_dummy.x, to_dummy.z).normalized() * 0.8 if Vector2(to_dummy.x, to_dummy.z).length() > 1.1 else Vector2.ZERO
-			"back": ct.bot_stick = -Vector2(to_dummy.x, to_dummy.z).normalized() * 0.5
-			"strafe": ct.bot_stick = Vector2(-to_dummy.z, to_dummy.x).normalized() * 0.7
-			_: ct.bot_stick = Vector2.ZERO
+	while frames < CLIP_SECS * CLIP_FPS and g.sim.over == "":
+		bot.think(g.sim, 1.0 / CLIP_FPS)
+		if g.sim._want != "":
+			moves[g.sim._want] = true
+		g._bot_stick = (g.sim.stick as Vector2).rotated(g._yaw)
+		g._last_us = 0                           # a slow machine is no reason to draw less in the picture
+		g._process(1.0 / CLIP_FPS)
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.resize(img.get_width() / 2 * 2, img.get_height() / 2 * 2)   # even size for video
 		img.save_jpg(clip.path_join("f%04d.jpg" % frames), 0.85)
 		frames += 1
-	var secs := (Time.get_ticks_msec() - t0) / 1000.0
-	ct.bot_stick = Vector2.INF
-	hero.aim_at(null)
 	var f := FileAccess.open(clip.path_join("fps.txt"), FileAccess.WRITE)
-	f.store_string("%.3f" % (frames / secs))
+	f.store_string(str(CLIP_FPS))
 	f.close()
-	_check(frames >= 60 and secs >= CLIP_SECS, "CLIP PASS (%d frames over %.1f s saved for the build video)" % [frames, secs])
+	_check(frames >= CLIP_SECS * CLIP_FPS * 0.9 and moves.size() >= 3 and g.sim.boar.f.hp < full * 0.8,
+		"CLIP PASS (%d frames of the boar fight, %d different moves, boar down to %.0f of %.0f, saved for the build video)" % [frames, moves.size(), g.sim.boar.f.hp, full])
+	Fight.save_path = had[0]
+	Fight.tally_path = had[1]
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	await _wait_scene("Title")
+	await _frames(5)
 
 
 # ---------------------------------------------------------------- helpers
@@ -869,19 +860,17 @@ func _pet_checks() -> void:
 	var opened: bool = s.pet.wing_open > 0.99
 	await _click("WINGS: OPEN")
 	opened = opened and not s.pet._wings[0].visible
-	var layers: int = s.pet.shell_count()
-	await _click("DETAIL: FULL" if _find("DETAIL: FULL") != null else "DETAIL: LIGHT")
-	if _find("DETAIL: FULL") != null:
-		await _click("DETAIL: FULL")
-	await _shot("pet_fur_off")
-	var bare: bool = layers > 0 and s.pet.shell_count() == 0
-	_check(went and opened and bare and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, the drawing turns plain)" % moved)
+	var had: int = s.pet.detail
+	await _click("DETAIL: " + s.pet.Look.DETAIL[had])
+	await _shot("pet_detail")
+	var turned: bool = s.pet.detail == (had + 1) % 3
+	_check(went and opened and turned and moved > 0.5 and _find("SEE ALL") != null, "PET PASS (tap the grass and it walked %.1f m; face view opens, wings open and come off, detail changes)" % moved)
 	await _click("BACK")
 	await _wait_scene("Title")
 	Q.apply(get_tree(), 2)
 
 
-## SPEED TEST: all three amounts of fur get a number, and the card shows them.
+## SPEED TEST: all three amounts of detail get a number, and the card shows them.
 func _speed_checks() -> void:
 	await _click("SPEED TEST")
 	await _wait_scene("SpeedTest")
@@ -894,7 +883,7 @@ func _speed_checks() -> void:
 	while s.running and Time.get_ticks_msec() - t < 60000:
 		await _frames(1)
 	await _frames(2)
-	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LIGHT", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
+	_check(uncapped and s.results.size() == 3 and _find("CLOSE") != null and s.results.map(func(r): return r[0]) == ["LOW", "MEDIUM", "FULL"] and s.results.all(func(r): return r[1] >= 1 and r[3] >= 2),
 		"SPEED TEST PASS (uncapped; %s)" % [s.results])
 	await _click("CLOSE")
 	await _click("BACK")

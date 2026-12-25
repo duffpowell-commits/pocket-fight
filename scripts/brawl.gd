@@ -8,6 +8,7 @@ const Sim = preload("res://scripts/brawl_sim.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
 const Pad = preload("res://scripts/fight_pad.gd")
 const Meadow = preload("res://scripts/meadow.gd")
+const Look = preload("res://scripts/look.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
@@ -18,7 +19,7 @@ const CANT_SAVE := "This fight can't be saved right now. Your phone may be full.
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
 ## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
 const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
-const TALLY := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
+static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
 const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
@@ -68,6 +69,7 @@ var _pause_btn: Button
 var _sheet: VBoxContainer
 var _bits: Array = []            # bits of tusk in the air: [node, velocity, spin, seconds]
 var _step_l := false
+var _most := 2                     # the most detail this fight may still use: a slow phone lowers it, nothing raises it until the next fight
 var _slow_t := -2.0              # seconds watched so far; below 0 = the first frames, which don't count
 var _slow_n := 0
 var _last_us := 0
@@ -102,7 +104,9 @@ func _ready() -> void:
 	_build_hud()
 	get_node("/root/Settings").changed.connect(func(k: String):
 		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
-			_build_hud())
+			_build_hud()
+		if k == "tier":
+			_dress())
 	var dm := get_node_or_null("/root/DebugMenu")
 	if dm != null:
 		dm.apply_tune(self)
@@ -120,6 +124,15 @@ static func saved_fight() -> Dictionary:
 	var d := s.read()
 	s.free()
 	return d.get("fight") if d.get("fight") is Dictionary else {}
+
+
+## For tools that film or photograph a fight: everything goes to files of their own, so the player's fight and tally stay as they are.
+## Call it before the scene loads.
+static func pretend() -> void:
+	save_path = "user://pretend_fight.json"
+	tally_path = "user://pretend_tally.cfg"
+	for p: String in [save_path, tally_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
 static func forget_fight() -> bool:
@@ -175,6 +188,9 @@ func _begin(from: Dictionary = {}) -> void:
 	_begun += 1
 	_mo = 0.0
 	_punch = 0.0
+	_up = 0.0                                 # nothing of the last fight's throw or blow is left in the camera
+	_shoved = Vector3.ZERO
+	_tilt = 1.0
 	_struck = null
 	Kept.show("fights", _begun)
 	for b in _bits:
@@ -182,11 +198,15 @@ func _begin(from: Dictionary = {}) -> void:
 	_bits.clear()
 	_last_us = 0
 	_slow_t = -1.5
+	_slow_n = 0
+	_most = 2                                 # a new fight starts at the detail GRAPHICS asks for
+	_dress()
 	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
 	_trauma = 0.0
+	_dist = cam_near + sim.pet.at.distance_to(sim.boar.at) * cam_gap
 	_camera(1.0, 0.0)
 	var c := ConfigFile.new()
-	c.load(TALLY)
+	c.load(tally_path)
 	var new_here := int(c.get_value("fights", "all", 0)) < 2        # said twice, then never again
 	_banner.add_theme_color_override("font_color", UI.ink())
 	_say("WILD BOAR", "Red ground? DODGE." if new_here else "", 3.0 if new_here else 1.4)
@@ -212,11 +232,7 @@ func _ring() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(cos(a) * r, s * 0.12, sin(a) * r)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("4d4a40")
-	m.roughness = 1.0
-	m.metallic_specular = 0.0
-	mi.material_override = m
+	mi.material_override = Look.thing(Color("6f6856"), 0.0060)
 	add_child(mi)
 
 
@@ -396,7 +412,7 @@ func _process(dt: float) -> void:
 	_bars.queue_redraw()
 
 
-## Too slow for a fight? Thin the fur out, one step at a time, until it keeps up. Never back up mid-fight.
+## Too slow for a fight? Draw less, one step at a time, until it keeps up. Never back up mid-fight.
 func _keep_up() -> void:
 	var now := Time.get_ticks_usec()
 	var real := (now - _last_us) / 1000000.0 if _last_us > 0 else 0.0
@@ -410,23 +426,25 @@ func _keep_up() -> void:
 	fps = roundi(_slow_n / _slow_t)
 	_slow_t = 0.0
 	_slow_n = 0
-	var n: int = sim.pet.b.shell_count()
-	var less := thinner(n, fps)
-	if less != n:
-		for b in [sim.pet.b, sim.boar.b]:
-			b.set_shells(less)
-		_slow_t = -0.7                     # new fur has to load: those frames don't count
+	var n: int = sim.pet.b.detail
+	_most = plainer(n, fps)
+	if _most != n:
+		_dress()
+		_slow_t = -0.7                     # new drawing has to load: those frames don't count
 		_slow_t = -0.7
 
 
-## How many layers of fur to draw next, after seeing this frame rate with `n` of them.
-static func thinner(n: int, at_fps: int) -> int:
-	if at_fps >= 45:
-		return n
-	for k: int in [10, 6, 4, 2]:
-		if k < n:
-			return k
-	return n
+## Both animals as plain as GRAPHICS asks for, and never fancier than this fight has shown the phone can take.
+func _dress() -> void:
+	var want: int = mini(sim.pet.b.detail_for_tier(), _most)
+	for b: Node in [sim.pet.b, sim.boar.b]:
+		if b.detail != want:
+			b.set_detail(want)
+
+
+## How much detail to draw next, after seeing this frame rate with `n`: a phone that can't keep up loses the dots, then the outline.
+static func plainer(n: int, at_fps: int) -> int:
+	return n if at_fps >= 45 else maxi(0, n - 1)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -648,11 +666,12 @@ func _over(won: bool) -> void:
 func _card(won: bool, n: Array) -> void:
 	pad.let_go()                         # the next fight starts still, even if a thumb never left the glass
 	_close_sheet()
+	Kept.show("over", "won" if won else "lost")
 	_sheet = UI.sheet(_over_layer(), 660)
 	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, fur %d." % [roundi(sim.time), n[0], n[1], fps, sim.pet.b.shell_count()], 18, UI.DIM))
+	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, %s detail." % [roundi(sim.time), n[0], n[1], fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
 	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
 	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
@@ -679,12 +698,12 @@ func _close_sheet() -> void:
 
 static func _tally(won: bool) -> Array:
 	var c := ConfigFile.new()
-	c.load(TALLY)
+	c.load(tally_path)
 	var n := int(c.get_value("fights", "all", 0)) + 1
 	var w := int(c.get_value("fights", "won", 0)) + (1 if won else 0)
 	c.set_value("fights", "all", n)
 	c.set_value("fights", "won", w)
-	c.save(TALLY)
+	c.save(tally_path)
 	return [n, w]
 
 
@@ -864,5 +883,5 @@ func debug_skip_level() -> void:
 
 
 func bug_state() -> String:
-	return "%d fps, fur %d, " % [fps, sim.pet.b.shell_count()] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+	return "%d fps, detail %d, " % [fps, sim.pet.b.detail] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
 		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

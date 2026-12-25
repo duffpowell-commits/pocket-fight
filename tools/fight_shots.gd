@@ -15,12 +15,13 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	await process_frame
 	root.get_node("Settings").values["tier"] = 0
+	load("res://scripts/brawl.gd").pretend()                     # its own save: never the player's
 	change_scene_to_file("res://scenes/brawl.tscn")
 	for i in 3: await process_frame
 	var g := current_scene
 	g.set_process(false)
-	g.sim.pet.b.set_shells(4)
-	g.sim.boar.b.set_shells(4)
+	g.sim.pet.b.set_detail(2)
+	g.sim.boar.b.set_detail(2)
 	var moves: Array = {"pet": ["bite", "pounce", "strike", "dive", "dodge"], "boar": ["shove", "hook", "charge", "fling"]}[who]
 	for m: String in moves:
 		if only != "" and m != only:

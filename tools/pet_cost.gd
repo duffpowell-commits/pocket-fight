@@ -25,15 +25,15 @@ func _initialize() -> void:
 	pet.folder = folder
 	world.add_child(pet)
 	pet.set_process(false)
-	for n in [0, 6, 16, -1]:
+	for n in [0, 1, 2, -1]:
 		pet.visible = n >= 0
 		if n >= 0:
-			pet.set_shells(n)
+			pet.set_detail(n)
 		for i in 3:
 			await process_frame
 		var t0 := Time.get_ticks_usec()
 		for i in 8:
 			await process_frame
 		var ms := (Time.get_ticks_usec() - t0) / 8000.0
-		print("COST %s layers %d: %.1f ms a frame, %d draw calls, %d triangles" % [folder.get_file(), n, ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		print("COST %s detail %d: %.1f ms a frame, %d draw calls, %d triangles" % [folder.get_file(), n, ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	quit()
