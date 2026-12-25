@@ -39,7 +39,7 @@ var moves := Recipe.fighters(r).map(func(k): return Recipe.move(r, k))
 - A wing carries only the skin near it. Before, a haunch wider than the chest folded with the wing and tore.
 
 ## Colors (Duff, Dec 24 2026: "1, all over", "And customizable at the pet screen")
-- The rule and its numbers are the art lane's: `scripts/color_rule.gd`, copied unchanged from files/wildmade/locked-look/color-rule. Baked
+- The rule and its numbers are the art lane's: `scripts/color_rule.gd`, copied unchanged from the locked look. Baked
   pets use it on their sheets. A grown pet has no sheets, so `PetMaker.colors_of` reads the leader from its three colors (main 60, second
   28, markings 12) and moves each borrowed part's own colors with it. The leader is the animal that gives the coat.
 - A borrowed part keeps its own light and dark: an eagle's pale head stays pale. The leader's own parts are left alone. Eyes too.
