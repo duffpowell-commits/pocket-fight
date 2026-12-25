@@ -1,0 +1,46 @@
+extends SceneTree
+const Ink = preload("res://scripts/mix_look.gd")
+func _initialize() -> void:
+	await process_frame
+	root.get_node("Settings").set_value("tier", 2)
+	var s: Node = load("res://scenes/pet_test.tscn").instantiate()
+	root.add_child(s)
+	current_scene = s
+	s.set_process(false)
+	for c in s.get_children():
+		if c is CanvasLayer: c.visible = false
+	s.pet.visible = false
+	Ink.dress_meadow(s, "tattoo")
+	var cam: Camera3D = s.cam
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	for k in OS.get_cmdline_user_args()[0].split(","):
+		var f := "res://assets/pets/_rev_p_" + k
+		var m := MeshInstance3D.new()
+		m.mesh = load(f + "/pet.res").mesh
+		s.add_child(m)
+		Ink.dress_six(m, [], f, 1.0)
+		for q in m.mesh.get_surface_count():
+			var hd: bool = m.mesh.surface_get_name(q) == "head"
+			var mt: ShaderMaterial = m.get_surface_override_material(q)
+			mt.set_shader_parameter("mark", 0.16 if hd else 0.6)
+			mt.set_shader_parameter("lod_base", 0.0 if hd else 1.0)
+			if hd:                      # people: the line sits a little behind the skin, so only real edges get one, never the inside of a face
+				var ln: ShaderMaterial = mt.next_pass.duplicate()
+				var sh := Shader.new()
+				sh.code = ln.shader.code.replace("VERTEX += NORMAL * width", "vec3 eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX); VERTEX -= eye * 0.003; VERTEX += NORMAL * COLOR.a * width")
+				ln.shader = sh
+				mt.next_pass = ln
+			mt.next_pass.set_shader_parameter("width", 0.0023 if hd else 0.0026)
+		m.rotation.y = PI
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for v: Array in [["bust", Vector3(-0.62, 1.56, 1.60)], ["front", Vector3(0.62, 1.56, 1.60)], ["side", Vector3(0.14, 1.55, 1.72)], ["prof", Vector3(-1.70, 1.55, 0.12)], ["profb", Vector3(1.70, 1.55, 0.12)], ["down", Vector3(-0.35, 1.85, 1.62)]]:
+			cam.fov = 15.5
+			if v[0] == "profn":
+				for q in m.mesh.get_surface_count(): m.get_surface_override_material(q).next_pass.set_shader_parameter("width", -0.01)
+			cam.position = v[1]
+			cam.look_at(Vector3(0.02 if v[0] == "bust" else 0.0, 1.495, 0))
+			for j in 2: await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/ppl/%s_%s.png" % [k, v[0]])
+		m.visible = false
+	quit()

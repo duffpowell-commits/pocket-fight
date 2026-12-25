@@ -1,1 +1,1 @@
-{"bones": [{"name": "root", "parent": -1, "pos": [0, 0, 0]}], "surfaces": [{"name": "body", "nv": 16112, "nf": 20518}, {"name": "head", "nv": 34394, "nf": 47861}], "legs": [], "feet": {}}
+{"bones": [{"name": "root", "parent": -1, "pos": [0, 0, 0]}], "surfaces": [{"name": "body", "nv": 15601, "nf": 20518}, {"name": "head", "nv": 38586, "nf": 51246}], "legs": [], "feet": {}}

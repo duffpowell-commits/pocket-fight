@@ -12,9 +12,12 @@ Not in the game, and no face or style is approved yet.
 `girl2.py` fits a smooth copy of the face first (distance from the middle of the head, in every direction), then slides skin along it, so lids, nose and lips keep standing out by the same amount. `bake2.py` uses the head's real lighting.
 
 ## Next
-1. Clothes (`extras()` in `bake2.py`): the sleeve folds end in knobs at the outer edge, there's a black hook-shaped mark on one shoulder, and the shirt needs a cleaner neckline.
-2. Mouth corners a little higher, side locks with tapered ends, a softer hairline.
-3. Check at 96, 180 and 300 pixels.
-4. Then a full body on the same head, bones, and a wider mix of people, each from the MakeHuman base with its own shape.
+1. The eye from the side: in profile it reads as a slit with a smudge under it. Give the lids more opening there and keep the iris in view.
+2. The hairline is still a hard edge, with a blocky cut behind the ear. The face strands are stiff.
+3. The face has less ink and fewer dots than the clothes. Bring them closer.
+4. Two tiny ink specks beside the nose (the outline showing through the skin).
+5. Then a full body on the same head, bones, and a wider mix of people, each from the MakeHuman base with its own shape.
 
-`current_bake/` is the last bake of the face in `pictures/49-clean-head-in-the-look-WIP.jpg` (head and shoulders, no bones).
+`current_bake/` is the last bake of the face in `pictures/50-one-face-sculpted-again.jpg` (head and shoulders, no bones).
+
+Outline rule: vertex color alpha scales the outline's width. It's 0 on the eyeballs, the lids and beside the nose, so the line can't poke through the skin. The game's own outline shader doesn't read it yet (see `../generator/bust7.gd.txt`).

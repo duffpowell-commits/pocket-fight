@@ -27,7 +27,7 @@ func _initialize() -> void:
 			if hd:                      # people: the line sits a little behind the skin, so only real edges get one, never the inside of a face
 				var ln: ShaderMaterial = mt.next_pass.duplicate()
 				var sh := Shader.new()
-				sh.code = ln.shader.code.replace("VERTEX += NORMAL * width", "vec3 eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX); VERTEX -= eye * 0.003; VERTEX += NORMAL * width")
+				sh.code = ln.shader.code.replace("VERTEX += NORMAL * width", "vec3 eye = normalize((inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX); VERTEX -= eye * 0.003; VERTEX += NORMAL * COLOR.a * width")
 				ln.shader = sh
 				mt.next_pass = ln
 			mt.next_pass.set_shader_parameter("width", 0.0023 if hd else 0.0026)

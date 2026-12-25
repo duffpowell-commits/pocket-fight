@@ -2,7 +2,7 @@
 details (lids, nose, lips) ride on that. One area per function, so each can be looked at alone."""
 import sys; sys.path.insert(0,'/home/user/wm/human'); from lib import *; import girl as G1
 ball=G1.ball; ss=G1.ss
-F0=dict(eye=1.50,eyeout=.0026,eyeup=.0004,tilt=.0009,open=.22,nose=.95,tip=.0014,nshort=.0022,jaw=.105,chinup=.0060,chinw=.10,smile=1.25,lips=.0,neck=.10,cheek=1.)
+F0=dict(eye=1.50,eyeout=.0026,eyeup=.0004,tilt=.0009,open=.22,nose=.95,tip=.0014,nshort=.0022,jaw=.105,chinup=.0060,chinw=.10,smile=1.45,lips=.0,neck=.10,cheek=1.)
 def hump(d): return np.clip(1-d*d,0,1)**2
 def plate(d,a,b): return ss(b,a,d)                       # 1 inside a, 0 outside b, smooth between
 C=np.array([0,-.022,1.285]); R0=.098
@@ -38,7 +38,7 @@ def mouth(p,B,f):
     """a smile: the corners slide out and up round the teeth and the cheeks lift"""
     q=f['smile']; c0=L(.0245,-.113,1.2485); k0=L(.040,-.103,1.2745); m=(p[:,2]>.07)&(np.abs(p[:,0])<.085)&(p[:,1]>-.080)&(p[:,1]<.03)
     def fn(P):
-        ax=np.abs(P[:,0]); s=np.sign(P[:,0]); c=hump(np.hypot((ax-c0[0]-.002)/.034,(P[:,1]-c0[1])/.030)); k=hump(np.hypot((ax-k0[0])/.030,(P[:,1]-k0[1])/.027)); o=slide(P,B,P[:,0]+s*q*(.0040*c+.0006*k),P[:,1]+q*(.0042*c+.0022*k)); o[:,2]+=q*(.0016*k-.0010*c); return o
+        ax=np.abs(P[:,0]); s=np.sign(P[:,0]); c=hump(np.hypot((ax-c0[0]-.002)/.034,(P[:,1]-c0[1])/.030)); k=hump(np.hypot((ax-k0[0])/.030,(P[:,1]-k0[1])/.027)); o=slide(P,B,P[:,0]+s*q*(.0040*c+.0006*k),P[:,1]+q*(.0038*c+.0034*k)); o[:,2]+=q*(.0004*k-.0002*c); return o
     return on_part(p,m,fn)
 def lower(v,f):
     """jaw and chin: one smooth taper from the cheekbones down, and nose-to-chin a little shorter. The neck follows"""
