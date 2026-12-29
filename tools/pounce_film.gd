@@ -1,6 +1,6 @@
 extends SceneTree
 ## One move, filmed from the side with a still camera, for judging how a body holds together:
-##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 960x540 --fixed-fps 60 --script tools/pounce_film.gd -- --out=/tmp/pounce [--move=pounce] [--lead=five] [--every=1] [--cam=side|front|game]
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 960x540 --fixed-fps 60 --script tools/pounce_film.gd -- --out=/tmp/pounce [--move=pounce, or stand, down] [--lead=five] [--every=1] [--cam=side|front|game]
 const Own = preload("res://scripts/pets/my_pet.gd")
 const Recipe = Own.Recipe
 
@@ -46,7 +46,10 @@ func _initialize() -> void:
 		cam.look_at_from_position(Vector3(-3.0, 0.8, 1.6), Vector3(0, 0.45, -1.8))
 	if o["cam"] != "game":
 		cam.make_current()
-	if o["move"] not in ["stand", "walk", "run"]:
+	if o["move"] == "down":
+		s.over = "lost"
+		s._start(s.pet, "down", "live", 99.0)
+	elif o["move"] != "stand":
 		s.press(o["move"])
 	var n := 0
 	for i in int(float(o["secs"]) * 60.0):

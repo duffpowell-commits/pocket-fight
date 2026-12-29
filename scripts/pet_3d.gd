@@ -9,6 +9,7 @@ extends Node3D
 const PetData = preload("res://scripts/pet_data.gd")
 const Look = preload("res://scripts/look.gd")
 const MadePet = preload("res://scripts/pets/made_pet.gd")
+const GroundGuard = preload("res://scripts/pets/ground_guard.gd")
 const ArmRig = preload("res://scripts/pets/arm_rig.gd")
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
 	"tail_swing": [0.0, 1.0]}
@@ -63,6 +64,7 @@ var _ix := {}
 var mark := 1.0                  # 1 = seen up close; more for a far camera, so dots and gold hold their size on screen
 var detail := 2                  # Look.DETAIL: 0 LOW, 1 MEDIUM, 2 FULL
 var _ear := 0.0
+var _guard: GroundGuard            # a made pet keeps its head out of the ground
 var _arms: ArmRig                # an octopus's arms, if this pet has them
 var _crouch := 0.0               # how far the body sinks at a full walk
 var _reach_far := 9.0            # the longest stride these legs can plant without dragging a foot
@@ -93,6 +95,8 @@ func _ready() -> void:
 	skeleton.add_child(body)
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
+	if made != null:
+		_guard = GroundGuard.new(skeleton, body.mesh)
 	_add_wings()
 	set_detail(detail_for_tier())
 	var dm := get_node_or_null("/root/DebugMenu")
@@ -285,6 +289,8 @@ func _pose(dt: float) -> void:
 	for l in LEGS:
 		_leg(l, g)
 	_tail_off_ground()
+	if _guard != null:
+		_guard.move(dt, global_position.y, reach_k)
 	if _arms != null:
 		_arms.move(dt, global_position.y)
 

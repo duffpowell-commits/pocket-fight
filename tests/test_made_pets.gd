@@ -118,6 +118,31 @@ static func octopus_arms_stay_up(check: Callable, tree: SceneTree) -> void:
 	check.call(Maker.build(Recipe.fresh(["fox", "owl"], "fox", "fox"), 3.0).limbs.is_empty(), "no octopus, no extra joints")
 
 
+## A trunk, a wing or a tail doesn't go into the ground either: it lifts from its root.
+static func made_pets_stay_above_ground(check: Callable, tree: SceneTree) -> void:
+	var Own: GDScript = Arms.Own; var was: String = Own.path; Own.path = "user://test_ground.json"
+	for q: Array in [["elephant", "pounce", ["neck1", "neck2", "head", "tail6", "tail7"]], ["elephant", "stun", ["neck1", "neck2", "head", "tail6", "tail7"]], ["fox", "down", ["wingL", "wingR", "mid", "chest"]]]:
+		Recipe.store(Recipe.fresh([q[0], "owl"], q[0], q[0]), Own.path); var s: Node = Arms.Sim.new(); tree.root.add_child(s); var b: Node3D = s.pet.b; var a: Array = b.body.mesh.surface_get_arrays(0); var sk: Skeleton3D = b.skeleton
+		s.reset(); s._pause = 99.0; s.pet.at = Vector3(0, 0, -2.4); s.pet.face = PI
+		if q[1] == "pounce": s.press("pounce")
+		var low := 9.0; var who := ""
+		for t in 60:
+			if q[1] == "pounce": s.step(1.0 / 60.0)
+			else: b.move = q[1]; b.phase = "live"; b.drive(1.0 / 60.0, 0.0, 0.0)
+			if t % 6 != 3: continue
+			var M: Array[Transform3D] = []
+			for i in sk.get_bone_count(): M.append(sk.global_transform * sk.get_bone_global_pose(i) * sk.get_bone_global_rest(i).affine_inverse())
+			for k in range(0, a[0].size(), 5):
+				var y := 0.0; var most: int = k * 4
+				for j in range(k * 4, k * 4 + 4):
+					y += (M[a[10][j]] * a[0][k]).y * a[11][j]
+					if a[11][j] > a[11][most]: most = j
+				var n := sk.get_bone_name(a[10][most])
+				if n in q[2] and y < low: low = y; who = n
+		check.call(low > -0.04, "%s, %s: its %s goes %.0f mm into the ground" % [q[0], q[1], who, -low * 1000.0]); s.free(); Own.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Own.path)); Own.path = was
+
+
 ## Folding a wing moves the wing. A haunch wider than the chest once went with it and tore.
 static func wings_move_alone(check: Callable) -> void:
 	for q: Array in [["wolf", "penguin"], ["bear", "penguin"], ["fox", "owl"], ["elephant", "bat"]]:

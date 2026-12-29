@@ -208,6 +208,7 @@ func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
+func test_made_pets_stay_above_ground() -> void: MadePets.made_pets_stay_above_ground(check, self)
 func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)
 func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
 
