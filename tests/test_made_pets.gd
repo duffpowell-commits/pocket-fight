@@ -4,6 +4,7 @@ extends RefCounted
 const Maker = preload("res://scripts/pets/pet_maker.gd")
 const Made = preload("res://scripts/pets/made_pet.gd")
 const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+const Arms = preload("res://tools/arm_check.gd")
 const Quiz = preload("res://scripts/pets/pet_quiz.gd")
 
 
@@ -85,7 +86,7 @@ static func every_animal_grows(check: Callable) -> void:
 	var bad: Array = []
 	for k: String in Recipe.order():
 		var other: String = "owl" if k != "owl" else "fox"; var g := Maker.build(Recipe.fresh([k, other], k, k), 3.0)
-		if g.P.size() < 500 or g.I.size() < 3000 or g.marks.count < 20 or g.bones.size() != 34: bad.append(k)
+		if g.P.size() < 500 or g.I.size() < 3000 or g.marks.count < 20 or g.bones.size() != 34 + 6 * g.limbs.size(): bad.append(k)
 	check.call(Recipe.order().size() == 48 and bad.is_empty(), "these don't grow: " + ", ".join(bad))
 
 
@@ -104,6 +105,17 @@ static func shells_sit_on_the_body(check: Callable) -> void:
 					if row < 19 and d < 0.0: poke += 1
 					if row == 20 and d > 0.0: gap += 1
 			check.call(poke == 0 and gap == 0, "%s shell on a %s: the body pokes through at %d spots and there is a gap at %d" % [who, lead, poke, gap])
+
+
+## An octopus's arms lie on the floor, never under it, whatever the body does; and standing still they lie the way they were drawn.
+static func octopus_arms_stay_up(check: Callable, tree: SceneTree) -> void:
+	var Own: GDScript = Arms.Own; var was: String = Own.path; Own.path = "user://test_arms.json"
+	for lead: String in ["five", "snake", "giraffe"]:
+		var r: Dictionary = Arms.five() if lead == "five" else Recipe.fresh([lead, "octopus"], lead, lead); r.arms = "octopus"; var g := Maker.build(Recipe.clean(r), 3.0)
+		check.call(g.limbs.size() == 8 and g.bones.size() == 82 and g.bones[33].n == "wingR" and g.bones[34].p == 2, lead + ": eight arms, six joints each, after every bone the fight knows")
+		for q: Dictionary in Arms.measure(tree.root, r, ["stand", "run", "pounce", "dive", "dodge"]): check.call(q.ok, lead + " with octopus arms: " + q.line)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Own.path)); Own.path = was
+	check.call(Maker.build(Recipe.fresh(["fox", "owl"], "fox", "fox"), 3.0).limbs.is_empty(), "no octopus, no extra joints")
 
 
 ## Folding a wing moves the wing. A haunch wider than the chest once went with it and tore.

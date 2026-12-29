@@ -309,6 +309,11 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 		var h0 := hard.size(); var f0: int = k.feathers.size(); part[0].call(k)
 		for i in range(h0, hard.size()): hard[i].g = part[1]
 		for i in range(f0, k.feathers.size()): k.feathers[i].g = part[1]
+	var limbs: Array[Dictionary] = [] # an octopus's arms get joints of their own, after every bone the walk and the fight know
+	for h_: Dictionary in hard:
+		if h_.has("limb"):
+			var P_: Array = h_.P; var r_: Array = h_.R; h_.limb = bones.size(); limbs.append({"bone": bones.size(), "at": PackedVector3Array(P_), "r": PackedFloat32Array(r_.map(func(q: float) -> float: return q * 1.12 + 0.014))})
+			for j in P_.size() - 1: bones.append({"n": "arm%d_%d" % [limbs.size() - 1, j], "p": h_.bone if j == 0 else bones.size() - 1, "at": P_[j]})
 	ms.shape = _lap(clock); clock = Time.get_ticks_usec()
 
 	# ---- one skin over all of it
@@ -358,7 +363,7 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 	var extra := Parts.hard_mesh(hard, k.feathers); var eye := Parts.eye_mesh(eyes, hf)
 	ms.parts = _lap(clock)
 	return {"P": P, "N": N, "I": I, "A": A, "marks": marks, "extra": extra, "eye": eye, "bones": bones, "R": R, "look": {"bug": data.animals[pet.eyes].nums.m.get("bug", 0), "pw": h.pw, "ph": h.ph, "tilt": deg_to_rad(h.etilt)},
-		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "joins": joins(pet), "shapes": s, "colors": colors_of(pet)}
+		"eyes": two, "lo": lo, "hi": hi, "ms": ms, "leg": f.lg if legs else 0.0, "wb": wb, "limbs": limbs, "joins": joins(pet), "shapes": s, "colors": colors_of(pet)}
 
 ## Which parts come from another animal than the coat, so gold runs along where they meet.
 static func joins(pet: Dictionary) -> Dictionary:

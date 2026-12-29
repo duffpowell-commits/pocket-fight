@@ -338,7 +338,7 @@ static func arms(k: Dictionary) -> void:
 				for j in 4:
 					var a: float = [0.62, 0.18, -0.22, -0.60][j]; var b := Vector3(ch.x - 0.06 - 0.13 * j, sd * f.cw * 0.55, ch.z - f.ch * 0.35); var ph := j * 0.9; var P: Array = []
 					for t: float in [0.0, 0.16, 0.34, 0.52, 0.70, 0.85, 1.0]: P.append(Vector3(b.x + a * z * t + 0.05 * sin(t * 6.0 + ph), b.y + sd * (0.10 + 0.44 * t) * z + sd * 0.05 * cos(t * 7.0 + ph), maxf(0.028, b.z * (1.0 - minf(1.0, t * 2.1)) + 0.028 + ((t - 0.72) * 0.75 if t > 0.72 else 0.0))))
-					add.call(P, [0.055, 0.050, 0.043, 0.035, 0.026, 0.017, 0.005], c("c65a3e"), c("eab592"), {"ring": 1, "join": true})
+					add.call(P, [0.055, 0.050, 0.043, 0.035, 0.026, 0.017, 0.005], c("c65a3e"), c("eab592"), {"ring": 1, "join": true, "limb": true})
 			"spider":
 				for j in 2:
 					var b: Vector3 = k.mid.call(0.42 if j else 0.70); var q := Vector3(b.x, sd * f.ww * 0.7, b.z + 0.02); var dx := -0.20 if j else 0.12; add.call([q, Vector3(q.x + dx * 0.4, sd * (f.ww + 0.22), b.z + 0.24), Vector3(q.x + dx * 0.9, sd * (f.ww + 0.40), b.z * 0.55), Vector3(q.x + dx * 1.2, sd * (f.ww + 0.46), 0.008)], [0.034, 0.030, 0.022, 0.008], c("5a4d46"), c("241b18"), {"join": true, "bone": 1})
@@ -360,7 +360,7 @@ static func sphere(P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32A
 
 ## uv2.x says how the shader draws a piece: 0 horn or claw, 1 a feather, 2 a glass wing, 3 a drawn line, 4 a turtle's shell, 5 a beetle's (their uv is the spot on the dome, -1 to 1). Plus 10 for each group that can wear its own colors: 1 wings, 2 horns, 3 back, 4 arms, 5 tail. A minus uv2.y = too thin for an outline. Color alpha is the way to a join, in tenths of a metre: the gold sits at 0.22.
 static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
-	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var bn := PackedInt32Array(); var U := PackedVector2Array(); var K := PackedVector2Array(); var ring := 9; var n_ := 0
+	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var bn := PackedInt32Array(); var hang := {}; var U := PackedVector2Array(); var K := PackedVector2Array(); var ring := 9; var n_ := 0
 	var tone: Array = []; for g in 8: tone.append(PackedFloat32Array())
 	var grouped := func(g: int, s0: int) -> void: # uv2.x also carries the group: kind + 10 a group
 		if g == 0: return
@@ -392,6 +392,12 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 					for j in rg:
 						var a := s0 + (i - 1) * (rg + 1) + j; var b := a + rg + 1; I.append_array(PackedInt32Array([a, b, a + 1, a + 1, b, b + 1]))
 		for i in P.size() - s0: bn.append(h.bone)
+		if h.has("limb"): # joints of its own (arm_rig.gd): `limb` is the first, on the root. Each ring hangs on the piece it's in and the ones either side, so a bend is round
+			var last: int = h.P.size() - 2
+			for i in P.size() - s0:
+				var u: float = U[s0 + i].y * (last + 1); var j := clampi(int(u), 0, last); var t := u - j; var w := [0.5 * (1.0 - t) * (1.0 - t), 0.0, 0.5 * t * t]; w[1] = 1.0 - w[0] - w[2]
+				if j == 0: w = [(1.0 - t) * (1.0 - t), 1.0 - (1.0 - t) * (1.0 - t) - w[2], w[2]] # the root itself stays on the chest
+				bn[s0 + i] = h.limb + j; hang[s0 + i] = PackedFloat32Array([h.bone if j == 0 else h.limb + j - 1, w[0], h.limb + mini(j + 1, last), w[2]])
 		if not h.has("gold"): grouped.call(h.get("g", 0), s0)
 	for h: Dictionary in feathers:
 		var o: Vector3 = h.o; var d: Vector3 = h.d; var n: Vector3 = h.n; var side := d.cross(n).normalized(); var l: float = h.l; var w0: float = h.w; var s0 := P.size(); var bb: float = h.bar; var b0: Vector3 = h.B; var lt: Vector3 = h.Lt; var dk: Vector3 = h.Dk; var sh: float = h.sh; var hb: int = h.bone; var ey: bool = h.has("eye"); var m := 14 if ey else 8; var id := fposmod(h.j * 0.618 + l, 1.0)
@@ -409,7 +415,7 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 	for g in 8:
 		var l: PackedFloat32Array = tone[g]
 		if l.size() > 0: l.sort(); span[g] = Vector3(Maker.Rule.quant(l, 0.03), Maker.Rule.quant(l, 0.97), Maker.Rule.quant(l, 0.5))
-	return {"P": P, "N": N, "C": C, "I": I, "bone": bn, "uv": U, "uv2": K, "span": span}
+	return {"P": P, "N": N, "C": C, "I": I, "bone": bn, "hang": hang, "uv": U, "uv2": K, "span": span}
 
 
 static func eye_mesh(eyes: Array, hf: Vector3) -> Dictionary:

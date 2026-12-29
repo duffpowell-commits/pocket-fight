@@ -30,20 +30,22 @@ static func data(g: Dictionary) -> Resource:
 	if e.P.size() > 0:
 		a = _arrays(turn, e.P, e.N, e.I); var c := PackedColorArray(); c.resize(e.C.size()); var rest := PackedFloat32Array(); rest.resize(e.P.size() * 4)
 		for i in c.size(): var q: Color = e.C[i]; c[i] = Color(sqrt(maxf(q.r, 0.0)), sqrt(maxf(q.g, 0.0)), sqrt(maxf(q.b, 0.0)), q.a); rest[i * 4] = e.P[i].x; rest[i * 4 + 1] = e.P[i].y; rest[i * 4 + 2] = e.P[i].z
-		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_CUSTOM0] = rest; a[Mesh.ARRAY_TEX_UV] = e.uv; a[Mesh.ARRAY_TEX_UV2] = e.uv2; _stiff(a, e.bone); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); mesh.surface_set_name(mesh.get_surface_count() - 1, "claws")
+		a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_CUSTOM0] = rest; a[Mesh.ARRAY_TEX_UV] = e.uv; a[Mesh.ARRAY_TEX_UV2] = e.uv2; _stiff(a, e.bone, e.hang); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); mesh.surface_set_name(mesh.get_surface_count() - 1, "claws")
 	e = g.eye; a = _arrays(turn, e.P, e.N, e.I); a[Mesh.ARRAY_CUSTOM0] = e.rest; a[Mesh.ARRAY_CUSTOM1] = e.gaze; var hb := PackedInt32Array(); hb.resize(e.P.size()); hb.fill(5); _stiff(a, hb)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); mesh.surface_set_name(mesh.get_surface_count() - 1, "eye")
 	d.mesh = mesh; var ankle := 0.10
 	for b: Dictionary in g.bones: if b.n == "FL2": ankle = clampf((b.at as Vector3).z * 0.95, 0.06, 0.20)
-	mesh.set_meta("span", g.extra.span); d.set_meta("made", {"R": g.R, "colors": g.colors, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
+	mesh.set_meta("span", g.extra.span); d.set_meta("made", {"R": g.R, "colors": g.colors, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "limbs": g.limbs.map(func(l: Dictionary) -> Dictionary: return {"bone": l.bone, "at": Transform3D(TURN, Vector3.ZERO) * (l.at as PackedVector3Array), "r": l.r}), "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
 	return d
 
 
 static func _arrays(turn: Transform3D, P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32Array) -> Array:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = turn * P; a[Mesh.ARRAY_NORMAL] = turn * N; a[Mesh.ARRAY_INDEX] = I; return a
-static func _stiff(a: Array, bone: PackedInt32Array) -> void:
+static func _stiff(a: Array, bone: PackedInt32Array, hang := {}) -> void:
 	var b := PackedInt32Array(); var w := PackedFloat32Array(); b.resize(bone.size() * 4); w.resize(bone.size() * 4)
 	for i in bone.size(): b[i * 4] = bone[i]; w[i * 4] = 1.0
+	for i: int in hang: # point -> [the bone before, its share, the bone after, its share]
+		var q: PackedFloat32Array = hang[i]; b[i * 4 + 1] = int(q[0]); w[i * 4 + 1] = q[1]; b[i * 4 + 2] = int(q[2]); w[i * 4 + 2] = q[3]; w[i * 4] = 1.0 - q[1] - q[3]
 	a[Mesh.ARRAY_BONES] = b; a[Mesh.ARRAY_WEIGHTS] = w
 
 
