@@ -1440,6 +1440,87 @@ func test_forest_save_comes_back() -> void:
 	b.free()
 
 
+## The app killed the moment a fight ends: you still get the result, once. A loss is the morning after, not the fight again.
+func test_forest_result_survives_a_kill() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.forest_path = "user://test_forest_result.json"
+	F.tally_path = "user://test_forest_result.cfg"
+	for won: bool in [false, true]:
+		for p: String in [F.forest_path, F.tally_path]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		root.add_child(g)
+		g.set_process(false)
+		g.sim.day = 4
+		g.sim.hour = 14.0
+		g.sim.pet.f.take(20.0, "neck", 5.0)
+		_pose_near(g.sim)
+		g.sim.wake(false)
+		g.checkpoint()                                  # the last save before the end, as the clock would have it
+		(g.sim.boar if won else g.sim.pet).f.hp = 0.0
+		g.sim.over = "won" if won else "lost"
+		g.sim.say("over", {"won": won})
+		g.sim.step(TICK)
+		for e: Dictionary in g.sim.events:
+			g._react(e)
+		g.sim.events.clear()
+		check(g.sim.over == ("won" if won else "lost"), "the fight is over: %s" % g.sim.over)
+		g.free()                                        # killed: no button, no goodbye
+		g = load("res://scenes/forest.tscn").instantiate()
+		root.add_child(g)
+		g.set_process(false)
+		var s: Node = g.sim
+		if won:
+			check(s.boar_mood == "gone" and s.beaten == 1 and s.day == 4 and s.over == "", "it's down and stays down: %s, %d beaten" % [s.boar_mood, s.beaten])
+		else:
+			check(s.day == 5 and s.hour == s.MORNING and s.pet.f.hp == s.pet.f.max_hp and s.boar.f.hp == s.boar.f.max_hp and s.pet.at.distance_to(s.Map.HOME) < 3.0 and not s.fighting(), "you wake up at home: day %d, %.0f hp, %.1f m from it" % [s.day, s.pet.f.hp, s.pet.at.distance_to(s.Map.HOME)])
+		g.free()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.tally_path))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## A save from a newer version of the game isn't lost when an older one saves over it.
+func test_newer_save_is_put_aside() -> void:
+	var s: Node = load("res://scripts/save_game.gd").new()
+	s.path = "user://test_newer.json"
+	var f := FileAccess.open(s.path, FileAccess.WRITE)
+	f.store_string('{"_version": 99, "a": 1}')
+	f.close()
+	check(s.write({"a": 2}) and s.read().get("a") == 2.0, "the game still saves")
+	var aside: String = s.path + ".v99"
+	check(FileAccess.get_file_as_string(aside) == '{"_version": 99, "a": 1}', "and the newer save is still there")
+	s.write({"a": 3})
+	check(FileAccess.get_file_as_string(aside) == '{"_version": 99, "a": 1}', "however often it saves")
+	for p: String in [s.path, aside]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	s.free()
+
+
+## Coming down on top of the boar, your pet is eased off it. It doesn't jump away and back.
+func test_landing_on_the_boar_is_smooth() -> void:
+	var s := _brawl()
+	for d: float in [1.6, 2.0, 2.4, 2.8]:
+		for move: String in ["pounce", "dive"]:
+			s.reset()
+			s._pause = 99.0
+			s.boar.at = Vector3.ZERO
+			s.boar.face = 0.0
+			s.pet.at = Vector3(0, 0, -d)
+			s.pet.face = PI
+			for i in 12:
+				s.step(TICK)
+			s.press(move)
+			var most := 0.0
+			for i in 96:
+				var from: Vector3 = s.pet.at
+				s.step(TICK)
+				most = maxf(most, s.pet.at.distance_to(from))
+			check(most < 0.25, "%s from %.1f m: the most it moves in a sixtieth of a second is %.2f m" % [move, d, most])
+	s.free()
+
+
 ## A new Forest after a throw starts with the same picture as the first one.
 func test_forest_restart_leaves_nothing_behind() -> void:
 	var F := load("res://scripts/forest.gd")

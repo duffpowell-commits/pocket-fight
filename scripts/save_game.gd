@@ -39,6 +39,7 @@ func write(state: Dictionary) -> bool:
 		push_warning("save failed: the new file didn't come out whole")
 		_drop(tmp)
 		return false
+	_put_aside()
 	var err := _swap(tmp, path)
 	if err != OK:
 		push_warning("save failed: %s" % error_string(err))
@@ -46,6 +47,18 @@ func write(state: Dictionary) -> bool:
 		return false
 	last_text = text
 	return true
+
+
+## A save from a newer version of the game (you went back to an older one) holds things this one can't read. Keep it beside the new one.
+func _put_aside() -> void:
+	if not exists():
+		return
+	var j := JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK or not j.data is Dictionary:
+		return
+	var v: Variant = j.data.get("_version")
+	if v is float and v > VERSION:
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path("%s.v%d" % [path, v]))
 
 
 func _put(f: FileAccess, text: String) -> bool:

@@ -9,6 +9,7 @@ const Rules = preload("res://scripts/brawl_rules.gd")
 const Tuning = preload("res://scripts/brawl_tuning.gd")
 const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar"}
 ## How much room each body takes: [ahead of its middle, radius], metres before size. Long animals, not balls.
+const EASE := 0.06                # metres
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
 const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3}
@@ -611,16 +612,30 @@ func _into(bi: int, pi: int) -> Vector3:
 	return (d.normalized() if d.length() > 0.01 else boar.fwd()) * maxf(0.0, over_by)
 
 
+var _easing := false             # still sliding off the boar it landed on
+
+
 ## Two bodies can't share a spot, unless one is in the air. `room` = how much of the way the pet moves.
+## A pet that came down on top of the boar slides off it, EASE a step, and the hop back it's in the middle of goes along.
 func _apart(room: float) -> void:
-	if pet.air > 0.12 or over != "" or pet.phase == "live" and pet.move in ["pounce", "dive"]:
+	var off: bool = pet.phase == "rest" and pet.move in ["pounce", "dive"]
+	if pet.air > 0.12 and not off or over != "" or pet.phase == "live" and pet.move in ["pounce", "dive"]:
 		return
+	var was := pet.at
 	for i in 3:
 		for bi in ROOM["boar"].size():
 			for pi in ROOM["pet"].size():
 				var out := _into(bi, pi)
 				pet.at += out * room
 				boar.at -= out * (1.0 - room)
+	_easing = (off or _easing) and pet.at.distance_to(was) > EASE and boar.phase != "live"
+	if not off and not _easing:
+		return
+	var by := (pet.at - was).limit_length(EASE)
+	pet.at = was + by
+	if off:
+		pet.from += by
+		pet.to += by
 
 
 func _pose_now(s: Half) -> void:

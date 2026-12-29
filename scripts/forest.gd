@@ -66,8 +66,6 @@ func _settle() -> void:
 
 func checkpoint() -> bool:
 	_saved_ms = Time.get_ticks_msec()
-	if sim.over == "lost":
-		return not save_failed                 # the morning after is what gets kept
 	var s := Store.new()
 	s.path = forest_path
 	var since := Kept.now()
@@ -79,8 +77,9 @@ func checkpoint() -> bool:
 	return ok
 
 
+## A fight just ended: keep how it ended, now. If the phone closes the app before you've read the card, it still happened, once.
 func _forget() -> bool:
-	return true
+	return checkpoint()
 
 
 func save_words() -> String:

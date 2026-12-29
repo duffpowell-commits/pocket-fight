@@ -9,6 +9,7 @@ const Map = preload("res://scripts/forest_map.gd")
 const MORNING := 7.0
 const DUSK := 20.5
 const DAWN := 5.5
+const BESIDE := Vector3(0.4, 0, -1.6)          # where it sleeps, from the middle of home
 
 var hour := MORNING
 var day := 1
@@ -25,7 +26,7 @@ var _was := {}
 
 func reset() -> void:
 	super()
-	pet.at = Map.HOME + Vector3(0.4, 0, -1.6)
+	pet.at = Map.HOME + BESIDE
 	pet.face = 0.0
 	hour = MORNING
 	day = 1
@@ -108,7 +109,7 @@ func sleep() -> void:
 		day += 1
 	hour = MORNING
 	pet.f = Rules.pet(t)
-	pet.at = Map.HOME + Vector3(0.4, 0, -1.6)
+	pet.at = Map.HOME + BESIDE
 	pet.face = 0.0
 	pet.vel = Vector3.ZERO
 	pet.push = Vector3.ZERO
@@ -298,7 +299,16 @@ func _land(s: Half, got: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the save
 
+## What you come back to. Once a fight is lost that's the morning after, from the very moment it's lost.
 func to_dict() -> Dictionary:
+	if over == "lost":
+		var fresh := Rules.pet(t)
+		var other := Rules.boar(t)
+		var bed := Map.HOME + BESIDE
+		var den := Map.DEN + Vector3(1.0, 0, 1.0)
+		return {"time": time, "pet": {"hp": fresh.hp, "parts": fresh.parts, "wait": fresh.wait, "x": bed.x, "z": bed.z, "face": 0.0},
+			"boar": {"hp": other.hp, "parts": other.parts, "wait": other.wait, "x": den.x, "z": den.z, "face": PI},
+			"forest": {"hour": MORNING, "day": day + int(hour >= DAWN), "beaten": beaten, "gone": false}}
 	var whole := boar.f
 	if boar_mood == "gone":                    # a beaten boar isn't kept, only that it was beaten
 		boar.f = Rules.boar(t)
