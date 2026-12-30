@@ -19,6 +19,9 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   through), `person.gd` (the plain stand-in for the player's avatar).
 - Works: walk free, creep, hide in grass, the stream slows heavy animals, the boar grazes, dozes and notices, an ambush hurts more, a charge ends
   in a tree, day and night, sleep at home, losing means waking up at home, one save file (`user://forest.json`).
+- A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
+  adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
+- `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
 - Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
 - Browser check: `tools/web_save_check.mjs forest`.
 

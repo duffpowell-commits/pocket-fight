@@ -14,6 +14,10 @@ const BESIDE := Vector3(0.4, 0, -1.6)          # where it sleeps, from the middl
 var hour := MORNING
 var day := 1
 var beaten := 0                  # boars beaten so far
+var fights := 0                  # fights over, and how many of them won: saved with the result, so the two can't disagree
+var wins := 0
+var counts_known := false        # false: a new Forest, or a save from before it kept count. forest.gd fills them in.
+var _counted := false            # the fight that's over is in `fights`
 var boar_mood := "graze"
 var notice := 0.0                # 0 has no idea, 1 it's sure
 var hidden := false
@@ -31,6 +35,9 @@ func reset() -> void:
 	hour = MORNING
 	day = 1
 	beaten = 0
+	fights = 0
+	wins = 0
+	counts_known = false
 	_new_boar()
 	for s: Half in [pet, boar]:
 		_show(s, 0.0)
@@ -70,6 +77,8 @@ func _edge() -> float:
 # ---------------------------------------------------------------- the day
 
 func step(dt: float) -> void:
+	if over == "":
+		_counted = false
 	_was = {pet: pet.at, boar: boar.at}
 	_crashed = false
 	if freeze <= 0.0 and over == "":
@@ -81,6 +90,10 @@ func step(dt: float) -> void:
 		boar.air = 0.0
 		_start(boar, "stun", "live", t.crash_stun)
 		say("crash", {"at": boar.at + boar.fwd() * 0.9 * t.boar_size})
+	if over != "" and not _counted:
+		_counted = true
+		fights += 1
+		wins += int(over == "won")
 	if over == "won" and boar_mood != "gone":
 		boar_mood = "gone"
 		beaten += 1
@@ -308,13 +321,13 @@ func to_dict() -> Dictionary:
 		var den := Map.DEN + Vector3(1.0, 0, 1.0)
 		return {"time": time, "pet": {"hp": fresh.hp, "parts": fresh.parts, "wait": fresh.wait, "x": bed.x, "z": bed.z, "face": 0.0},
 			"boar": {"hp": other.hp, "parts": other.parts, "wait": other.wait, "x": den.x, "z": den.z, "face": PI},
-			"forest": {"hour": MORNING, "day": day + int(hour >= DAWN), "beaten": beaten, "gone": false}}
+			"forest": {"hour": MORNING, "day": day + int(hour >= DAWN), "beaten": beaten, "gone": false, "fights": fights, "wins": wins}}
 	var whole := boar.f
 	if boar_mood == "gone":                    # a beaten boar isn't kept, only that it was beaten
 		boar.f = Rules.boar(t)
 	var out := super()
 	boar.f = whole
-	out["forest"] = {"hour": hour, "day": day, "beaten": beaten, "gone": boar_mood == "gone"}
+	out["forest"] = {"hour": hour, "day": day, "beaten": beaten, "gone": boar_mood == "gone", "fights": fights, "wins": wins}
 	return out
 
 
@@ -327,6 +340,10 @@ func from_dict(d: Dictionary) -> bool:
 		hour = clampf(f["hour"], 0.0, 23.99) if _num(f.get("hour")) else MORNING
 		day = maxi(1, int(f["day"])) if _num(f.get("day")) else 1
 		beaten = maxi(0, int(f["beaten"])) if _num(f.get("beaten")) else 0
+		counts_known = _num(f.get("fights")) and _num(f.get("wins"))
+		if counts_known:
+			fights = maxi(0, int(f["fights"]))
+			wins = clampi(int(f["wins"]), 0, fights)
 	_calm()
 	if f is Dictionary and f.get("gone") == true:
 		boar_mood = "gone"

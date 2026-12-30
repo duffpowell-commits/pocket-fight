@@ -1475,10 +1475,152 @@ func test_forest_result_survives_a_kill() -> void:
 		else:
 			check(s.day == 5 and s.hour == s.MORNING and s.pet.f.hp == s.pet.f.max_hp and s.boar.f.hp == s.boar.f.max_hp and s.pet.at.distance_to(s.Map.HOME) < 3.0 and not s.fighting(), "you wake up at home: day %d, %.0f hp, %.1f m from it" % [s.day, s.pet.f.hp, s.pet.at.distance_to(s.Map.HOME)])
 		g.free()
+		check(_tallied(F.tally_path) == [1, int(won)], "it's counted once: %s" % [_tallied(F.tally_path)])
+		for i in 3:
+			_open_forest().free()
+		check(_tallied(F.tally_path) == [1, int(won)], "and still once, however often you come back: %s" % [_tallied(F.tally_path)])
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.tally_path))
 	F.forest_path = "user://forest.json"
 	F.tally_path = "user://brawl.cfg"
+
+
+func _tallied(path: String) -> Array:
+	var c := ConfigFile.new()
+	c.load(path)
+	return [int(c.get_value("fights", "all", 0)), int(c.get_value("fights", "won", 0))]
+
+
+func _open_forest() -> Node:
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	return g
+
+
+## The fight ends now, and the screen hears of it. What it puts off till the next frame hasn't happened yet.
+func _end_forest_fight(g: Node, won: bool) -> void:
+	_pose_near(g.sim)
+	g.sim.wake(false)
+	(g.sim.boar if won else g.sim.pet).f.hp = 0.0
+	g.sim.over = "won" if won else "lost"
+	g.sim.say("over", {"won": won})
+	g.sim.step(TICK)
+	for e: Dictionary in g.sim.events:
+		g._react(e)
+	g.sim.events.clear()
+
+
+## Something in the way that a save can't clear: a folder with a file in it.
+func _block(path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	FileAccess.open(path + "/x", FileAccess.WRITE).close()
+
+
+func _unblock(path: String) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + "/x"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## Killed after the result is saved and before the count is: the next visit counts it, once. Fights from the boar screen stay counted.
+func test_forest_count_catches_up_after_a_kill() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.forest_path = "user://test_forest_count.json"
+	F.tally_path = "user://test_forest_count.cfg"
+	for won: bool in [false, true]:
+		for p: String in [F.forest_path, F.tally_path]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		F._tally(true)                                   # one boar fight, won, on the other screen
+		var g := _open_forest()
+		_block(F.tally_path + ".tmp")                    # the result gets through, the count doesn't
+		_end_forest_fight(g, won)
+		check(not g.save_failed and _tallied(F.tally_path) == [1, 1], "saved, not counted yet: %s" % [_tallied(F.tally_path)])
+		g.free()
+		_unblock(F.tally_path + ".tmp")
+		for i in 3:
+			_open_forest().free()
+			check(_tallied(F.tally_path) == [2, 1 + int(won)], "visit %d: counted once: %s" % [i + 1, _tallied(F.tally_path)])
+		F._tally(false)
+		_open_forest().free()
+		check(_tallied(F.tally_path) == [3, 1 + int(won)], "a boar fight after that adds up too: %s" % [_tallied(F.tally_path)])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+		g = _open_forest()                               # the Forest is gone and starts anew: its next fight counts all the same
+		_end_forest_fight(g, won)
+		g.free()
+		check(_tallied(F.tally_path) == [4, 1 + 2 * int(won)], "a new Forest keeps counting: %s" % [_tallied(F.tally_path)])
+	for p: String in [F.forest_path, F.tally_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## A result that couldn't be saved says so on its card, isn't counted, and is tried again: a few times, not forever.
+func test_forest_result_save_is_retried() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.forest_path = "user://test_forest_retry.json"
+	F.tally_path = "user://test_forest_retry.cfg"
+	for won: bool in [false, true]:
+		for p: String in [F.forest_path, F.tally_path]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		var g := _open_forest()
+		var stuck: String = F.forest_path + ".tmp"
+		_block(stuck)
+		_end_forest_fight(g, won)
+		g._card(won, [0, 0])
+		var line: Label = g._save_line
+		check(g.save_failed and _tallied(F.tally_path) == [0, 0], "not saved, so not counted: %s" % [_tallied(F.tally_path)])
+		check(line != null and "isn't saved" in line.text, "the card says it isn't saved: %s" % ("nothing" if line == null else line.text))
+		var tries := 0
+		for i in 40:
+			g._saved_ms = -99999                          # three seconds and more have gone by
+			g._process(0.01)
+			tries += int(g._saved_ms != -99999)
+		check(tries > 2 and tries < 20, "it keeps trying, and stops: %d tries" % tries)
+		check(line != null and "can't be saved" in line.text, "then the card says that: %s" % ("nothing" if line == null else line.text))
+		g.free()
+		g = _open_forest()
+		_end_forest_fight(g, won)
+		g._card(won, [0, 0])
+		_unblock(stuck)                                   # there's room again
+		g._saved_ms = -99999
+		g._process(0.01)
+		check(not g.save_failed and _tallied(F.tally_path) == [1, int(won)], "the next try saves and counts it: %s" % [_tallied(F.tally_path)])
+		check(g._save_line != null and g._save_line.text == "Saved.", "and the card says so")
+		g.free()
+		g = _open_forest()
+		check(g.sim.boar_mood == "gone" if won else g.sim.day == 2, "the result is there when you come back")
+		check(_tallied(F.tally_path) == [1, int(won)], "still counted once: %s" % [_tallied(F.tally_path)])
+		g.free()
+	for p: String in [F.forest_path, F.tally_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## If the newer save can't be put aside, it isn't written over: the save fails instead. An older put-aside one is never written over either.
+func test_newer_save_survives_a_failed_put_aside() -> void:
+	var s: Node = load("res://scripts/save_game.gd").new()
+	s.path = "user://test_newer_stuck.json"
+	var newer := '{"_version":99,"valuable":"future"}'
+	var aside: String = s.path + ".v99"
+	var put := func(text: String):
+		var f := FileAccess.open(s.path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	put.call(newer)
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(aside))
+	check(not s.write({"a": 2}), "it says it couldn't save")
+	check(FileAccess.get_file_as_string(s.path) == newer, "and the newer save is untouched: " + FileAccess.get_file_as_string(s.path))
+	check(not FileAccess.file_exists(s.path + ".tmp"), "nothing left lying about")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
+	check(s.write({"a": 2}) and s.read().get("a") == 2.0 and FileAccess.get_file_as_string(aside) == newer, "once it can be put aside, the game saves")
+	var other := '{"_version":99,"valuable":"another"}'
+	put.call(other)
+	check(s.write({"a": 3}), "a second newer save goes aside too")
+	check(FileAccess.get_file_as_string(aside) == newer and FileAccess.get_file_as_string(aside + ".2") == other, "beside the first, not over it")
+	for p: String in [s.path, aside, aside + ".2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	s.free()
 
 
 ## A save from a newer version of the game isn't lost when an older one saves over it.

@@ -9,6 +9,12 @@ const Map = preload("res://scripts/forest_map.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
+const RESULT_TRIES := 10         # how often a result that couldn't be saved is tried again, one try every SAVE_EVERY seconds
+const RESULT_WAITS := "This result isn't saved yet. Trying again. Close the game now and the fight won't count."
+const RESULT_STUCK := "This result can't be saved. Your phone may be full. Close the game now and the fight won't count."
+
+var _tries := 0                  # tries since this result first failed to save
+var _in_tally := -1              # how many of the Forest's fights the tally has, as far as we know
 var place: Place
 var person: Person
 var _room := 4.9                 # how far back the camera stands, trunks and all
@@ -42,6 +48,13 @@ func _begin(from: Dictionary = {}) -> void:
 	_close_sheet()
 	if from.is_empty() or not sim.from_dict(from):
 		sim.reset()
+	if not sim.counts_known:            # carry on from what the tally already has of the Forest
+		var c := ConfigFile.new()
+		c.load(tally_path)
+		sim.fights = int(c.get_value("forest", "all", 0))
+		sim.wins = int(c.get_value("forest", "won", 0))
+		sim.counts_known = true
+	_in_tally = -1
 	_clean()
 	_dist = 4.9
 	_fight_k = 0.0
@@ -74,15 +87,43 @@ func checkpoint() -> bool:
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
+	if ok:
+		_keep_count()
 	return ok
+
+
+## The tally follows the save, never the other way round. The save says how many fights the Forest has had; the tally remembers how many
+## of those it has, and takes on the difference in one write. Killed in between, the next visit does it. Done twice, it changes nothing.
+func _keep_count() -> void:
+	if _in_tally == sim.fights:
+		return
+	var c := ConfigFile.new()
+	c.load(tally_path)
+	var news := false
+	var ours := {"all": sim.fights, "won": sim.wins}
+	for k: String in ours:
+		var more: int = ours[k] - int(c.get_value("forest", k, 0))
+		news = news or more != 0
+		c.set_value("fights", k, maxi(0, int(c.get_value("fights", k, 0)) + more))
+		c.set_value("forest", k, ours[k])
+	if not news or _put_tally(c):
+		_in_tally = sim.fights
+
+
+## Counted already, with the result.
+func _count(_won: bool) -> Array:
+	return [sim.fights, sim.wins]
 
 
 ## A fight just ended: keep how it ended, now. If the phone closes the app before you've read the card, it still happened, once.
 func _forget() -> bool:
+	_tries = 0
 	return checkpoint()
 
 
 func save_words() -> String:
+	if save_failed and sim.over != "":
+		return RESULT_WAITS if _tries < RESULT_TRIES else RESULT_STUCK
 	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
 
 
@@ -101,6 +142,10 @@ func _process(dt: float) -> void:
 	super(dt)
 	if paused:
 		return
+	if sim.over != "" and save_failed and _tries < RESULT_TRIES and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:
+		_tries += 1
+		checkpoint()
+		_tell_save()
 	dt = minf(dt, 0.05)
 	if absf(sim.hour - _hour_drawn) > 0.05:
 		_hour_drawn = sim.hour
@@ -261,6 +306,7 @@ func _card(won: bool, _n: Array) -> void:
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
 	_sheet.add_child(UI.label("Another boar moves in at dawn." if won else "Your person carries it home.", 20, UI.DIM))
+	_add_save_line()
 	if won:
 		get_node("/root/Audio").sfx("level")
 		_sheet.add_child(UI.button("KEEP GOING", _walk_on, 88))
