@@ -43,6 +43,7 @@ func _open() -> void:
 	add_child(person)
 	life = Life.new()
 	add_child(life)
+	place.see_past(life.get_node("Treehouse"))
 	life.woke.connect(func() -> void:
 		if not sim.fighting() and sim.over == "":
 			_say("OLD MOSS", "", 2.4)
@@ -207,19 +208,26 @@ func _camera(k: float, dt: float) -> void:
 	cam.v_offset = lerpf(0.0, fight[3], m)
 	cam.fov = lerpf(_lens(50.0), fight[4], m)
 	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
-	_room = lerpf(_room, _clear(_focus, out, _dist), 1.0 - exp(-(14.0 if _clear(_focus, out, _dist) < _room else 3.0) * dt)) if dt < 1.0 else _clear(_focus, out, _dist)
+	var free := _free(_focus, out, _dist, m)
+	_room = lerpf(_room, free, 1.0 - exp(-(14.0 if free < _room else 3.0) * dt)) if dt < 1.0 else free
 	if (upright() or _behind > 1.4) and _room < _dist:      # a trunk in the way of standing back: see wider instead
 		cam.fov = minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov * 0.5)) * _dist / _room)), 95.0)
-	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m > 0.5) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
 	_focus += hold[1]
 	if hold[0] > _room:
 		_dist = maxf(_dist, hold[0])
-		_room = minf(hold[0], _clear(_focus, out, hold[0]))
+		_room = minf(hold[0], _free(_focus, out, hold[0], m))
 		cam.fov = minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov * 0.5)) * hold[0] / _room)), 95.0)
 	cam.global_position = _focus + out * _room + _shoved
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+
+
+## Walking, a trunk behind the camera brings it in. In a fight it stays where both animals fit: what's in the way there breaks up into dots, and
+## coming in lost the boar (Vig, Dec 30 2026: off an upright screen for over a second).
+func _free(from: Vector3, out: Vector3, want: float, fighting: float) -> float:
+	return lerpf(_clear(from, out, want), want, fighting)
 
 
 ## How far the camera can stand back before a trunk is in the way.

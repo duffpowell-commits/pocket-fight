@@ -2513,6 +2513,98 @@ func test_your_person_never_blocks_the_view() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## Vig, Dec 30 2026: upright, the boar was off the side of the screen for over a second. Real fights, a pet steered and pressed at random and a boar
+## that charges: your whole pet is in the picture, and the boar is never lost.
+func test_a_real_fight_stays_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_real.json"
+	var r := Recipe.fresh(["snake", "octopus", "cat"], "snake", "snake")
+	r.name = "Real"
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 7
+		var n := 0
+		var cut := 0
+		var lost := 0
+		var run := 0
+		var longest := 0
+		for f in 3:
+			g.sim.reset()
+			g._begin()
+			g.sim.rng.seed = 11 + f
+			g.sim.pet.face = f * 2.0
+			g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
+			g.sim.boar.face = g.sim.pet.face + PI
+			g.sim.boar_mood = "fight"
+			var way := Vector2.ZERO
+			for i in 1260:
+				g.sim.pet.f.hp = g.sim.pet.f.max_hp
+				g.sim.boar.f.hp = g.sim.boar.f.max_hp
+				if i % 40 == 0:
+					way = Vector2.from_angle(dice.randf() * TAU) if dice.randf() < 0.6 else Vector2.ZERO
+				if i % 50 == 25:
+					g.press(["bite", "strike", "pounce", "dive", "dodge"][dice.randi() % 5])
+				g.pad.vec = way
+				g._process(1.0 / 60.0)
+				if not g.sim.fighting() or g.sim.over != "":
+					break
+				if i < 60:                # it's still coming round from walking
+					continue
+				n += 1
+				var out := false
+				for at: Vector3 in g._bones():
+					out = out or not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(at))
+				cut += int(out)
+				var gone: bool = not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(g.sim.boar.at + Vector3(0, 0.6, 0)))
+				lost += int(gone)
+				run = run + 1 if gone else 0
+				longest = maxi(longest, run)
+		check(n > 2000, "%s: a fight long enough to tell: %d frames" % [see, n])
+		check(cut * 200 <= n and lost * 50 <= n and longest <= 30, "%s, %d frames: your pet is cut off in %d; the boar is lost in %d, %d in a row at most" % [see, n, cut, lost, longest])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig, Dec 30 2026: the tent stood between the camera and the pet for two seconds. What's tall enough to hide an animal breaks up like a tree.
+func test_nothing_tall_hides_your_pet() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	g._process(1.0 / 60.0)
+	var solid := []
+	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		var mat := m.material_override as ShaderMaterial
+		if mat == null or mat.shader.resource_path != "res://shaders/thing.gdshader" or not m.is_visible_in_tree():
+			continue
+		if (m.global_transform * m.get_aabb()).end.y > 0.9 and not float(mat.get_shader_parameter("see_r") if mat.get_shader_parameter("see_r") != null else 0.0) > 0.0:
+			solid.append((m.global_transform * m.get_aabb()).size)
+	check(solid.is_empty(), "nothing over 0.9 m stays solid in the way: %s" % [solid])
+	g.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## Vig's console, Dec 30 2026: turning the screen in the frame the Forest is left laid out a screen that was already gone.
 func test_leaving_lets_go_of_the_screen() -> void:
 	var F := load("res://scripts/forest.gd")
