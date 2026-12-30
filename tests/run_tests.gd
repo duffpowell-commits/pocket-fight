@@ -2082,6 +2082,61 @@ func test_brawl_strike_keeps_its_distance() -> void:
 	s.free()
 
 
+## Vig, build 59: standing and walking it fitted, but in an upright POUNCE the tail left the screen. Every frame of every move, his own pet.
+func test_long_pet_stays_on_screen_in_every_blow() -> void:
+	const Quiz = preload("res://scripts/pets/pet_quiz.gd")
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	var log_ := []
+	for a: int in [3, 2, 1, 3, 3, 1, 3, 2, 3, 4]:
+		log_.append([Quiz.next(log_), a - 1])
+	var was: String = MyPet.path
+	MyPet.path = "user://test_blows.json"
+	Recipe.store(Recipe.give(Quiz.pet(log_), "ears", ""), MyPet.path)
+	var F := load("res://scripts/brawl.gd")
+	var saves := [F.save_path, F.tally_path]
+	F.pretend()
+	var s := root.get_node("Settings")
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		for left: bool in [false, true]:
+			s.values.left_handed = left
+			var v := SubViewport.new()
+			v.size = see
+			root.add_child(v)
+			var g: Node = load("res://scenes/brawl.tscn").instantiate()
+			v.add_child(g)
+			g.set_process(false)
+			g.cam.make_current()
+			for m: String in ["bite", "strike", "pounce", "dive"]:
+				g.sim.reset()
+				g.sim._pause = 99.0
+				var off := 0
+				for i in 140:
+					if i == 60:
+						g.sim.press(m)
+					g.sim.step(1.0 / 60.0)
+					g.sim.events.clear()
+					g.sim.freeze = 0.0
+					g._camera(1.0 - exp(-7.0 / 60.0), 1.0 / 60.0)
+					var k: Skeleton3D = g.sim.pet.b.skeleton
+					var out := false
+					for b in k.get_bone_count():
+						var bone := k.get_bone_name(b)
+						if bone in ["hips", "mid", "chest", "neck1", "neck2", "head"] or bone.begins_with("tail"):
+							var at := k.global_transform * k.get_bone_global_pose(b).origin
+							if bone == "tail7":
+								at += (at - k.global_transform * k.get_bone_global_pose(b - 1).origin) * 1.8
+							out = out or not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(at))
+					off += int(out and i >= 60)
+				check(off == 0, "%s, %s, left hand %s: part of it off the screen in %d of 80 frames" % [see, m, left, off])
+			v.free()
+	s.values.left_handed = false
+	F.save_path = saves[0]
+	F.tally_path = saves[1]
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+
+
 ## Vig, Dec 30 2026, playing a snake with octopus arms: the tail ran off the screen and under the buttons, and upright the buttons were tiny.
 ## Every bone of a long pet is on the screen and clear of every button, wide or upright, walking or fighting, for either hand.
 func test_long_pets_stay_in_the_picture() -> void:
