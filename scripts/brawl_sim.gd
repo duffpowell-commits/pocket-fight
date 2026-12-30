@@ -9,6 +9,7 @@ const Rules = preload("res://scripts/brawl_rules.gd")
 const Tuning = preload("res://scripts/brawl_tuning.gd")
 const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar"}
 ## How much room each body takes: [ahead of its middle, radius], metres before size. Long animals, not balls.
+const EASE := 0.06                # metres
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
 const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3}
@@ -151,7 +152,7 @@ func from_dict(d: Dictionary) -> bool:
 				if _num(h["wait"].get(m)):
 					s.f.wait[m] = clampf(h["wait"][m], 0.0, 10.0)
 		if _num(h.get("x")) and _num(h.get("z")) and _num(h.get("face")):
-			s.at = Vector3(h["x"], 0, h["z"]).limit_length(t.ground)
+			s.at = Vector3(h["x"], 0, h["z"]).limit_length(_edge())
 			s.face = wrapf(h["face"], -PI, PI)
 		_show(s, 0.0)
 	time = maxf(0.0, d["time"]) if _num(d.get("time")) else 0.0
@@ -549,6 +550,7 @@ func step(dt: float) -> void:
 	for s: Half in [pet, boar]:
 		s.at += s.push * dt * 5.0
 		s.push = s.push.move_toward(Vector3.ZERO, dt * (3.0 + s.push.length() * 6.0))
+	_footing()
 	# A charge comes in low: its head goes under yours before the bodies stop each other, and backs out again after.
 	_under = t.charge_under if boar.move == "charge" and boar.phase == "live" else move_toward(_under, 0.0, dt * t.charge_under_back)
 	if _fence(boar) and boar.move == "charge" and boar.phase == "live":
@@ -582,12 +584,22 @@ func _walk(dt: float) -> void:
 	pet.b.set_meta("turn", turn)
 
 
+## How far from the middle anyone can go.
+func _edge() -> float:
+	return t.ground
+
+
+## What the ground does to a body that just moved: nothing here, water in the Forest (forest_sim.gd).
+func _footing() -> void:
+	pass
+
+
 ## Nobody leaves the ring. True if it had to be held back.
 func _fence(s: Half) -> bool:
 	var r := _flat(s.at)
-	if r.length() <= t.ground + 0.0001:
+	if r.length() <= _edge() + 0.0001:
 		return false
-	s.at = r.normalized() * t.ground
+	s.at = r.normalized() * _edge()
 	return true
 
 
@@ -600,16 +612,30 @@ func _into(bi: int, pi: int) -> Vector3:
 	return (d.normalized() if d.length() > 0.01 else boar.fwd()) * maxf(0.0, over_by)
 
 
+var _easing := false             # still sliding off the boar it landed on
+
+
 ## Two bodies can't share a spot, unless one is in the air. `room` = how much of the way the pet moves.
+## A pet that came down on top of the boar slides off it, EASE a step, and the hop back it's in the middle of goes along.
 func _apart(room: float) -> void:
-	if pet.air > 0.12 or over != "" or pet.phase == "live" and pet.move in ["pounce", "dive"]:
+	var off: bool = pet.phase == "rest" and pet.move in ["pounce", "dive"]
+	if pet.air > 0.12 and not off or over != "" or pet.phase == "live" and pet.move in ["pounce", "dive"]:
 		return
+	var was := pet.at
 	for i in 3:
 		for bi in ROOM["boar"].size():
 			for pi in ROOM["pet"].size():
 				var out := _into(bi, pi)
 				pet.at += out * room
 				boar.at -= out * (1.0 - room)
+	_easing = (off or _easing) and pet.at.distance_to(was) > EASE and boar.phase != "live"
+	if not off and not _easing:
+		return
+	var by := (pet.at - was).limit_length(EASE)
+	pet.at = was + by
+	if off:
+		pet.from += by
+		pet.to += by
 
 
 func _pose_now(s: Half) -> void:

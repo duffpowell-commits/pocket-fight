@@ -1,0 +1,68 @@
+extends RefCounted
+## The Forest as plain shapes: where the trees, the stream, the tall grass and home are. No drawing and no rules here.
+## forest_sim.gd asks it what a body stands in, forest_place.gd draws it. Same shapes every time.
+
+const HOME := Vector3(0, 0, 19.0)
+const HOME_ROOM := 3.6                       # how close counts as home
+const DEN := Vector3(-3.0, 0, -15.0)         # where the boar sleeps
+const RANGE := 9.0                           # how far from there it wanders
+const WET := 1.55                            # half the stream's width
+## Tall grass: [middle, radius]. One lies beside the path from home, one by the water, the rest round the boar's ground.
+const GRASS := [[Vector3(5.5, 0, 9.5), 2.6], [Vector3(-7.0, 0, 5.8), 2.4], [Vector3(4.6, 0, -5.4), 2.8], [Vector3(-10.5, 0, -8.0), 2.9],
+	[Vector3(5.8, 0, -13.5), 2.7], [Vector3(-3.4, 0, -21.0), 2.5], [Vector3(14.0, 0, -4.5), 3.0], [Vector3(-16.5, 0, 9.0), 2.8]]
+const EDGE := 27.0
+
+static var _trees: Array = []
+
+
+## The middle of the stream at this x.
+static func stream(x: float) -> float:
+	return 1.7 * sin(x * 0.21) + 0.07 * x + 1.0
+
+
+static func wet(p: Vector3) -> bool:
+	return absf(p.z - stream(p.x)) < WET
+
+
+static func in_grass(p: Vector3) -> bool:
+	for g: Array in GRASS:
+		if Vector2(p.x - g[0].x, p.z - g[0].z).length() < g[1]:
+			return true
+	return false
+
+
+static func at_home(p: Vector3) -> bool:
+	return p.distance_to(HOME) < HOME_ROOM
+
+
+## [spot, how thick the trunk is, how tall, which kind]. Clear of the water, the grass, home, the den and the way out.
+static func trees() -> Array:
+	if not _trees.is_empty():
+		return _trees
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var tries := 0
+	while _trees.size() < 62 and tries < 4000:
+		tries += 1
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * (EDGE - 1.0)
+		var p := Vector3(cos(a) * r, 0, sin(a) * r)
+		if absf(p.z - stream(p.x)) < WET + 1.0 or p.distance_to(HOME) < 5.5 or p.distance_to(DEN) < 4.2:
+			continue
+		if absf(p.x - 1.0) < 2.3 and p.z > -4.0:                             # the way from home to the water stays open
+			continue
+		if GRASS.any(func(g): return p.distance_to(g[0]) < g[1] + 0.5) or _trees.any(func(t): return p.distance_to(t[0]) < 2.9):
+			continue
+		_trees.append([p, rng.randf_range(0.20, 0.38), rng.randf_range(5.0, 8.0), rng.randi() % 3])
+	return _trees
+
+
+## Where a body this wide ends up if it walks into a trunk: beside it.
+static func push_out(p: Vector3, wide: float) -> Vector3:
+	for t: Array in trees():
+		var d := Vector2(p.x - t[0].x, p.z - t[0].z)
+		var need: float = t[1] + wide
+		if d.length_squared() < need * need:
+			var out := (d.normalized() if d.length() > 0.001 else Vector2.RIGHT) * need
+			p = Vector3(t[0].x + out.x, p.y, t[0].z + out.y)
+	return p

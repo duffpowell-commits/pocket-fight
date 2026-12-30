@@ -274,7 +274,7 @@ func _pose(dt: float) -> void:
 func _tail_off_ground() -> void:
 	if absf(skeleton.basis.y.y) < 0.8:                # rolled over: there is no such thing as under it
 		return
-	for pass_ in 2:
+	for pass_ in 5:
 		var at: Array[Vector3] = []
 		for i in 8:
 			at.append((skeleton.global_transform * skeleton.get_bone_global_pose(_ix["tail%d" % i])).origin)

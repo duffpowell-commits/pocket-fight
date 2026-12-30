@@ -4,7 +4,7 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (2026-12-24)
+## Current state (2026-12-29)
 - **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
   plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
 - On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
@@ -13,8 +13,20 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
 - Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
+## This branch: the first playable Forest (#17 and #18 are merged)
+- `scenes/forest.tscn`: `forest.gd` (the screen, extends `brawl.gd`), `forest_sim.gd` (rules, no drawing, extends `brawl_sim.gd`),
+  `forest_map.gd` (the shapes: trees, grass, stream, home, the boar's bed), `forest_place.gd` (draws them, light by the hour, trees you can see
+  through), `person.gd` (the plain stand-in for the player's avatar).
+- Works: walk free, creep, hide in grass, the stream slows heavy animals, the boar grazes, dozes and notices, an ambush hurts more, a charge ends
+  in a tree, day and night, sleep at home, losing means waking up at home, one save file (`user://forest.json`).
+- A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
+  adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
+- `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
+- Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
+- Browser check: `tools/web_save_check.mjs forest`.
+
 ## Next, in order
-1. A playable Forest: free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
+1. A playable Forest (this branch): free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
    living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
 2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
 3. The pet maker, the quiz and the hand edit, so a new game starts with the narrator's interview.
@@ -36,6 +48,9 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-29 Claude: the Forest on build 53 (GPT's join of the saved Forest branch), plus what its review found: how a fight ended is saved the
+  moment it ends (a loss is the morning after), so closing the app can't bring the fight back or count it twice; a save from a newer version is
+  put aside, not written over. Also: a pet landing on the boar slides off it. It used to jump up to 1.7 m away for one frame and back.
 - 2026-12-24 Claude: fixes from the review of #17: GRAPHICS changed in the pause card reaches both animals at once, a new fight starts at the
   detail you picked, and a drop in detail during the frozen moment of a hit keeps the flash.
 - 2026-12-24 Claude: CI films 12 s of the boar fight for the download page's clip (`_record_clip` in autoplay.gd). It replaces the starter's

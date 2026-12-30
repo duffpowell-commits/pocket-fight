@@ -82,9 +82,8 @@ func _ready() -> void:
 	add_to_group("tunable")
 	add_to_group("camera_rig")
 	var low: bool = get_node("/root/Settings").get_value("low_graphics")
-	Meadow.build(self, low)
-	_ring()
-	sim = Sim.new()
+	_place(low)
+	sim = _new_sim()
 	add_child(sim)
 	if seed_ != 0:
 		sim.rng.seed = seed_
@@ -112,6 +111,20 @@ func _ready() -> void:
 	if dm != null:
 		dm.apply_tune(self)
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
+	_open()
+
+
+## Where it happens, who is in it, and how it starts. The Forest (forest.gd) has its own of all three.
+func _place(low: bool) -> void:
+	Meadow.build(self, low)
+	_ring()
+
+
+func _new_sim() -> Node:
+	return Sim.new()
+
+
+func _open() -> void:
 	var had := saved_fight()
 	_begin(had)
 	if not had.is_empty() and sim.time > 0.0:
@@ -187,23 +200,9 @@ func _begin(from: Dictionary = {}) -> void:
 		_forget()
 	_saved_ms = Time.get_ticks_msec()
 	_begun += 1
-	_mo = 0.0
-	_punch = 0.0
-	_up = 0.0                                 # nothing of the last fight's throw or blow is left in the camera
-	_shoved = Vector3.ZERO
-	_tilt = 1.0
-	_struck = null
+	_clean()
 	Kept.show("fights", _begun)
-	for b in _bits:
-		b[0].queue_free()
-	_bits.clear()
-	_last_us = 0
-	_slow_t = -1.5
-	_slow_n = 0
-	_most = 2                                 # a new fight starts at the detail GRAPHICS asks for
-	_dress()
 	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
-	_trauma = 0.0
 	_dist = cam_near + sim.pet.at.distance_to(sim.boar.at) * cam_gap
 	_camera(1.0, 0.0)
 	var c := ConfigFile.new()
@@ -213,6 +212,25 @@ func _begin(from: Dictionary = {}) -> void:
 	_say("WILD BOAR", "Red ground? DODGE." if new_here else "", 3.0 if new_here else 1.4)
 	_sfx("beast_roar")
 	get_node("/root/Audio").set_intensity(1.0)
+
+
+## Nothing of the last fight's throws and blows is left in the camera or the air.
+func _clean() -> void:
+	_mo = 0.0
+	_punch = 0.0
+	_up = 0.0
+	_shoved = Vector3.ZERO
+	_tilt = 1.0
+	_trauma = 0.0
+	_struck = null
+	for b in _bits:
+		b[0].queue_free()
+	_bits.clear()
+	_last_us = 0
+	_slow_t = -1.5
+	_slow_n = 0
+	_most = 2                                 # a new fight or a new day starts at the detail GRAPHICS asks for
+	_dress()
 
 
 ## The edge of the ground: a ring of darker, taller tufts and stones, so you can see where it ends.
@@ -742,7 +760,7 @@ func _broke(e: Dictionary) -> void:
 func _over(won: bool) -> void:
 	get_node("/root/Audio").set_intensity(0.0)
 	_sfx("beast_roar" if not won else "beast_boar_hurt", 0.8)
-	var n := _tally(won)
+	var n := _count(won)
 	await get_tree().create_timer(1.5).timeout
 	if not is_inside_tree() or sim.over == "":
 		return
@@ -783,6 +801,19 @@ func _close_sheet() -> void:
 	Kept.show("save", "")
 
 
+## This fight in the tally: how many now, and how many won.
+func _count(won: bool) -> Array:
+	return _tally(won)
+
+
+## Written beside the old one first, then swapped in: a kill halfway never costs the whole count.
+static func _put_tally(c: ConfigFile) -> bool:
+	var tmp := tally_path + ".tmp"
+	if c.save(tmp) != OK or FileAccess.get_file_as_string(tmp) != c.encode_to_text():
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(tally_path)) == OK
+
+
 static func _tally(won: bool) -> Array:
 	var c := ConfigFile.new()
 	c.load(tally_path)
@@ -790,7 +821,7 @@ static func _tally(won: bool) -> Array:
 	var w := int(c.get_value("fights", "won", 0)) + (1 if won else 0)
 	c.set_value("fights", "all", n)
 	c.set_value("fights", "won", w)
-	c.save(tally_path)
+	_put_tally(c)
 	return [n, w]
 
 
