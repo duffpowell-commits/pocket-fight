@@ -12,7 +12,9 @@ uniform vec3 skin; uniform vec3 shade; uniform vec3 lip; uniform vec3 hair; unif
 uniform float freckles = 0.0; uniform float stubble = 0.0;
 uniform float line_[65];                     // how high the hair starts, all the way round
 const vec4 CARD = vec4(-0.075, 0.150, 0.147, 0.135);        // the drawn part of the card: left, wide, top, high, in metres
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	if (hides_it(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	vec3 c = skin; float high = UV.y * 0.236; vec2 card = vec2(((UV2.x - 0.5) * 0.2 - CARD.x) / CARD.y, (CARD.z - (1.0 - UV2.y) * 0.24) / CARD.w);
 	float on = step(abs(UV.x - 0.5), 0.23) * step(abs(card.x - 0.5), 0.499) * step(abs(card.y - 0.5), 0.499);

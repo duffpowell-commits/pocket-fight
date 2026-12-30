@@ -9,8 +9,9 @@ uniform vec3 cols[12];
 uniform int detail = 2;                      // 2 with dots, 1 and 0 without
 uniform float dots = 1.0;                    // 0 on hair and small things
 varying vec3 at; varying vec3 way; varying flat ivec2 mine;
-void vertex() { at = CUSTOM0.xyz; way = CUSTOM1.xyz; mine = ivec2(COLOR.rg * 255.0 + 0.5); }
+void vertex() { at = CUSTOM0.xyz; way = CUSTOM1.xyz; mine = ivec2(COLOR.rg * 255.0 + 0.5); world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	if (hides_it(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	vec3 m = texture(marks_tex, UV).rgb;
 	vec3 c = mix(mix(cols[mine.x], cols[mine.y], m.g), PEN, m.r);

@@ -67,6 +67,7 @@ func _begin(from: Dictionary = {}) -> void:
 	_in_tally = -1
 	_clean()
 	_dist = 4.9
+	_measure()
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
 	_settle()
@@ -172,7 +173,9 @@ func _process(dt: float) -> void:
 	person.position = Map.push_out(person.position, 0.25)
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
-	place.open_to(p.at + chest, sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest)
+	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest
+	place.open_to(p.at + chest, foe)
+	person.open_to(p.at + chest, foe)
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot
@@ -193,16 +196,26 @@ func _camera(k: float, dt: float) -> void:
 	var off: float = wrapf(p.face - had[0], -PI, PI)
 	var push: float = clampf(p.vel.length() / 3.0, 0.0, 1.0) * clampf((PI - absf(off)) * 1.4, 0.0, 1.0)
 	var yaw: float = had[0] + clampf(off * 1.1, -1.5, 1.5) * push * dt
-	var focus: Vector3 = (had[1] as Vector3).lerp(p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8, k)
-	var dist: float = lerpf(had[2], 4.9, k * 0.5)
+	var to: Vector3 = p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8
+	var room := _room_for([_end(false), _end(true)], to, yaw, 0.23, 50.0, 4.9)
+	var focus: Vector3 = (had[1] as Vector3).lerp(to + room[1], k)
+	var dist: float = lerpf(had[2], room[0], k * 0.5 if k < 1.0 else 1.0)
 	_yaw = lerp_angle(yaw, fight[0], m)
 	_focus = focus.lerp(fight[1], m)
 	_dist = lerpf(dist, fight[2], m)
 	var high := lerpf(0.23, cam_high, m)
 	cam.v_offset = lerpf(0.0, fight[3], m)
-	cam.fov = lerpf(50.0, fight[4], m)
+	cam.fov = lerpf(_lens(50.0), fight[4], m)
 	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
 	_room = lerpf(_room, _clear(_focus, out, _dist), 1.0 - exp(-(14.0 if _clear(_focus, out, _dist) < _room else 3.0) * dt)) if dt < 1.0 else _clear(_focus, out, _dist)
+	if (upright() or _behind > 1.4) and _room < _dist:      # a trunk in the way of standing back: see wider instead
+		cam.fov = minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov * 0.5)) * _dist / _room)), 95.0)
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
+	_focus += hold[1]
+	if hold[0] > _room:
+		_dist = maxf(_dist, hold[0])
+		_room = minf(hold[0], _clear(_focus, out, hold[0]))
+		cam.fov = minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov * 0.5)) * hold[0] / _room)), 95.0)
 	cam.global_position = _focus + out * _room + _shoved
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
