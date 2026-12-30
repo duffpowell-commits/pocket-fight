@@ -13,6 +13,7 @@ var path := "user://run.json"
 ## old save comes back next time. So there an ended save is overwritten with NOTHING, not removed. That counts as no save.
 ## It has to be written: just emptying a file leaves its time as it was there, and the browser only copies files whose time changed.
 const NOTHING := "{}"
+const MOST_ASIDE := 9               # newer saves kept side by side. More than that and it stops saving rather than lose one.
 var empties := OS.has_feature("web")
 var last_text := ""                 # what the last good write() put in the file
 
@@ -39,6 +40,10 @@ func write(state: Dictionary) -> bool:
 		push_warning("save failed: the new file didn't come out whole")
 		_drop(tmp)
 		return false
+	if not _put_aside():
+		push_warning("save failed: a newer save is in the way and couldn't be put aside")
+		_drop(tmp)
+		return false
 	var err := _swap(tmp, path)
 	if err != OK:
 		push_warning("save failed: %s" % error_string(err))
@@ -46,6 +51,33 @@ func write(state: Dictionary) -> bool:
 		return false
 	last_text = text
 	return true
+
+
+## A save from a newer version of the game (you went back to an older one) holds things this one can't read. Keep it beside the new one.
+## False if there is one and it isn't safely kept: then nothing may be written over it. Another one already put aside is left as it is.
+func _put_aside() -> bool:
+	if not exists():
+		return true
+	var j := JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK or not j.data is Dictionary:
+		return true
+	var v: Variant = j.data.get("_version")
+	if not v is float or v <= VERSION:
+		return true
+	var whole := FileAccess.get_file_as_bytes(path)
+	for i in MOST_ASIDE:
+		var to := "%s.v%d%s" % [path, v, "" if i == 0 else ".%d" % (i + 1)]
+		if FileAccess.file_exists(to):
+			if FileAccess.get_file_as_bytes(to) == whole:
+				return true         # put aside before
+			continue                # a different one: next name
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(to)) == OK \
+				and FileAccess.get_file_as_bytes(to) == whole:      # read back, like every save
+			return true
+		if FileAccess.file_exists(to):
+			_drop(to)               # half a copy is no copy
+		return false
+	return false
 
 
 func _put(f: FileAccess, text: String) -> bool:

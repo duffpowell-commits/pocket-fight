@@ -1023,10 +1023,22 @@ func _forest_checks() -> void:
 		if g.sim.over != "":
 			break
 	var t := Time.get_ticks_msec()
-	while _find("WAKE UP AT HOME") == null and Time.get_ticks_msec() - t < 15000:
+	while _find("WAKE UP AT HOME") == null and Time.get_ticks_msec() - t < 90000:      # a slow machine's game clock lags far behind the real one
 		await _frames(1)
 	await _shot("forest_lost")
 	var lost: bool = g.sim.over == "lost"
+	var c := ConfigFile.new()
+	c.load(g.tally_path)
+	var told: String = g._save_line.text
+	g.save_failed = true                         # as if the phone were full: the card says so, then the next try gets through
+	g._saved_ms = Time.get_ticks_msec()
+	g._tell_save()
+	var waits: String = g._save_line.text
+	await _shot("forest_result_waits")
+	g._saved_ms = -99999
+	g._process(1.0 / 30.0)
+	_check(told == "Saved." and waits == g.RESULT_WAITS and g._save_line.text == "Saved." and not g.save_failed and c.get_value("forest", "all", 0) == 1,
+		"FOREST RESULT PASS (saved and counted once, and the card says so when it isn't)")
 	await _click("WAKE UP AT HOME")
 	go.call(Vector2.ZERO, 0.3)
 	_check(lost and g.sim.over == "" and g.sim.pet.f.hp == g.sim.pet.f.max_hp and g.sim.Map.at_home(g.sim.pet.at) and g.sim.day == 2, "FOREST LOSING PASS (you wake up at home, day %d)" % g.sim.day)

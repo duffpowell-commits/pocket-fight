@@ -763,7 +763,7 @@ func _broke(e: Dictionary) -> void:
 func _over(won: bool) -> void:
 	get_node("/root/Audio").set_intensity(0.0)
 	_sfx("beast_roar" if not won else "beast_boar_hurt", 0.8)
-	var n := _tally(won)
+	var n := _count(won)
 	await get_tree().create_timer(1.5).timeout
 	if not is_inside_tree() or sim.over == "":
 		return
@@ -804,6 +804,19 @@ func _close_sheet() -> void:
 	Kept.show("save", "")
 
 
+## This fight in the tally: how many now, and how many won.
+func _count(won: bool) -> Array:
+	return _tally(won)
+
+
+## Written beside the old one first, then swapped in: a kill halfway never costs the whole count.
+static func _put_tally(c: ConfigFile) -> bool:
+	var tmp := tally_path + ".tmp"
+	if c.save(tmp) != OK or FileAccess.get_file_as_string(tmp) != c.encode_to_text():
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(tally_path)) == OK
+
+
 static func _tally(won: bool) -> Array:
 	var c := ConfigFile.new()
 	c.load(tally_path)
@@ -811,7 +824,7 @@ static func _tally(won: bool) -> Array:
 	var w := int(c.get_value("fights", "won", 0)) + (1 if won else 0)
 	c.set_value("fights", "all", n)
 	c.set_value("fights", "won", w)
-	c.save(tally_path)
+	_put_tally(c)
 	return [n, w]
 
 
