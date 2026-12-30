@@ -4,6 +4,10 @@ extends RefCounted
 ## name this version doesn't know falls back to the one you started from.
 
 const FROM := ["ponytail", "locs", "bob", "waves"]
+## Bodies (Duff, Dec 30 2026: "Yes, add body sizes"). The first is how the four were made; the rest are in the order wardrobe.py cuts them.
+const SIZES := {"slim": "SLIM", "average": "AVERAGE", "curvy": "CURVY", "broad": "BROAD", "heavy": "HEAVY"}
+const HEIGHTS := {"short": "SHORT", "shorter": "A BIT SHORT", "medium": "MEDIUM", "taller": "A BIT TALL", "tall": "TALL"}
+const HOW_TALL := {"short": 0.90, "shorter": 0.95, "medium": 1.0, "taller": 1.05, "tall": 1.10}
 const FACES := {"ponytail": "OVAL", "locs": "STRONG", "bob": "ROUND", "waves": "LONG"}
 const EYES := {"ponytail": "BRIGHT", "locs": "CALM", "bob": "WIDE", "waves": "KEEN", "sleepy": "SLEEPY", "sharp": "SHARP"}
 const HAIR := {"ponytail": "PONYTAIL", "locs": "LOCS", "bob": "BOB", "waves": "SWEPT BACK", "crop": "CROP", "bun": "BUN", "afro": "AFRO", "long": "LONG"}
@@ -38,7 +42,7 @@ const FOUR := {
 	"waves": {"face": "waves", "skin": "tan", "eyes": "waves", "eye_color": "hazel", "hair": "waves", "hair_color": "cocoa", "glasses": "none", "earrings": "none", "freckles": false, "stubble": true,
 		"top": "jacket", "top_color": "green", "pants": "jeans", "pants_color": "tan", "shoes": "sneakers", "shoe_color": "dark"},
 }
-const CHOICES := {"face": FACES, "skin": SKIN, "eyes": EYES, "eye_color": EYE_COLOR, "hair": HAIR, "hair_color": HAIR_COLOR, "glasses": GLASSES, "earrings": EARRINGS,
+const CHOICES := {"size": SIZES, "height": HEIGHTS, "face": FACES, "skin": SKIN, "eyes": EYES, "eye_color": EYE_COLOR, "hair": HAIR, "hair_color": HAIR_COLOR, "glasses": GLASSES, "earrings": EARRINGS,
 	"top": TOPS, "top_color": CLOTH, "pants": PANTS, "pants_color": PANTS_COLOR, "shoes": SHOES, "shoe_color": SHOE_COLOR}
 
 
@@ -46,6 +50,8 @@ static func start(who: String) -> Dictionary:
 	var from := who if who in FROM else FROM[0]
 	var d: Dictionary = (FOUR[from] as Dictionary).duplicate()
 	d["from"] = from
+	d["size"] = "slim"
+	d["height"] = "medium"
 	return d
 
 

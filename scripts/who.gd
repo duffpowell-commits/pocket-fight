@@ -10,6 +10,7 @@ const Meadow = preload("res://scripts/meadow.gd")
 const APART := 0.92
 const PANEL_WIDE := 500.0          # the maker's panel, in the same units as every button
 const TABS := {
+	"BODY": [["size", "BUILD"], ["height", "HEIGHT"]],
 	"FACE": [["face", "SHAPE"], ["skin", "SKIN"], ["eyes", "EYES"], ["eye_color", "EYE COLOR"]],
 	"HAIR": [["hair", "HAIR"], ["hair_color", "HAIR COLOR"]],
 	"EXTRAS": [["glasses", "GLASSES"], ["earrings", "EARRINGS"], ["freckles", "FRECKLES"], ["stubble", "STUBBLE"]],
@@ -21,7 +22,7 @@ var people: Array[Person] = []
 var picked := 0
 var cam := Camera3D.new()
 var page := "who"                  # who, or make
-var tab := "FACE"
+var tab := "BODY"
 var design := {}                   # the one being made
 var turned := 0.0                  # how far they're turned from facing you
 var _to := 0.0
@@ -185,17 +186,17 @@ func _show(scroll_to := 0) -> void:
 	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 10)
+	tabs.add_theme_constant_override("separation", 7)
 	col.add_child(tabs)
 	for t: String in TABS:
 		var b := UI.button(t, func(): tab = t; _show())
 		b.name = "Tab" + t
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", UI.font_size(21))
+		b.add_theme_font_size_override("font_size", mini(UI.font_size(21), 23))      # five of them, side by side
 		for m in ["normal", "hover", "pressed", "focus"]:
 			var sb: StyleBox = (UI.paper("pressed" if t == tab else "normal") if not UI.contrast() else _root.theme.get_stylebox("pressed" if t == tab else "normal", "Button")).duplicate()
-			sb.content_margin_left = 6
-			sb.content_margin_right = 6
+			sb.content_margin_left = 4
+			sb.content_margin_right = 4
 			b.add_theme_stylebox_override(m, sb)
 		tabs.add_child(b)
 	var scroll := ScrollContainer.new()
@@ -221,7 +222,7 @@ func _show(scroll_to := 0) -> void:
 	col.add_child(end)
 	var any := UI.button("RANDOM", func():
 		var d := Wardrobe.anyone(_rng)
-		d.from = design.from                       # the same body, somebody else
+		d.from = design.from                       # it stands where this one stood
 		_wear(d))
 	any.name = "Random"
 	any.custom_minimum_size.x = 150
@@ -337,8 +338,8 @@ func _aim() -> void:
 	var see := get_viewport().get_visible_rect().size
 	var one := people[picked].position
 	var tall: float = people[picked].skeleton.scale.x if people[picked].skeleton != null else 1.0
-	var at := Vector3(0, 1.35, 5.6).lerp(Vector3(one.x, lerpf(1.20, 1.60 * tall, _near), one.z + lerpf(3.95, 1.42, _near)), _made)
-	var to := Vector3(0, 1.02, 0).lerp(Vector3(one.x, lerpf(0.88, 1.50 * tall, _near), one.z), _made)
+	var at := Vector3(0, 1.35, 5.6).lerp(Vector3(one.x, lerpf(1.28, 1.60 * tall, _near), one.z + lerpf(4.55, 1.42 * tall, _near)), _made)
+	var to := Vector3(0, 1.02, 0).lerp(Vector3(one.x, lerpf(0.99, 1.50 * tall, _near), one.z), _made)
 	cam.h_offset = _made * PANEL_WIDE / maxf(see.x, 1.0) * at.distance_to(to) * tan(deg_to_rad(cam.fov * 0.5)) * see.x / maxf(see.y, 1.0)
 	cam.look_at_from_position(at, to)
 
@@ -347,7 +348,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	var k := 1.0 - exp(-7.0 * dt)
 	_made = lerpf(_made, 1.0 if page == "make" else 0.0, k)
-	_near = lerpf(_near, 1.0 if page == "make" and tab != "CLOTHES" else 0.0, k)
+	_near = lerpf(_near, 1.0 if page == "make" and not tab in ["BODY", "CLOTHES"] else 0.0, k)
 	turned = lerp_angle(turned, _to, k)
 	for i in people.size():
 		var p := people[i]

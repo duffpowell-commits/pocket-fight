@@ -12,7 +12,15 @@ const COAT := preload("res://shaders/person.gdshader")
 const FACE := preload("res://shaders/person_face.gdshader")
 const WHO := Wardrobe.FROM
 const PARTS := "res://assets/people/parts/"
-const HANG := 0.34               # they were sculpted with their arms a little out: this lets them hang
+## What a bigger body changes about how somebody stands. hang: they were sculpted with their arms a little out, and this lets them hang, short of the
+## hips; out, front, up: where a hand finds the side or the front of the body; feet: how much wider they stand. Metres and radians.
+const BODY := {
+	"slim": {"hang": 0.34, "out": 0.0, "front": 0.0, "up": 0.0, "feet": 0.0},
+	"average": {"hang": 0.28, "out": 0.026, "front": 0.032, "up": 0.015, "feet": 0.006},
+	"curvy": {"hang": 0.23, "out": 0.046, "front": 0.022, "up": 0.015, "feet": 0.006},
+	"broad": {"hang": 0.33, "out": 0.018, "front": 0.018, "up": 0.0, "feet": 0.018},
+	"heavy": {"hang": 0.10, "out": 0.074, "front": 0.080, "up": 0.090, "feet": 0.026},
+}
 ## How each of them stands when there's nowhere to go (Duff's coordinator, Dec 30 2026: "a pose of their own each"). `on` is the leg that carries
 ## the weight, L or R. Feet: out to the side, ahead, and how far the toes turn out. Hands: nothing (it hangs), or where the wrist goes, from the hips:
 ## out to its side, up, ahead; then which way the elbow points, and how the hand is turned.
@@ -54,8 +62,9 @@ func dress(d: Dictionary) -> void:
 	d = Wardrobe.clean(d)
 	var build := WHO.find(d.from)
 	var head := WHO.find(d.face)
+	var size: int = Wardrobe.SIZES.keys().find(d.size)
 	var b: Bones = load(PARTS + "bones.res")
-	if skeleton == null or design.is_empty() or design.from != d.from or design.hair != d.hair:
+	if skeleton == null or design.is_empty() or design.from != d.from or design.hair != d.hair or design.size != d.size:
 		if skeleton != null:
 			_undress()
 			skeleton.free()
@@ -68,32 +77,38 @@ func dress(d: Dictionary) -> void:
 			_ix[b.names[i]] = i
 		for i in b.names.size():
 			var p := b.parents[i]
-			var at: Vector3 = b.at[build][i] - (b.at[build][p] if p >= 0 else Vector3.ZERO)
+			var at := _joint(b, build, size, i) - (_joint(b, build, size, p) if p >= 0 else Vector3.ZERO)
 			if p >= 0:
 				skeleton.set_bone_parent(i, p)
 			skeleton.set_bone_rest(i, Transform3D(Basis(), at))
 			skeleton.set_bone_pose_position(i, at)
-		skeleton.scale = Vector3.ONE * b.scale[build]
+	var tall: float = Wardrobe.HOW_TALL[d.height]
+	skeleton.scale = Vector3.ONE * b.scale[build] * tall
+	skeleton.set_bone_pose_scale(_ix["head"], Vector3.ONE * pow(tall, -0.45))       # a tall person's head isn't that much bigger
 	design = d
 	var bare: bool = not d.hair in Wardrobe.COVERS_EARS
-	_put_on("face", "head_" + d.face, 0)
+	_put_on("face", "head_" + d.face, 0, size)
 	_put_on("hair", "hair_" + d.hair, head)
 	_put_on("ears", "ears" if bare else "", head)
 	_put_on("earrings", d.earrings if bare and d.earrings != "none" else "", head)
 	_put_on("glasses", "glasses_" + d.glasses if d.glasses != "none" else "", head)
-	_put_on("base", "base", build)
-	_put_on("top", "top_" + d.top, build)
-	_put_on("pants", "pants_" + d.pants, build)
-	_put_on("shoes", "shoes_" + d.shoes, build)
+	_put_on("base", "base", build, size)
+	_put_on("top", "top_" + d.top, build, size)
+	_put_on("pants", "pants_" + d.pants, build, size)
+	_put_on("shoes", "shoes_" + d.shoes, build, size)
 	for slot: String in parts:
 		_color(slot)
 	set_detail(detail if detail >= 0 else Pet.detail_for_tier())
 	pose(0.0)
 
 
-func _put_on(slot: String, part: String, fit: int) -> void:
+static func _joint(b: Bones, build: int, size: int, i: int) -> Vector3:
+	return b.at[build][i] + (b.sizes[size - 1][i] if size > 0 else Vector3.ZERO)
+
+
+func _put_on(slot: String, part: String, fit: int, size := 0) -> void:
 	var m: MeshInstance3D = parts.get(slot)
-	var is_ := "%s:%d" % [part, fit]
+	var is_ := "%s:%d:%d" % [part, fit, size]
 	if m != null and m.get_meta("is") == is_:
 		return
 	if m != null:
@@ -107,7 +122,7 @@ func _put_on(slot: String, part: String, fit: int) -> void:
 	m.name = slot
 	m.set_meta("is", is_)
 	m.set_meta("part", part)
-	m.mesh = p.cut(fit)
+	m.mesh = p.cut(fit, size)
 	m.skin = skeleton.create_skin_from_rest_transforms()
 	skeleton.add_child(m)
 	m.skeleton = NodePath("..")
@@ -224,7 +239,7 @@ func pose(dt: float) -> void:
 		_turn("leg%s1" % side[0], Vector3(-knee, 0, 0))
 		_turn("leg%s2" % side[0], Vector3(clampf(knee - swing - 0.10 * k, -0.5, 0.6) * 0.75 * k - maxf(0.0, -sin(p)) * maxf(0.0, -cos(p)) * 0.5 * k, 0, 0))
 		# arms go against the legs, and bend as it speeds up
-		_turn("arm%s0" % side[0], Vector3(-sin(p) * lerpf(0.42, 0.75, run) * k + breath * 0.012, 0, out * (HANG - 0.05 * run + breath * 0.008)))
+		_turn("arm%s0" % side[0], Vector3(-sin(p) * lerpf(0.42, 0.75, run) * k + breath * 0.012, 0, out * (BODY[design.size].hang - 0.05 * run + breath * 0.008)))
 		_turn("arm%s1" % side[0], Vector3(0.14 + 0.22 * k + 1.15 * run - sin(p) * 0.16 * k, 0, out * 0.06))
 		_turn("arm%s2" % side[0], Vector3(0.05, 0, out * 0.05))
 	_stand(1.0 - smoothstep(0.0, 0.35, speed), breath)
@@ -240,6 +255,7 @@ func _stand(much: float, breath: float) -> void:
 	var s: Dictionary = STANCE[design.from]
 	var w := -1.0 if s.on == "L" else 1.0            # their left is -x
 	var tall := skeleton.get_bone_global_rest(_ix["head"]).origin.y / 1.47
+	var body: Dictionary = BODY[design.size]
 	_mix("hips", Vector3(-0.02, s.turn, w * s.roll), much)
 	_put("hips", skeleton.get_bone_pose_position(_ix["hips"]).lerp(skeleton.get_bone_rest(_ix["hips"]).origin + Vector3(w * s.hip, -0.016 + breath * 0.0012, 0), much) - skeleton.get_bone_rest(_ix["hips"]).origin)
 	_mix("spine", Vector3(0.02, -s.turn * 0.5, -w * s.roll * 1.15), much)
@@ -248,11 +264,12 @@ func _stand(much: float, breath: float) -> void:
 	var hips := skeleton.get_bone_global_pose(_ix["hips"])
 	for side: Array in [["L", -1.0], ["R", 1.0]]:
 		var f: Array = s[side[0]]
-		var ankle := Vector3(side[1] * f[0] * tall, skeleton.get_bone_global_rest(_ix["leg%s2" % side[0]]).origin.y, -f[1] * tall)
+		var ankle := Vector3(side[1] * (f[0] * tall + body.feet), skeleton.get_bone_global_rest(_ix["leg%s2" % side[0]]).origin.y, -f[1] * tall)
 		_reach("leg%s" % side[0], ankle, Vector3(side[1] * f[2], 0, -1), Basis(Vector3.UP, -side[1] * f[2]), much)
 		var h: Variant = s.get("hand" + side[0])
 		if h != null:
 			var at: Vector3 = h[0]
+			at += Vector3(body.out, 0, 0) if at.x > 0.1 else Vector3(0, body.up, body.front)       # on the side, or in front
 			var pole: Vector3 = h[1]
 			var turned: Vector3 = h[2]
 			_reach("arm%s" % side[0], hips * (Vector3(side[1] * at.x, at.y, -at.z) * tall), hips.basis * Vector3(side[1] * pole.x, pole.y, -pole.z), null, much)

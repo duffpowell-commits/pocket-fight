@@ -49,6 +49,9 @@ Then, about the four people (`FOUR` in `scripts/people/wardrobe.gd`): "Yes, that
 - **The player maker** (Duff, Dec 30, 2026: "There a way to add the customizable player?" "Yes, start it"): start from one of the four, then change parts
   and colors. Every part is cut for all four heads and builds, and every color comes from the lists in `wardrobe.gd`, so any mix stays in this look.
   A new part has to be checked on all four, front and back (`tools/people_mix.gd`).
+- **Body sizes** (Duff, Dec 30, 2026: "Yes, add body sizes"): slim, average, curvy, broad and heavy, each in five heights. The four are slim and medium.
+  A bigger body is its own shape, with its own belly, chest, hips, thighs and jaw, never a stretched copy. One field (`bigger` in the art branch's
+  `wardrobe.py`) moves skin and every layer of cloth together, so nothing pokes through; how each build holds its arms is `BODY` in `scripts/person.gd`.
 
 ## Places
 - Same ink and dots, fewer of them. Flat color patches with hand-cut edges, dots only where a patch goes dark.

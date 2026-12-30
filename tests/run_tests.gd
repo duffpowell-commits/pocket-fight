@@ -386,9 +386,9 @@ func test_player_maker_parts() -> void:
 				p.dress(d)
 				most = maxi(most, _tris(p))
 				var box := _whole(p)
-				check(p.design[k] == n and absf(box.position.y) < 0.03 and box.end.y < 2.05, "%s in %s %s stands from %.2f to %.2f m" % [who, k, n, box.position.y, box.end.y])
+				check(p.design[k] == n and p.design.size == "slim" and absf(box.position.y) < 0.03 and box.end.y < 2.05, "%s in %s %s stands from %.2f to %.2f m" % [who, k, n, box.position.y, box.end.y])
 				for slot: String in ["base", "top", "pants", "shoes"]:                    # cut for this body, not another one
-					check((p.parts[slot].get_meta("is") as String).ends_with(":%d" % W.FROM.find(who)), "%s's %s is cut for them: %s" % [who, slot, p.parts[slot].get_meta("is")])
+					check((p.parts[slot].get_meta("is") as String).ends_with(":%d:0" % W.FROM.find(who)), "%s's %s is cut for them: %s" % [who, slot, p.parts[slot].get_meta("is")])
 				for m: MeshInstance3D in p.parts.values():
 					var coat := m.get_surface_override_material(0) as ShaderMaterial
 					check(coat != null and coat.shader != null and m.skin != null, "%s's %s has a coat and bones" % [who, m.name])
@@ -408,6 +408,80 @@ func test_player_maker_parts() -> void:
 				check(W.color(W.start("bob"), "%s_%s" % [part, n], c) is Color, "%s %s's %s" % [part, n, c])
 
 
+## Body sizes (Duff, Dec 30 2026: "Yes, add body sizes"). Every build, at every height, in everything: the shirt stays outside the waistband, both
+## feet stay flat on the ground, and each build is wider than the slim one. The slim one at medium height is the four, untouched.
+func test_body_sizes() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	for who: String in W.FROM:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		check(p.design.size == "slim" and p.design.height == "medium", "%s is as approved" % who)
+		var slim := {}
+		var covered := {}
+		for size_: String in W.SIZES:
+			var d := W.start(who)
+			d.size = size_
+			for t: String in W.TOPS:
+				d.top = t
+				d.pants = W.PANTS.keys()[W.TOPS.keys().find(t)]
+				p.dress(d)
+				var under := _under_the_shirt(p)
+				if size_ == "slim":
+					covered[t] = under
+				else:                                            # whatever the shirt covers on the slim one, it covers here too
+					var out := 0
+					for v: int in covered[t]:
+						out += int(not v in under)
+					check((covered[t] as Array).size() > 20 and out == 0, "%s, %s: %d of %d points of the %s poke through the %s" % [who, size_, out, covered[t].size(), d.pants, t])
+			var wide: float = p.parts["base"].get_aabb().size.x
+			if slim.is_empty():
+				slim = {"wide": wide}
+			else:
+				check(wide > slim.wide + 0.01, "%s, %s is wider than slim: %.3f and %.3f m" % [who, size_, wide, slim.wide])
+			for h: String in W.HEIGHTS:
+				d.height = h
+				p.dress(d)
+				var k := p.skeleton
+				var off := 0.0
+				for i in 40:
+					p.pose(1.0 / 20.0)
+					for s: String in ["L", "R"]:
+						var foot: int = p._ix["leg%s2" % s]
+						off = maxf(off, absf(k.get_bone_global_pose(foot).origin.y - k.get_bone_global_rest(foot).origin.y))
+				var box := _whole(p)
+				check(off < 0.006 and absf(box.position.y) < 0.03 and box.end.y > 1.45 and box.end.y < 2.25, "%s, %s, %s: ankles %.1f mm off, %.2f to %.2f m" % [who, size_, h, off * 1000.0, box.position.y, box.end.y])
+		p.free()
+
+
+## Which points of the waistband have shirt outside them: straight out from the middle of the body, is there any shirt? Flat triangles on a round
+## belly cost a few millimeters, so a point has to be more than 4 mm out to count as poking through.
+func _under_the_shirt(p: Node3D) -> Array:
+	var a: Array = p.parts["top"].mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var bag := (load("res://assets/people/parts/%s.res" % p.parts["top"].get_meta("part")).cols as PackedStringArray).find("leather") / 255.0
+	var tris: Array[PackedVector3Array] = []
+	for i in range(0, ix.size(), 3):
+		if absf(a[Mesh.ARRAY_COLOR][ix[i]].r - bag) < 0.001:                    # a bag at the hip isn't a shirt
+			continue
+		var t := PackedVector3Array([at[ix[i]], at[ix[i + 1]], at[ix[i + 2]]])
+		if minf(t[0].y, minf(t[1].y, t[2].y)) < 0.97 and maxf(t[0].y, maxf(t[1].y, t[2].y)) > 0.88:
+			tris.append(t)
+	var out := []
+	var legs: PackedVector3Array = p.parts["pants"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for v in legs.size():
+		var q := legs[v]
+		if q.y > 0.925 and q.y < 0.965:                                         # above every hem
+			var way := Vector3(q.x, 0, q.z).normalized()
+			for t in tris:
+				if Geometry3D.ray_intersects_triangle(q - way * 0.004, way, t[0], t[1], t[2]) != null:
+					out.append(v)
+					break
+	return out
+
+
 func test_player_maker_saves() -> void:
 	const Person = preload("res://scripts/person.gd")
 	const W = preload("res://scripts/people/wardrobe.gd")
@@ -419,11 +493,11 @@ func test_player_maker_saves() -> void:
 		check(W.mine() == W.start(who), "an older save's %s is still them" % who)
 	s.values["person"] = "somebody_gone"
 	check(W.mine() == W.start("ponytail"), "a name nobody knows is the first one")
-	for bad: Variant in [null, 3, "bob", [], {"from": 4, "hair": "wings"}, {"from": "bob", "hair": 9, "top_color": "plaid", "freckles": "yes"}]:
+	for bad: Variant in [null, 3, "bob", [], {"from": 4, "hair": "wings", "size": "tiny", "height": 7}, {"from": "bob", "hair": 9, "top_color": "plaid", "freckles": "yes"}]:
 		var d := W.clean(bad)
 		check(d == W.start(d.from), "a broken person is one of the four: %s" % [bad])
 	var me := W.start("waves")
-	me.merge({"hair": "afro", "hair_color": "teal", "skin": "deep", "top": "jacket", "shoes": "boots", "glasses": "square"}, true)
+	me.merge({"hair": "afro", "hair_color": "teal", "skin": "deep", "top": "jacket", "shoes": "boots", "glasses": "square", "size": "heavy", "height": "tall"}, true)
 	W.keep(me)
 	check(W.mine() == me and s.get_value("person") == "waves", "who you made is saved, and an older game still finds waves")
 	var file := ConfigFile.new()                                                # and it's in the file, not just in memory
@@ -451,6 +525,7 @@ func test_player_maker_screen() -> void:
 		var w: Node = load("res://scenes/who.tscn").instantiate()
 		v.add_child(w)
 		w.set_process(false)
+		w.cam.make_current()
 		w._make(W.start("bob"))
 		for t: String in w.TABS:
 			w.tab = t
@@ -465,6 +540,19 @@ func test_player_maker_screen() -> void:
 			for n: String in ["Me", "Random", "Turn", "Back", "Tab" + t]:
 				var c: Control = w._root.find_child(n, true, false)
 				check(screen.encloses(c.get_global_rect()), "%s is all on the screen: %s of %s" % [n, c.get_global_rect(), screen])
+		for d: Dictionary in [{"from": "locs", "size": "heavy", "height": "tall", "hair": "afro"}, {"from": "bob", "size": "slim", "height": "short"}]:      # the biggest and the smallest, whole
+			w._make(d)
+			w.tab = "BODY"
+			w._show()
+			for k in 90:
+				w._process(1.0 / 30.0)
+			var who_: Node3D = w.people[w.picked]
+			var box: AABB = who_.global_transform * _whole(who_)
+			var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
+			for c in 8:
+				on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+			check(on.position.y > 0.0 and on.end.y < v.size.y and on.position.x > 0.0 and on.end.x < v.size.x - w.PANEL_WIDE, "%s all in the picture, beside the panel: %s" % [d, on])
+		w._make(W.start("bob"))
 		w.change("hair", "bun")
 		w.change("top_color", "plum")
 		check(w.people[2].parts["hair"].get_meta("part") == "hair_bun" and w.design.top_color == "plum", "a change is on them at once")

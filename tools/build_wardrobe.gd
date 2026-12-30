@@ -41,6 +41,9 @@ func _initialize() -> void:
 		for i in int(info.fits):
 			p.fits.append(_pts((get_.call("v%d" % i) as PackedByteArray).to_float32_array()))
 		p.normals = _pts((get_.call("n") as PackedByteArray).to_float32_array())
+		for i in int(info.get("sizes", 0)):
+			p.sizes.append(_pts((get_.call("m%d" % i) as PackedByteArray).to_float32_array()))
+			p.size_normals.append(_pts((get_.call("q%d" % i) as PackedByteArray).to_float32_array()))
 		p.uv = _uv((get_.call("uv") as PackedByteArray).to_float32_array())
 		if info.at.has("uv2"):
 			p.uv2 = _uv((get_.call("uv2") as PackedByteArray).to_float32_array())
@@ -66,6 +69,11 @@ func _initialize() -> void:
 			at.append(Vector3(-q[1], q[2], -q[0]))
 		b.at.append(at)
 		b.scale.append(w.scale)
+	for w: Array in j.moves:
+		var by := PackedVector3Array()
+		for q: Array in w:
+			by.append(Vector3(-q[1], q[2], -q[0]))
+		b.sizes.append(by)
 	var hl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src + "/hairlines.json"))
 	for k: String in hl:
 		b.hairlines[k] = PackedFloat32Array(hl[k])
