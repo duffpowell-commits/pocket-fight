@@ -26,11 +26,11 @@ func _ready() -> void:
 		people.append(p)
 	picked = Person.WHO.find(Person.picked())
 	people[picked].position.z = 0.55
-	cam.fov = 24.0
+	cam.fov = 28.0
 	cam.near = 0.05
 	cam.far = 120.0
 	add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.25, 5.6), Vector3(0, 0.90, 0))
+	cam.look_at_from_position(Vector3(0, 1.35, 5.6), Vector3(0, 1.02, 0))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_root = Control.new()
@@ -51,7 +51,7 @@ func _ready() -> void:
 		var b := Button.new()
 		b.name = "P%d" % i
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(205, 0)
+		b.custom_minimum_size = Vector2(180, 0)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.pressed.connect(pick.bind(i))
@@ -69,12 +69,10 @@ func _ready() -> void:
 	go.name = "Me"
 	go.anchor_left = 1.0
 	go.anchor_right = 1.0
-	go.anchor_top = 1.0
-	go.anchor_bottom = 1.0
 	go.offset_left = -270
 	go.offset_right = -24
-	go.offset_top = -100
-	go.offset_bottom = -16
+	go.offset_top = 14                       # up here it covers nobody
+	go.offset_bottom = 98
 	_root.add_child(go)
 
 
@@ -101,7 +99,7 @@ func _process(dt: float) -> void:
 		var d := to.z - p.position.z
 		p.speed = move_toward(p.speed, clampf(absf(d) * 4.0, 0.0, 1.1), dt * 6.0)
 		p.position.z += clampf(d, -p.speed * dt, p.speed * dt)
-		p.look = cam.global_position if i == picked else people[picked].global_position + Vector3(0, 1.5, 0)
+		p.look = cam.global_position + Vector3(0 if i == picked else signf(picked - i) * 0.9, 0, 0)       # every face stays readable: a glance at the one you picked, no more
 		p.pose(dt * signf(d) if absf(d) > 0.02 and d < 0.0 else dt)
 
 

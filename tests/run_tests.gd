@@ -238,6 +238,37 @@ func test_forest_life() -> void:
 	l.free()
 
 
+## WHO ARE YOU?: whoever is picked, all four faces are turned to you, and no button lies over anybody.
+func test_who_shows_every_face() -> void:
+	for wide: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1250, 540)]:
+		var v := SubViewport.new()
+		v.size = wide
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w.cam.make_current()
+		for i in 4:
+			w.picked = i
+			for k in 90:
+				w._process(1.0 / 30.0)
+			for n: int in 4:
+				var p: Node3D = w.people[n]
+				var way: Vector3 = p.global_basis * (p.skeleton.get_bone_global_pose(p._ix["head"]).basis * Vector3.FORWARD)
+				var to: Vector3 = w.cam.global_position - p.global_position
+				var off := rad_to_deg(Vector2(way.x, way.z).angle_to(Vector2(to.x, to.z)))
+				check(absf(off) < 25.0, "%s's face is %.0f degrees away from you when %d is picked" % [p.style, absf(off), i])
+				var box: AABB = p.global_transform * p.body.get_aabb()          # head to shoes, on the screen
+				var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
+				for c in 8:
+					on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+				check(Rect2(Vector2.ZERO, wide).encloses(on), "%s fits a %d wide screen: %s" % [p.style, wide.x, on])
+				var me: Control = w.find_child("Me", true, false)
+				var spot := Rect2(me.anchor_left * wide.x + me.offset_left, me.anchor_top * wide.y + me.offset_top, me.offset_right - me.offset_left, me.offset_bottom - me.offset_top)
+				check(not spot.intersects(on), "THIS IS ME covers %s on a %d wide screen: %s over %s" % [p.style, wide.x, spot, on])
+		v.free()
+
+
 ## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
 func test_people() -> void:
 	const Person = preload("res://scripts/person.gd")
