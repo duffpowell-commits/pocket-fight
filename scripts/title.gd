@@ -15,6 +15,9 @@ const NewPet = preload("res://scripts/new_pet.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 
+const ART := preload("res://assets/art/title_forest.webp")
+const LOGO := preload("res://assets/art/logo.png")
+
 var _ver_taps := 0
 
 
@@ -36,9 +39,12 @@ func _build() -> void:
 			remove_child(c)                # now, so the rebuilt parts keep their names
 			c.queue_free()
 	theme = UI.theme()
-	var bg := ColorRect.new()
-	bg.color = UI.BG
+	var bg := TextureRect.new()                # the Forest at the end of a day (tools/title_art.gd), the pet at the left, room for the buttons at the right
+	bg.texture = ART
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.modulate = Color(0.45, 0.45, 0.45) if UI.contrast() else Color.WHITE
 	add_child(bg)
 	move_child(bg, 0)
 	# Wide (Dec 22 2026): the name on the left, everything you can press on the right, two to a row.
@@ -47,11 +53,21 @@ func _build() -> void:
 	logo.anchor_right = 0.42
 	logo.anchor_bottom = 1.0
 	logo.offset_left = 32
-	logo.alignment = BoxContainer.ALIGNMENT_CENTER
+	logo.offset_top = 26
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(logo)
-	logo.add_child(UI.label(Config.game_title(), 52, UI.ACCENT))
-	logo.add_child(UI.label("One pet. Everything else out there.", 19, UI.DIM))
+	var name_ := TextureRect.new()
+	name_.name = "Name"
+	name_.texture = LOGO
+	name_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	name_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	name_.custom_minimum_size = Vector2(0, 96)
+	name_.tooltip_text = Config.game_title()
+	logo.add_child(name_)
+	var line := UI.label("One pet. Everything else out there.", 21)
+	line.add_theme_color_override("font_outline_color", UI.PAPER_INK)
+	line.add_theme_constant_override("outline_size", 7)
+	logo.add_child(line)
 	var note := ClearNote.new()
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_child(note)
@@ -73,7 +89,7 @@ func _build() -> void:
 	var woods := func(): get_node("/root/Loader").go("res://scenes/forest.tscn", MyPet.first())
 	var back := Forest.saved()
 	var first := has.is_empty() and not back
-	col.add_child(UI.button("MEET YOUR ANIMAL" if first else "BACK TO THE FOREST" if back else "THE FOREST", meet if first else woods, 88))
+	col.add_child(UI.main(UI.button("MEET YOUR ANIMAL" if first else "BACK TO THE FOREST" if back else "THE FOREST", meet if first else woods, 88)))
 	var grid := UI.columns()
 	col.add_child(grid)
 	grid.add_child(UI.button("FIGHT THE BOAR" if Brawl.saved_fight().is_empty() else "BACK TO THE BOAR", func(): get_node("/root/Loader").go("res://scenes/brawl.tscn", MyPet.first())))
@@ -83,6 +99,8 @@ func _build() -> void:
 	grid.add_child(UI.button("MORE", _more))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
 	ver.name = "Version"
+	ver.add_theme_color_override("font_outline_color", UI.PAPER_INK)
+	ver.add_theme_constant_override("outline_size", 6)
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
 	ver.anchor_right = 1.0

@@ -339,11 +339,12 @@ func _draw_bars() -> void:
 		var r := Rect2(x + i * (cw + 8.0), 62, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
 		var gone: bool = sim.boar.f.broken(part)
-		_bars.draw_rect(r, Color(0.08, 0.09, 0.13, 0.82))
+		_bars.draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 8)), UI.PAPER_INK)
+		_bars.draw_rect(r, UI.PANEL)
 		if not gone:
 			_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
-		_bars.draw_rect(r, UI.key("bad") if gone else Color(1, 1, 1, 0.35), false, 2.0)
-		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(1, 1, 1, 0.55) if gone else Color.WHITE, cw)
+		_bars.draw_rect(r, UI.key("bad") if gone else Color(UI.PAPER, 0.8), false, 1.5)
+		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(UI.INK, 0.6) if gone else UI.INK, cw)
 		if gone:
 			_bars.draw_line(r.position + Vector2(6, 15), r.position + Vector2(cw - 6, 15), Color(UI.key("bad"), 0.55), 3.0)
 		i += 1
@@ -353,9 +354,11 @@ func _draw_bars() -> void:
 
 
 func _bar(r: Rect2, k: float, c: Color, title: String) -> void:
-	_bars.draw_rect(r.grow(3), Color(0.05, 0.06, 0.09, 0.85))
+	_bars.draw_rect(Rect2(r.position - Vector2(5, 4), r.size + Vector2(10, 11)), UI.PAPER_INK)      # inked, heavier underneath
+	_bars.draw_rect(r.grow(1.5), UI.PAPER)
+	_bars.draw_rect(r, UI.PANEL)
 	_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), c)
-	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 20, Color.WHITE, r.size.x)
+	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 22, UI.INK, r.size.x)
 
 
 ## An empty bar means down, and nothing else does: the last sliver of health still shows.
@@ -364,10 +367,10 @@ static func bar_width(k: float, full: float) -> float:
 
 
 func _word(on: Control, text: String, at: Vector2, base: int, c: Color, room: float) -> void:
-	var font := ThemeDB.fallback_font
+	var font := UI.word_font()
 	var s := UI.fit_size(text, mini(UI.font_size(base), base + 5), Vector2(room - 4.0, 40))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-	on.draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(0, 0, 0, 0.8))
+	on.draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 6, Color(UI.PAPER_INK, 0.95))
 	on.draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, c)
 
 

@@ -134,17 +134,19 @@ func _button(m: String) -> void:
 			wait = clampf(sim.dodge_ready / maxf(sim.t.dodge_time + sim.t.dodge_wait, 0.01), 0.0, 1.0)
 		else:
 			wait = clampf(f.wait.get(m, 0.0) / maxf(sim.t.n("pet", m, "wait"), 0.01), 0.0, 1.0)
-	var fill := Color(0.10, 0.12, 0.17, 0.80)
+	var fill := Color(UI.PANEL, 0.84)
 	if _lit.has(m):
 		fill = Color(UI.ACCENT.darkened(0.35), 0.95)
+	draw_circle(p + Vector2(1.0, 3.0), r + 3.5, UI.PAPER_INK, true, -1.0, true)      # the pen, heavier underneath
+	draw_circle(p, r + 1.5, UI.PAPER_INK, true, -1.0, true)
 	draw_circle(p, r, fill, true, -1.0, true)
 	if wait > 0.0 and not gone:                              # it fills back up while it gets ready
 		var pts := PackedVector2Array([p])
 		for i in 25:
 			pts.append(p + Vector2.UP.rotated(TAU * wait * i / 24.0) * r)
 		draw_colored_polygon(pts, Color(0, 0, 0, 0.55))
-	var ink := Color(1, 1, 1, 0.45) if gone or wait > 0.0 else Color.WHITE
-	draw_arc(p, r, 0, TAU, 48, Color(1, 1, 1, 0.25), 3.0, true)
+	var ink := Color(1, 1, 1, 0.45) if gone or wait > 0.0 else UI.INK
+	draw_arc(p, r, 0, TAU, 48, Color(UI.PAPER, 0.35), 3.0, true)
 	if f != null and part != "" and not gone:                # the rim is the health of the part this move needs
 		var k: float = f.parts[part] / f.part_max
 		draw_arc(p, r, -PI / 2, -PI / 2 + TAU * k, 48, UI.key("good") if k > 0.5 else UI.key("warn"), 5.0, true)
@@ -157,14 +159,14 @@ func _button(m: String) -> void:
 		_word(words, p + Vector2(0, 0), 17, ink, r * 1.9)
 		_word("%s hurt" % Rules.WORDS[part].to_lower(), p + Vector2(0, 18), 14, UI.key("bad").lightened(0.35), r * 1.9)
 		return
-	_word(words, p + Vector2(0, 2 if HITS.has(m) else 8), 24 if m == "bite" else 18, ink, r * 1.9)
+	_word(words, p + Vector2(0, 2 if HITS.has(m) else 8), 27 if m == "bite" else 21, ink, r * 1.9)
 	if HITS.has(m):
-		_word(HITS[m], p + Vector2(0, 19), 14, Color(ink, ink.a * 0.8), r * 1.9)
+		_word(HITS[m], p + Vector2(0, 20), 16, Color(ink, ink.a * 0.8), r * 1.9)
 
 
 func _word(text: String, at: Vector2, base: int, c: Color, room: float) -> void:
-	var font := ThemeDB.fallback_font
+	var font := UI.word_font()
 	var s := UI.fit_size(text, UI.font_size(base), Vector2(room - 8.0, 60))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-	draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(0, 0, 0, c.a * 0.7))
+	draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(UI.PAPER_INK, c.a * 0.8))
 	draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, c)

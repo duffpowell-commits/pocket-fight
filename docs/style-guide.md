@@ -50,7 +50,11 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 - Detail steps down for slow phones: FULL, MEDIUM (no dots), LOW (no outline either). A fight steps down by itself under 45 FPS.
 
 ## Buttons, bars and words: colours
-- Background `#12161f`, panels `#1d2433`, ink `#e9e4d8`, dim `#9aa3b5`, accent `#e8a33d` (scripts/ui.gd).
+- The same hand as the animals: **buttons are paper** (`#F3E2BD`, ink words), cut unevenly, the pen heavier underneath, tattoo dots in the
+  bottom corner. **Panels are ink** (`#292029`) with a gold seam at the top left. The one button a screen is for is orange (`UI.main`).
+- `scripts/ink_box.gd` draws them, as one piece each, so they're sharp at any size. High contrast turns it all into black, white and plain lines.
+- Words on buttons and big headings: Londrina Solid (OFL, `assets/fonts/londrina`). Everything you read at length stays in the plain font.
+- Title: the first pet at camp, rendered from the game (`tools/title_art.gd`), and the name joined with gold (`tools/make_logo.py`).
 - Gameplay meaning always goes through `UI.key("good"|"bad"|"info"|"warn")`; colorblind mode swaps
   to Okabe-Ito. Never let colour be the only cue: add a shape, icon or position difference.
 

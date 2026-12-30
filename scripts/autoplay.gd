@@ -746,6 +746,7 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	lg.queue_free()
 	# 5. The hero reads against the floor, in normal light and in the dark.
 	_place(hero, Vector3(-2, 0.05, 0.5), 0.0)
+	ct.ui.visible = false                   # a paper button beside the hero is brighter than the floor under it
 	await _physics(20)
 	await RenderingServer.frame_post_draw
 	var c1: float = _contrast(get_viewport().get_texture().get_image(), cam, hero)
@@ -753,6 +754,7 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	await _frames(3)
 	await RenderingServer.frame_post_draw
 	var c2: float = _contrast(get_viewport().get_texture().get_image(), cam, hero)
+	ct.ui.visible = true
 	await _shot("std_dark")
 	ct.sun.light_energy = 1.2
 	_check(c1 >= 2.0 and c2 >= 2.0, "READ PASS (hero vs floor contrast %.1f lit, %.1f dark)" % [c1, c2])

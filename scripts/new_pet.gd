@@ -203,11 +203,11 @@ var _slot := 0
 
 static func _screen(v: Vector3) -> Color: return Recipe.Maker.screen(v)
 func _paint(b: Button, c: Color, on: bool) -> void:
-	var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(12); sb.set_border_width_all(5 if on else 2); sb.border_color = Color.WHITE if on else Color(0, 0, 0, 0.45); sb.set_content_margin_all(2)
+	var sb := UI.swatch(c, on)
 	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, sb)
 	for st in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(st, Color.BLACK if c.get_luminance() > 0.42 else Color.WHITE)
 func _strip(c: Array) -> StyleBoxTexture: # three colors side by side at the right end of a button
-	var im := Image.create(320, 64, false, Image.FORMAT_RGBA8); im.fill(UI.PANEL.lightened(0.10))
+	var im := Image.create(320, 64, false, Image.FORMAT_RGBA8); im.fill(UI.PANEL.lightened(0.10) if UI.contrast() else UI.PAPER)
 	for i in 3: im.fill_rect(Rect2i(212 + i * 32, 14, 32, 36), _screen(c[i]))
 	var sb := StyleBoxTexture.new(); sb.texture = ImageTexture.create_from_image(im); sb.content_margin_left = 22; return sb
 
@@ -220,7 +220,7 @@ func colors() -> void:
 	var mine: Array = pet.colors.get(_whose, []); var bar := UI.columns(4, false); bar.add_theme_constant_override("h_separation", 8); bar.add_theme_constant_override("v_separation", 8); var v := _list(); v.add_child(bar)
 	for t: String in can:
 		var b := UI.button(WHOSE[t] + (" •" if pet.colors.has(t) else ""), func(): _whose = t; colors()); b.name = "W_" + t; b.add_theme_font_size_override("font_size", UI.font_size(17)); b.clip_text = true
-		if t == _whose: b.add_theme_color_override("font_color", UI.ACCENT)
+		if t == _whose: b.add_theme_color_override("font_color", UI.ACCENT if UI.contrast() else UI.PAPER_ACCENT)
 		bar.add_child(b)
 	if _whose != "eyes":
 		var three := UI.columns(3, false); three.add_theme_constant_override("h_separation", 8); v.add_child(three)
@@ -256,7 +256,7 @@ func _picker() -> void:
 			var b := UI.button(groups[g], func(): _group = g; _picker(), 52); b.name = "G_" + g; b.add_theme_font_size_override("font_size", UI.font_size(18)); b.disabled = g == _group; bar.add_child(b)
 	var v := _list(); var grid := UI.columns(3); v.add_child(grid); var put := func(t: String, k: String, off: bool, on: bool) -> void:
 		var b := UI.button(t, func(): _change(Recipe.swap(pet, int(_pick), k) if slot else Recipe.give(pet, _pick, k))); b.name = "K_" + k; b.disabled = off; b.add_theme_font_size_override("font_size", UI.font_size(18))
-		if on: b.add_theme_color_override("font_color", UI.ACCENT)
+		if on: b.add_theme_color_override("font_color", UI.ACCENT if UI.contrast() else UI.PAPER_ACCENT)
 		grid.add_child(b)
 	if slot and now != null and pet.names.size() > Recipe.MIN: put.call("TAKE IT OUT", "", false, false)
 	if not slot and _pick in Recipe.OFF: put.call(Recipe.label(_pick, null), "", now == null, now == null)
