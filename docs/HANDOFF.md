@@ -57,6 +57,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-30 Claude: Vig's play of build 59: upright, a pounce threw the snake's tail off the screen. `_hold_on_screen()` in `brawl.gd` has the last
+  word after `_room_for()`: nose to tail, as it is that moment, stays in the picture. Test: `test_long_pet_stays_on_screen_in_every_blow`.
 - 2026-12-29 Claude: the Forest on build 53 (GPT's join of the saved Forest branch), plus what its review found: how a fight ended is saved the
   moment it ends (a loss is the morning after), so closing the app can't bring the fight back or count it twice; a save from a newer version is
   put aside, not written over. Also: a pet landing on the boar slides off it. It used to jump up to 1.7 m away for one frame and back.

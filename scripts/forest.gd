@@ -218,6 +218,8 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+	if m > 0.0:
+		_hold_on_screen()
 
 
 ## How far the camera can stand back before a trunk is in the way.

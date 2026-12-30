@@ -582,6 +582,34 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * _dist + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
+	if dt > 0.0:                    # not for a cut: the body still stands as the last fight left it
+		_hold_on_screen()
+
+
+## The last word in a blow: _room_for() frames the pet as it stands, and a pounce throws a tail about faster than the camera follows (Vig, build 59).
+## Nose to tail as it is this moment stays on the screen: the camera slides over, and back only when that isn't enough. Nothing to do, nothing moves.
+func _hold_on_screen() -> void:
+	var see := get_viewport().get_visible_rect().size
+	var ey := tan(deg_to_rad(cam.fov * 0.5)) * 0.95           # the edges as slopes from the lens, less the thickness of a tail
+	var ex := ey * see.x / maxf(see.y, 1.0)
+	var lo := Vector2(-INF, -INF)
+	var hi := Vector2(INF, INF)
+	var eye := cam.get_camera_transform().affine_inverse()
+	var k: Skeleton3D = sim.pet.b.skeleton
+	var last := Vector3.ZERO
+	for i in k.get_bone_count():
+		var bone := k.get_bone_name(i)
+		if not (bone in ["hips", "mid", "chest", "neck1", "neck2", "head"] or bone.begins_with("tail")):
+			continue
+		var at := eye * (k.global_transform * k.get_bone_global_pose(i).origin)
+		for q: Vector3 in ([at, at * 3.0 - last * 2.0] if bone.begins_with("tail") and bone != "tail0" else [at]):      # a tail goes on past its last joint
+			lo = lo.max(Vector2(q.x + ex * q.z, q.y + ey * q.z))
+			hi = hi.min(Vector2(q.x - ex * q.z, q.y - ey * q.z))
+		last = at
+	var back := maxf(0.0, maxf((lo.x - hi.x) / (2.0 * ex), (lo.y - hi.y) / (2.0 * ey)))
+	var over := clampf(0.0, lo.x - ex * back, maxf(hi.x + ex * back, lo.x - ex * back))
+	var up := clampf(0.0, lo.y - ey * back, maxf(hi.y + ey * back, lo.y - ey * back))
+	cam.global_position += cam.global_basis * Vector3(over, up, back)
 
 
 ## How long this pet is, from the bones it stands on: nose to where it stands, and back to the tip of the tail.
