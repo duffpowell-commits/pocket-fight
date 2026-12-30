@@ -31,6 +31,16 @@ python3 render/render.py /tmp/locs /tmp/shots   # six pictures and all.jpg, seco
 
 For the game's own files, `bake.py` also writes `pet.bin` and `pet.json`, which `tools/build_pet.gd` turns into a `pet.res`.
 
+## The people in the game now: `source/clean.py` (Dec 30, 2026)
+Duff asked for them "as streamlined as animo but with out art style applied", with jaws that show and no polygons.
+`python3 source/clean.py locs /tmp/out` makes the whole person in about a minute, and the game's `tools/build_pet.gd` turns it into `pet.res`.
+- `Head` slices the head from chin to crown. `at()` holds the nose, lips, brow and chin. The neck is a separate piece, so the outline draws the jaw.
+- `face()` draws eyes, brows, nose and mouth flat, on a card seen from the front.
+- `HAIR` is one function a person, built from a scalp and big locks. `C` holds everyone's colors, builds and eye shapes.
+- Clothes come from `wear.py` and `full.py`, without folds and slimmer.
+- Check it in the game from the front, three-quarters, the side and the back before anything else.
+Everything below made the first version.
+
 ## Whole people for the game
 `python3 source/full.py locs /tmp/out` bakes the same person from head to shoes: hem, trousers, shoes, hands, a bag for her, 19 bones and weights,
 25,000 to 28,000 triangles. The game's `tools/build_pet.gd -- --src=/tmp/out --out=res://assets/people/locs` turns that into `pet.res`, and the

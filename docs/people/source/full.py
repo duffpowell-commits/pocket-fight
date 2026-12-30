@@ -3,6 +3,7 @@ The head, hair and top are the ones bake.py makes (same shapes, same paint). Thi
 a little out so they can swing, and writes pet.bin / pet.json with bones and weights for the game's tools/build_pet.gd."""
 import os,sys,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, tempfile, bake as BK, wear as W, people as B, who; from people import V3,ss,nrm
+CUFF=1.                                                             # clean.py's slimmer sleeves take slimmer cuffs
 OUTWARD=.075                                                       # how far the elbows and wrists stand off, metres
 HIP,KNEE,ANKLE=.850,.470,.085
 LEG=lambda y,ky: [V3(-.004,y*.078*ky**.5,HIP),V3(.012,y*.088*ky**.5,KNEE),V3(-.014,y*.094*ky**.5,ANKLE)]
@@ -42,7 +43,7 @@ def dress(cfg,*a):
         for i,o in enumerate((.0255,.0088,-.0080,-.0240)): r=w+d*.072+fr*o; l=(.052,.060,.056,.044)[i]; c=-sd*(.006+.003*i); h.tube('f',[r,r+d*l*.5+c*.6,r+d*l*.95+c*2.2],[.0088,.0082,.0064],[.0088,.0082,.0064],k=.004)
         h.tube('f',[w+d*.018+fr*.018,w+d*.046+fr*.041-sd*.004,w+d*.074+fr*.046-sd*.010],[.0115,.0102,.0078],[.0115,.0102,.0078],k=.008)
     cf=add('hemcuffs','rib' if key!='bob' else 'flat',{'ponytail':'1f4d57','locs':'efe0c2','bob':'8a3540','waves':'2a3a30'}[key],0,360,.0042)
-    for y in (1,-1): S0,S1,El,Wr,ap=W.armline(y,ky); d=nrm(Wr-El); r=(.0465 if key=='ponytail' else .0495); cf.tube('c',[Wr-d*.016,Wr+d*.034],[r,r*.93],[r,r*.93],k=.004)
+    for y in (1,-1): S0,S1,El,Wr,ap=W.armline(y,ky); d=nrm(Wr-El); r=(.0465 if key=='ponytail' else .0495)*CUFF; cf.tube('c',[Wr-d*.016,Wr+d*.034],[r,r*.93],[r,r*.93],k=.004)
     if key in('locs','waves'): r_=add('hem','rib',a[-1]['rib'],0,500,.0045); g=.0245; r_.tube('t',[(-.006,0,.905),(-.006,0,.872)],[(.129+g)*ky]*2,[(.104+g)*kx]*2,k=.004); r_.ell((0,0,.858-3.),(3.,3.,3.),k=.004,op=-1)
     if L.get('bag'):
         g=add('bag','leather',L['bag'],0,620,.0050,fine=.004); g.ell((-.004,.176,.900),(.086,.030,.066),k=.012); g.tube('flap',[(-.004,.170,.962),(-.004,.205,.945),(-.004,.210,.888)],[.084,.086,.078],[.009,.008,.007],lat=(1,0,0),k=.006); bk=add('buckle','flat','e3b24a',0,80,.0030); bk.tube('b',[(-.014,.2175,.892),(.006,.2175,.892)],[.0085]*2,[.0040]*2,lat=(0,0,1),k=.001,n=8)
