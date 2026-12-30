@@ -6,6 +6,7 @@ extends Node3D
 const Look = preload("res://scripts/look.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
 const PetData = preload("res://scripts/pet_data.gd")
+const COAT := preload("res://shaders/person.gdshader")
 const WHO := ["ponytail", "locs", "bob", "waves"]
 const HANG := 0.30               # they were sculpted with their arms a little out: this lets them hang
 
@@ -65,17 +66,21 @@ func dress(which: String) -> void:
 	pose(0.0)
 
 
-## 0 LOW, 1 MEDIUM, 2 FULL, like the animals.
+## 0 LOW, 1 MEDIUM, 2 FULL, like the animals. Their own shader: the same two tones, dots and pen, but smooth and clean.
 func set_detail(n: int) -> void:
 	detail = n
-	Look.dress(body, [], "res://assets/people/" + style, 1.0, n)
-	for i in body.get_surface_override_material_count():
-		var m := body.get_surface_override_material(i) as ShaderMaterial
-		if body.mesh.surface_get_name(i) == "head":   # dots along a jaw read as stubble
-			m.set_shader_parameter("detail", mini(n, 1))
-		if m.next_pass != null:                       # no ink round the eyes and beside the nose
-			(m.next_pass as ShaderMaterial).set_shader_parameter("by_color", true)
-			(m.next_pass as ShaderMaterial).set_shader_parameter("width", 0.0040)
+	for i in body.mesh.get_surface_count():
+		var head: bool = body.mesh.surface_get_name(i) == "head"
+		var m := ShaderMaterial.new()
+		m.shader = COAT
+		m.set_shader_parameter("color_tex", load("res://assets/people/%s/pet_%d_color.png" % [style, int(head)]))
+		m.set_shader_parameter("detail", n)
+		m.set_shader_parameter("dots", 0.0 if head else 1.0)
+		m.set_shader_parameter("cast", 0.0)
+		if n > 0:
+			m.next_pass = Look.line(0.0040)
+			(m.next_pass as ShaderMaterial).set_shader_parameter("by_color", true)     # thin round the eyes, nose and mouth
+		body.set_surface_override_material(i, m)
 
 
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
@@ -112,9 +117,10 @@ func pose(dt: float) -> void:
 	var breath := sin(_t * 1.7)
 	# the hips rise over each planted foot, shift onto it, and turn with the stride; the chest turns the other way
 	var bob := -cos(w * 2.0) * lerpf(0.016, 0.045, run) * k
-	_put("hips", Vector3(sin(w) * 0.018 * k * (1.0 - run), bob - 0.012 * k - 0.030 * run, 0))
-	_turn("hips", Vector3(-0.03 * k - 0.12 * run, sin(w) * 0.10 * k, sin(w) * 0.035 * k))
-	_turn("spine", Vector3(-0.02 * k - 0.05 * run, -sin(w) * 0.09 * k, -sin(w) * 0.025 * k))
+	var still := 1.0 - k
+	_put("hips", Vector3(sin(w) * 0.018 * k * (1.0 - run) - 0.010 * still, bob - 0.012 * k - 0.030 * run, 0))
+	_turn("hips", Vector3(-0.03 * k - 0.12 * run, sin(w) * 0.10 * k, sin(w) * 0.035 * k + 0.022 * still))
+	_turn("spine", Vector3(-0.02 * k - 0.05 * run, -sin(w) * 0.09 * k, -sin(w) * 0.025 * k - 0.030 * still))
 	_turn("chest", Vector3(breath * 0.010 - 0.02 * run, -sin(w) * 0.12 * k, sin(_t * 0.6) * 0.008 * (1.0 - k)))
 	for side: Array in [["L", 0.0, 1.0], ["R", PI, -1.0]]:
 		var p: float = w + side[1]
@@ -122,8 +128,10 @@ func pose(dt: float) -> void:
 		# a leg swings ahead with the knee bent, lands almost straight, and goes back carrying the weight
 		var swing := sin(p) * lerpf(0.42, 0.85, run) * k
 		var lift := maxf(0.0, cos(p))                       # on its way forward
-		_turn("leg%s0" % side[0], Vector3(swing + 0.06 * k + lift * 0.22 * k * (1.0 + run), 0, out * 0.02))
-		var knee := (0.12 + lift * lerpf(0.85, 1.55, run)) * k + 0.02
+		# standing still, the weight rests on the left leg and the other knee is loose, feet a little apart and turned out
+		var easy := (1.0 - k) * (0.16 if out < 0.0 else 0.0)
+		_turn("leg%s0" % side[0], Vector3(swing + 0.06 * k + lift * 0.22 * k * (1.0 + run) + easy * 0.9, out * -0.16 * (1.0 - k), out * lerpf(-0.050, 0.02, k)))
+		var knee := (0.12 + lift * lerpf(0.85, 1.55, run)) * k + 0.02 + easy * 1.7
 		_turn("leg%s1" % side[0], Vector3(-knee, 0, 0))
 		_turn("leg%s2" % side[0], Vector3(clampf(knee - swing - 0.10 * k, -0.5, 0.6) * 0.75 * k - maxf(0.0, -sin(p)) * maxf(0.0, -cos(p)) * 0.5 * k, 0, 0))
 		# arms go against the legs, and bend as it speeds up

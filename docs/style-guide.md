@@ -33,6 +33,17 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
   the colors on the pet screen. The boar is one wild animal and keeps its own.
 - Field: #9BAA61, #778F52, #526942, with ink-rooted grass.
 
+## People
+Duff, Dec 30, 2026: "jaws arent displaying correctly and they look to polygonal...I view the players looking as streamlined as animo but with out art style applied".
+- **Shapes like clean anime, drawn in our look.** Smooth heads, big rounded locks of hair, slim clothes without wrinkles. They're grown-ups: about
+  seven heads tall, with their own jaws, noses and builds.
+- **The jaw always shows:** the head is a shape of its own over a slim neck, so the pen line runs under it from every side, and the throat below it is
+  one flat shade.
+- **Faces are drawn, not modeled:** ink lashes, a two-tone iris, one light, thin brows, one mouth line. The pen goes thin round them.
+- One clean shadow from the light. Shadows of hair, leaves and other things never land on them.
+- Tattoo dots only on clothes, where the shade starts. Never on a face: there they read as stubble.
+- Gold for small things: the hair tie, hoops, a zip.
+
 ## Places
 - Same ink and dots, fewer of them. Flat color patches with hand-cut edges, dots only where a patch goes dark.
 - Plants, rocks and water get the outline and brush lines. The animals are always the brightest, busiest thing on screen.
@@ -44,7 +55,7 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 
 ## In the code
 - `scripts/look.gd` dresses every animal (`Look.dress`) and every thing in the place (`Look.thing`). Nothing else picks a material.
-- `shaders/pet_look.gdshader` body and wings, `pet_line` the outline, `pet_eye`, `thing`, `meadow`, `grass_tuft`.
+- `shaders/person.gdshader` the people. `shaders/pet_look.gdshader` body and wings, `pet_line` the outline, `pet_eye`, `thing`, `meadow`, `grass_tuft`.
 - An animal's folder holds `pet.res`, `pet_0/1_color`, `pet_0/1_ink`, `pet_0/1_ink2`, `look.json` and its wings. The ink sheets are baked
   outside the game with the animal. All of an animal's sheets together stay under two 2048 sheets' worth.
 - Detail steps down for slow phones: FULL, MEDIUM (no dots), LOW (no outline either). A fight steps down by itself under 45 FPS.

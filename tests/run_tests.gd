@@ -295,6 +295,31 @@ func test_people() -> void:
 	check(Person.picked() in Person.WHO, "somebody is always picked")
 
 
+## A jaw you can see (Duff, Dec 30 2026: "jaws arent displaying correctly"): the head is its own shape, and its chin stands well clear of the
+## throat, so the ink line runs under it. And no shadow of hair or leaves makes patches on a face.
+func test_people_have_a_jaw() -> void:
+	const Person = preload("res://scripts/person.gd")
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		var points := {}
+		for i in p.body.mesh.get_surface_count():
+			points[p.body.mesh.surface_get_name(i)] = p.body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var chin := Vector3(0, 9, 0)                      # the lowest point of the front of the head, in the middle
+		for v: Vector3 in points["head"]:
+			if absf(v.x) < 0.006 and v.z < -0.05 and v.y < chin.y:
+				chin = v
+		var throat := 0.0
+		for v: Vector3 in points["body"]:
+			if absf(v.y - chin.y) < 0.02 and absf(v.x) < 0.03:
+				throat = minf(throat, v.z)
+		check(throat - chin.z > 0.02 and chin.y > 1.3, "%s's chin stands %.0f mm in front of the throat, %.2f m up" % [who, (throat - chin.z) * 1000.0, chin.y])
+		for i in p.body.get_surface_override_material_count():
+			check((p.body.get_surface_override_material(i) as ShaderMaterial).get_shader_parameter("cast") == 0.0, "%s keeps clean of patchy shadows" % who)
+		p.free()
+
+
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
 func test_pets_fit_a_phone() -> void: MadePets.pets_fit_a_phone(check)
 func test_made_pets_stay_above_ground() -> void: MadePets.made_pets_stay_above_ground(check, self)
