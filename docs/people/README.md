@@ -31,6 +31,11 @@ python3 render/render.py /tmp/locs /tmp/shots   # six pictures and all.jpg, seco
 
 For the game's own files, `bake.py` also writes `pet.bin` and `pet.json`, which `tools/build_pet.gd` turns into a `pet.res`.
 
+## Whole people for the game
+`python3 source/full.py locs /tmp/out` bakes the same person from head to shoes: hem, trousers, shoes, hands, a bag for her, 19 bones and weights,
+25,000 to 28,000 triangles. The game's `tools/build_pet.gd -- --src=/tmp/out --out=res://assets/people/locs` turns that into `pet.res`, and the
+sheets go beside it at 1024. `scripts/person.gd` does the walking. Points 3 and 4 under "Still wrong" are fixed this way (Dec 29, 2026).
+
 ## Change or add a person
 One entry in `source/who.py`.
 - **Bones** (`folk.py`): `mix` runs from the MakeHuman woman (0) to the man (1). Both heads share the same points, so any mix keeps clean lids and lips. `F` and `X` then set eyes, nose, lips, cheeks, jaw, chin and face length.
