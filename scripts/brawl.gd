@@ -49,6 +49,7 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
+var _body := PackedVector3Array()      # the pet, bone by bone, this frame
 var _trauma := 0.0
 var _up := 0.0                     # how high the pet is, as the camera has caught it
 var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
@@ -107,6 +108,8 @@ func _ready() -> void:
 	_build_hud()
 	get_viewport().size_changed.connect(_turned)
 	get_node("/root/Settings").changed.connect(func(k: String):
+		if not is_inside_tree():
+			return
 		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
 			_build_hud()
 		if k == "tier":
@@ -347,6 +350,8 @@ func _fit_hud() -> void:
 
 
 func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_turned):      # turning the phone as you leave would lay out a screen that's gone
+		get_viewport().size_changed.disconnect(_turned)
 	if get_viewport() is Window:
 		get_viewport().oversampling_override = 0.0
 
@@ -569,6 +574,11 @@ func _camera(k: float, dt: float) -> void:
 	_shoved = _shoved.lerp(Vector3.ZERO, 1.0 - exp(-8.0 * dt))
 	jig += _shoved
 	cam.fov = _lens(cam_fov) * (1.0 - 0.16 * _punch)        # it leans in on a heavy blow
+	if k < 1.0:              # a cut goes straight to the place it settles in
+		_body = _bones()
+		var hold := _hold(_focus, _yaw, cam_high, cam.fov, _dist)
+		_focus += hold[1]
+		_dist = hold[0]
 	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * _dist + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
@@ -589,6 +599,51 @@ func _measure() -> void:
 
 func _end(tail: bool) -> Vector3:
 	return sim.pet.at + sim.pet.fwd() * (-_behind if tail else _ahead) + Vector3(0, 0.3, 0)
+
+
+## Where every bone of the pet is right now, in the middle of whatever it's doing.
+func _bones() -> PackedVector3Array:
+	var k: Skeleton3D = sim.pet.b.skeleton
+	var out := PackedVector3Array()
+	for i in k.get_bone_count():
+		out.append(k.global_transform * k.get_bone_global_pose(i).origin)
+	return out
+
+
+## The camera eases after the pet, and a leap or a dodge is quicker than that (Vig, Dec 30 2026: a tail cut off for a moment in some attacks). It
+## never falls further behind than this: the whole pet stays on the screen, under the health at the top. Does nothing while it fits, so standing and
+## walking are framed as they were. Gives how far back to stand and how far to slide what it looks at.
+func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float) -> Array:
+	var see := get_viewport().get_visible_rect().size
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var out := Vector3(sin(yaw) * cos(high), sin(high), cos(yaw) * cos(high))
+	var up := out.cross(right)
+	var tall := tan(deg_to_rad(fov * 0.5))
+	var top := 1.0 - 2.0 * (_boar_box().end.y + 8.0) * _hud_k / maxf(see.y, 1.0)
+	var need := dist
+	var thumbs := 0.95 if upright() else 1.0 - 2.0 * 275.0 / maxf(see.x, 1.0)      # where the buttons start
+	var sides := [[right, tall * see.x / maxf(see.y, 1.0), thumbs if pad.left else 0.95, 0.95 if pad.left else thumbs, 0.0], [up, tall, 0.95, top, cam.v_offset]]      # which way, how much is seen, how much of each half is free
+	for s: Array in sides:
+		var hi := -INF
+		var lo := -INF
+		for p in _body:
+			var a: float = (p - focus).dot(s[0])
+			var b: float = (p - focus).dot(out) * s[1]
+			hi = maxf(hi, a + b * s[3])
+			lo = maxf(lo, -a + b * s[2])
+		need = maxf(need, (hi + lo) / (s[1] * (s[2] + s[3])))
+	need = minf(need, dist + 3.0)
+	var slide := Vector3.ZERO
+	for s: Array in sides:
+		var from := -INF
+		var to := INF
+		for p in _body:
+			var a: float = (p - focus).dot(s[0]) - s[4]
+			var far: float = (need - (p - focus).dot(out)) * s[1]
+			from = maxf(from, a - far * s[3])
+			to = minf(to, a + far * s[2])
+		slide += (s[0] as Vector3) * (clampf(0.0, from, to) if from <= to else (from + to) * 0.5)
+	return [need, slide]
 
 
 ## An upright screen sees very little to the sides, so it gets a wider lens.

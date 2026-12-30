@@ -2155,6 +2155,114 @@ func test_long_pets_stay_in_the_picture() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## Vig, Dec 30 2026: the tail was cut off for a moment, and the head went behind the health, in some attacks. Every frame of every move, and of being
+## thrown and bowled over, from four sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
+func test_a_leap_stays_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_leap.json"
+	var r := Recipe.fresh(["snake", "octopus", "cat"], "snake", "snake")
+	r.name = "Leap"
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		for move: String in ["bite", "strike", "pounce", "dive", "dodge", "tossed", "bowled"]:
+			var off := 0
+			var hidden := 0
+			var boar := 0
+			var far := 0.0
+			for side in 4:
+				g.sim.reset()
+				g._begin()
+				var pet: Variant = g.sim.pet
+				pet.face = side * PI * 0.5
+				g.sim.boar.at = pet.at + pet.fwd() * 2.8
+				g.sim.boar.face = pet.face + (PI if side % 2 else 1.9)
+				g.sim.boar_mood = "fight"
+				for i in 80:
+					g.sim._pause = 99.0
+					g._process(1.0 / 60.0)
+				if move in ["tossed", "bowled"]:
+					g.sim._knock(pet, move, -g.sim.boar.fwd().rotated(Vector3.UP, side * 0.9))
+				else:
+					g.press(move)
+				var k: Skeleton3D = pet.b.skeleton
+				var bars: Rect2 = g._boar_box()
+				for i in 60:
+					g.sim._pause = 99.0
+					g._process(1.0 / 60.0)
+					var out := 0.0
+					var under := false
+					for j in k.get_bone_count():
+						var at: Vector3 = k.global_transform * k.get_bone_global_pose(j).origin
+						var q: Vector2 = g.cam.unproject_position(at)
+						out = maxf(out, maxf(maxf(-q.x, q.x - see.x), maxf(-q.y, q.y - see.y)) if not g.cam.is_position_behind(at) else 999.0)
+						under = under or bars.has_point(q / g._hud_k)
+					off += int(out > 0.0)
+					far = maxf(far, out)
+					hidden += int(under)
+					boar += int(not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(g.sim.boar.at + Vector3(0, 0.6, 0))))
+			check(off == 0 and hidden == 0 and boar == 0, "%s, %s: of 240 frames the pet is cut off in %d (by %.0f at most) and behind the health in %d; the boar is out of sight in %d" % [see, move, off, far, hidden, boar])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig's console, Dec 30 2026: turning the screen in the frame the Forest is left laid out a screen that was already gone.
+func test_leaving_lets_go_of_the_screen() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var s := root.get_node("Settings")
+	var v := SubViewport.new()
+	v.size = Vector2i(960, 540)
+	root.add_child(v)
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	v.add_child(g)
+	g.set_process(false)
+	check(v.size_changed.is_connected(g._turned), "it lays itself out again when the screen turns")
+	var before: Control = g._hud
+	v.remove_child(g)
+	check(not v.size_changed.is_connected(g._turned), "and stops listening once it's left")
+	v.size = Vector2i(540, 960)
+	s.changed.emit("text_size")
+	check(g._hud == before, "nothing is laid out after that")
+	g.free()
+	v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig's console, Dec 30 2026: "triangulation failed". The wait on a button is a slice of a circle, and a slice next to nothing, or a whole one, is
+## no shape the engine can fill.
+func test_every_wait_can_be_drawn() -> void:
+	const P = preload("res://scripts/fight_pad.gd")
+	var bad := []
+	for m: String in P.SPOTS:
+		for i in range(1, 2000):
+			for wait: float in [i / 2000.0, i * 1e-7]:
+				if wait >= P.WHOLE:
+					continue             # drawn as a circle
+				var pts := P.slice(Vector2(960 - P.SPOTS[m][0], 540 - P.SPOTS[m][1]), P.SPOTS[m][2], wait)
+				if not pts.is_empty() and Geometry2D.triangulate_polygon(pts).is_empty():
+					bad.append(wait)
+	check(bad.is_empty(), "every wait makes a shape that can be filled: %d can't, such as %s" % [bad.size(), bad.slice(0, 3)])
+	check(P.slice(Vector2.ZERO, 46.0, 0.5).size() == 26, "half a wait is half a circle")
+
+
 ## Codex, Dec 30 2026: upright, the note that the last fight isn't cleared yet lay over the boar's health. Whatever the note, the hand or the text
 ## size, it has a place of its own.
 func test_clear_note_has_its_own_place() -> void:
