@@ -2276,6 +2276,33 @@ func test_a_leap_stays_in_the_picture() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## Your person walks where your pet goes, now and then right up to the camera. Every part of them, pen line too, knows what to keep out of the way of.
+func test_your_person_never_blocks_the_view() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var v := SubViewport.new()
+	v.size = Vector2i(960, 540)
+	root.add_child(v)
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	v.add_child(g)
+	g.set_process(false)
+	g._begin()
+	for i in 10:
+		g._process(1.0 / 60.0)
+	var asked := 0
+	for i in g.person.body.get_surface_override_material_count():
+		var m: ShaderMaterial = g.person.body.get_surface_override_material(i)
+		while m != null:
+			asked += 1
+			var a: Variant = m.get_shader_parameter("see_a")
+			check(a is Vector3 and a.distance_to(g.sim.pet.at + Vector3(0, 0.7, 0)) < 0.05 and float(m.get_shader_parameter("see_r")) > 0.0, "part %d of your person keeps your pet in sight: %s" % [asked, a])
+			m = m.next_pass as ShaderMaterial
+	check(asked >= 2, "head and body: %d" % asked)
+	v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## Vig's console, Dec 30 2026: turning the screen in the frame the Forest is left laid out a screen that was already gone.
 func test_leaving_lets_go_of_the_screen() -> void:
 	var F := load("res://scripts/forest.gd")

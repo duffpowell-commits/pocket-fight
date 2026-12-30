@@ -97,6 +97,21 @@ func set_detail(n: int) -> void:
 		body.set_surface_override_material(i, m)
 
 
+## In the Forest they walk where your pet goes, and sometimes that's between it and you: they break up into dots like a tree does, so you always
+## see what it's doing. `a` and `b` are the places to keep in sight.
+func open_to(a: Vector3, b: Vector3) -> void:
+	for i in body.get_surface_override_material_count():
+		var m := body.get_surface_override_material(i) as ShaderMaterial
+		while m != null:
+			m.set_shader_parameter("see_a", a)
+			m.set_shader_parameter("see_b", b)
+			m.set_shader_parameter("see_r", 0.45)
+			m.set_shader_parameter("see_stop", 0.45)
+			if m.shader == Look.LINE:
+				m.set_shader_parameter("near_too", true)
+			m = m.next_pass as ShaderMaterial
+
+
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(body):

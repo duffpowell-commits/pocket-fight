@@ -173,7 +173,9 @@ func _process(dt: float) -> void:
 	person.position = Map.push_out(person.position, 0.25)
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
-	place.open_to(p.at + chest, sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest)
+	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest
+	place.open_to(p.at + chest, foe)
+	person.open_to(p.at + chest, foe)
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot

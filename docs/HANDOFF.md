@@ -60,7 +60,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - 2026-12-30 Claude: Vig's play of build 59: in some blows the snake's tail left the screen, or its head went behind the boar's health. `_hold()` in
   `brawl.gd` has the last word after `_room_for()`: every bone of the pet, and the end of its tail, stays on the screen, below the health and clear of
   the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of
-  the screen too late when you left it, and a sliver of a button's wait couldn't be drawn.
+  the screen too late when you left it, and a sliver of a button's wait couldn't be drawn. Your person breaks up into dots when they walk between
+  your pet and the camera (`Person.open_to`), like a tree.
 - 2026-12-29 Claude: the Forest on build 53 (GPT's join of the saved Forest branch), plus what its review found: how a fight ended is saved the
   moment it ends (a loss is the morning after), so closing the app can't bring the fight back or count it twice; a save from a newer version is
   put aside, not written over. Also: a pet landing on the boar slides off it. It used to jump up to 1.7 m away for one frame and back.
