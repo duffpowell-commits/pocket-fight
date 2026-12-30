@@ -935,7 +935,14 @@ func _new_pet_checks() -> void:
 	await _wait_scene("Title")
 	await _frames(5)
 	await _click("MEET YOUR ANIMAL")
+	await _wait_scene("Who")
+	await _frames(5)
+	await _click_node(get_tree().current_scene.find_child("P1", true, false))
+	await _frames(40)
+	await _shot("who")
+	await _click("THIS IS ME")
 	await _wait_scene("NewPet")
+	_check(get_node("/root/Settings").get_value("person") == "locs", "WHO PASS (the one you tapped is the one who walks with your pet)")
 	var m := get_tree().current_scene
 	await _shot("interview")
 	var asked := 0

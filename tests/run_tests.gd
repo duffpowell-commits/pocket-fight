@@ -207,6 +207,32 @@ func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
+func test_people() -> void:
+	const Person = preload("res://scripts/person.gd")
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		var tris := 0
+		for i in p.body.mesh.get_surface_count():
+			tris += p.body.mesh.surface_get_array_index_len(i) / 3
+		check(tris < 30000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
+		var tall := p.body.get_aabb()
+		check(absf(tall.position.y) < 0.03 and tall.end.y > 1.6 and tall.end.y < 1.95, "%s stands on the ground, %.2f to %.2f m" % [who, tall.position.y, tall.end.y])
+		for speed: float in [0.0, 1.3, 4.5]:
+			p.speed = speed
+			var low := 9.0
+			for i in 60:
+				p.pose(1.0 / 60.0)
+				if i > 20:
+					for s: String in ["L", "R"]:
+						low = minf(low, (p.skeleton.get_bone_global_pose(p._ix["leg%s2" % s])).origin.y)
+			check(low > 0.0 and low < 0.22, "%s at %.1f m/s: its lower ankle is %.2f m up" % [who, speed, low])
+		p.free()
+	check(Person.picked() in Person.WHO, "somebody is always picked")
+
+
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
 func test_made_pets_stay_above_ground() -> void: MadePets.made_pets_stay_above_ground(check, self)
 func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)

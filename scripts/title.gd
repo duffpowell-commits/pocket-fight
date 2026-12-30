@@ -1,6 +1,6 @@
 extends Control
 ## Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, version number, and under MORE
-## the speed test, the first blended pet, the old monster maker (CONTINUE / NEW MONSTER), START OVER and REPORT A BUG.
+## who you are, the speed test, the first blended pet, the old monster maker (CONTINUE / NEW MONSTER), START OVER and REPORT A BUG.
 ## Tap the version number 5 times for the dev menu (dev builds only).
 
 const UI = preload("res://scripts/ui.gd")
@@ -12,6 +12,7 @@ const Brawl = preload("res://scripts/brawl.gd")
 const Forest = preload("res://scripts/forest.gd")
 const MyPet = preload("res://scripts/pets/my_pet.gd")
 const NewPet = preload("res://scripts/new_pet.gd")
+const Who = preload("res://scripts/who.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 
@@ -85,7 +86,7 @@ func _build() -> void:
 	add_child(col)
 	# A new game starts with the interview. Once there's an animal, the Forest comes first.
 	var has: Dictionary = MyPet.recipe()
-	var meet := func(): NewPet.own = not has.is_empty(); NewPet.after = "res://scenes/title.tscn" if NewPet.own else "res://scenes/forest.tscn"; get_node("/root/Loader").go("res://scenes/new_pet.tscn")
+	var meet := func(): NewPet.own = not has.is_empty(); NewPet.after = "res://scenes/title.tscn" if NewPet.own else "res://scenes/forest.tscn"; Who.after = "res://scenes/new_pet.tscn"; get_node("/root/Loader").go("res://scenes/new_pet.tscn" if NewPet.own else "res://scenes/who.tscn")
 	var woods := func(): get_node("/root/Loader").go("res://scenes/forest.tscn", MyPet.first())
 	var back := Forest.saved()
 	var first := has.is_empty() and not back
@@ -126,6 +127,7 @@ func _more() -> void:
 	box.add_child(grid)
 	grid.add_child(UI.button("SPEED TEST", func(): get_node("/root/Loader").go("res://scenes/speed_test.tscn")))
 	grid.add_child(UI.button("BLENDED PET", func(): get_tree().change_scene_to_file("res://scenes/pet_test.tscn")))
+	grid.add_child(UI.button("WHO YOU ARE", func(): Who.after = "res://scenes/title.tscn"; get_node("/root/Loader").go("res://scenes/who.tscn")))
 	grid.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var save: Node = get_node("/root/Save")
 	if save.exists():

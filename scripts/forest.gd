@@ -253,6 +253,12 @@ func _enter_fight() -> void:
 	add_trauma(0.35)
 
 
+func _dress() -> void:
+	super()
+	if person != null and person.detail != sim.pet.b.detail:
+		person.set_detail(sim.pet.b.detail)
+
+
 # ---------------------------------------------------------------- after a fight
 
 func _card(won: bool, _n: Array) -> void:
