@@ -3,6 +3,7 @@ The head, hair and top are the ones bake.py makes (same shapes, same paint). Thi
 a little out so they can swing, and writes pet.bin / pet.json with bones and weights for the game's tools/build_pet.gd."""
 import os,sys,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, tempfile, bake as BK, wear as W, people as B, who; from people import V3,ss,nrm
+LEGK=(1,1,1,1,1); SHAFT=1.                                          # how full a leg is at the hip, thigh, knee, calf and ankle, and the shoe under it
 CUFF=1.                                                             # clean.py's slimmer sleeves take slimmer cuffs
 OUTWARD=.075                                                       # how far the elbows and wrists stand off, metres
 HIP,KNEE,ANKLE=.850,.470,.085
@@ -27,13 +28,13 @@ def dress(cfg,*a):
     t=add('trousers','flat',L['legs'],0,2300,.0050,fine=.0050,inkfold=1); kb=(kx*ky)**.5
     t.tube('seat',[(-.006,0,.965),(-.008,0,.900),(-.012,0,.830)],[.098*ky,.107*ky,.104*ky],[.080*kx,.089*kx,.088*kx],k=.03)
     for y in (1,-1):
-        H,K,A=LEG(y,ky); p=[H+V3(0,-y*.010,-.010),H*.5+K*.5+V3(.012,0,0),K,K*.5+A*.5+V3(-.016,0,0),A+V3(0,0,.045)]; rx=[.076*kb,.071*kb*lo,.056*lo,.054*lo,.049*lo]; ry=[.070*kb,.066*kb*lo,.053*lo,.050*lo,.047*lo]; t.tube('arm',p,ry,rx,k=.03,n=40)
+        H,K,A=LEG(y,ky); p=[H+V3(0,-y*.010,-.010),H*.5+K*.5+V3(.012,0,0),K,K*.5+A*.5+V3(-.016,0,0),A+V3(0,0,.045)]; rx=[a_*b_ for a_,b_ in zip([.076*kb,.071*kb*lo,.056*lo,.054*lo,.049*lo],LEGK)]; ry=[a_*b_ for a_,b_ in zip([.070*kb,.066*kb*lo,.053*lo,.050*lo,.047*lo],LEGK)]; t.tube('arm',p,ry,rx,k=.03,n=40)
         W.ridges(t,p,rx,ry,y,[(.10,.03,-95,40,.0100),(.44,.02,-60,90,.0095),(.52,-.02,-90,40,.0095),(.86,.02,-80,80,.0100),(.94,.0,-90,60,.0095)])
-        t.tube('turnup',[A+V3(0,0,.075),A+V3(0,0,.045)],[.0535*lo]*2,[.0560*lo]*2,k=.004)
+        t.tube('turnup',[A+V3(0,0,.075),A+V3(0,0,.045)],[.0535*lo*LEGK[4]]*2,[.0560*lo*LEGK[4]]*2,k=.004)
     t.ell((0,0,.118-3.),(3.,3.,3.),k=.003,op=-1)
     s=add('shoes','flat',L['shoe'],0,1000,.0042,fine=.004); so=add('soles','flat',L['sole'],0,360,.0042); lc=add('laces','flat',L['lace'],0,300,.0030)
     for y in (1,-1):
-        A=LEG(y,ky)[2]; q=lambda x,o,z: V3(A[0]+x,A[1]+y*o,z); s.tube('shaft',[q(.004,0,L['top']),q(.004,0,.085),q(.016,0,.055)],[.041,.040,.040],[.046,.045,.050],k=.02); s.tube('foot',[q(-.040,0,.044),q(.040,.002,.048),q(.100,.006,.040),q(.140,.008,.034)],[.036,.040,.043,.034],[.036,.038,.030,.022],lat=(0,1,0),k=.025); s.ell(q(.004,0,L['top']+.060),(.036,.032,.075),k=.006,op=-1); s.ell((A[0]+.05,A[1],-.5+.018),(.5,.5,.5),k=.002,op=-1)
+        A=LEG(y,ky)[2]; q=lambda x,o,z: V3(A[0]+x,A[1]+y*o,z); s.tube('shaft',[q(.004,0,L['top']),q(.004,0,.085),q(.016,0,.055)],[.041*SHAFT,.040*SHAFT,.040],[.046*SHAFT,.045*SHAFT,.050],k=.02); s.tube('foot',[q(-.040,0,.044),q(.040,.002,.048),q(.100,.006,.040),q(.140,.008,.034)],[.036,.040,.043,.034],[.036,.038,.030,.022],lat=(0,1,0),k=.025); s.ell(q(.004,0,L['top']+.060),(.036,.032,.075),k=.006,op=-1); s.ell((A[0]+.05,A[1],-.5+.018),(.5,.5,.5),k=.002,op=-1)
         so.tube('s',[q(-.052,0,.012),q(.040,.002,.012),q(.105,.006,.012),q(.150,.008,.014)],[.036,.043,.047,.034],[.013]*4,lat=(0,1,0),k=.004); so.ell((A[0]+.05,A[1],-.5),(.5,.5,.5),k=.002,op=-1)
         for i in range(4): x=.052+.017*i; z=.094-.0125*i; lc.tube('l',[q(x-.004,-.021,z-.004),q(x,.002,z+.0035),q(x-.004,.023,z-.004)],[.0036]*3,[.0034]*3,k=.001,n=8)
     h=add('hands','skin',sk,0,1300,.0036,fine=.003); f=[c for c in a if isinstance(c,dict)]

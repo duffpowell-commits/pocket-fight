@@ -41,6 +41,17 @@ Duff asked for them "as streamlined as animo but with out art style applied", wi
 - Check it in the game from the front, three-quarters, the side and the back before anything else.
 Everything below made the first version.
 
+## Everything a player can wear: `source/wardrobe.py` (Dec 30, 2026)
+Duff: "There a way to add the customizable player?" "Yes, start it", then "Yes, add body sizes".
+`python3 source/wardrobe.py /tmp/out bones heads hair bits eyes base pants shoes tops:vest tops:hoodie tops:flannel tops:jacket` makes every part, and the
+game's `tools/build_wardrobe.gd -- --src=/tmp/out` turns them into `assets/people/parts`. A part can be made alone; send its files with
+`bones.json` and `hairlines.json`.
+- Each part is made once and cut for the four heads or the four builds, point for point. Colors aren't baked: the player picks them.
+- **Body sizes:** `SIZE` says how far each build goes out at the sides, front and back, by height, and along the arms and legs. `bigger()` moves skin and
+  every layer of cloth by that one field, so layers never cross. A waistband goes out a little less than the shirt over it, the T-shirt stays in under
+  the arms, a bag moves whole and its strap ends where the bag is.
+- The four Duff approved are the slim cut. Their points don't change when `SIZE` does.
+
 ## Whole people for the game
 `python3 source/full.py locs /tmp/out` bakes the same person from head to shoes: hem, trousers, shoes, hands, a bag for her, 19 bones and weights,
 25,000 to 28,000 triangles. The game's `tools/build_pet.gd -- --src=/tmp/out --out=res://assets/people/locs` turns that into `pet.res`, and the

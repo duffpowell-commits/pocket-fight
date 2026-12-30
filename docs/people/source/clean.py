@@ -208,8 +208,8 @@ SEX=[0]
 def trunk(b,kx,ky,g=0.,k=.03):
     ry,rx=((.112,.102,.098,.108,.088,.056),(.092,.084,.082,.094,.074,.055)) if not SEX[0] else ((.116,.112,.112,.120,.100,.058),(.092,.090,.092,.100,.078,.056)); g=g*.85
     b.tube('trunk',[(-.006,0,.900),(-.006,0,1.00),(.002,0,1.12),(.002,0,1.24),(-.010,0,1.335),(-.024,0,1.402)],[(r+g)*ky for r in ry],[(r+g)*kx for r in rx],k=k); b.ell((0,0,.862-3.),(3.,3.,3.),k=.004,op=-1)
-W.trunk=trunk; FU.CUFF=.94
-for k_,v_ in dict(ponytail=.93,locs=1.04,bob=.99,waves=.95).items(): FU.LOOK[k_]['loose']=v_
+W.trunk=trunk; FU.CUFF=.94; FU.LEGK=(1.04,1.03,.88,.93,.84); FU.SHAFT=.80
+for k_,v_ in dict(ponytail=.93,locs=1.04,bob=.99,waves=.95).items(): FU.LOOK[k_]['loose']=v_; FU.LOOK[k_]['top']=.112
 ZW=PC([-.2,0,.10,.47,.86,1.10,1.36,2.],[-.2,0,.10,.508,.916,1.128,1.36,2.])          # longer legs, a shorter waist
 def zw(p): q=np.array(p,float); q[...,2]=ZW(q[...,2]); return q
 W.ridges=lambda *a,**k: None; W.none=lambda **k: None
@@ -228,6 +228,28 @@ def garments(key,c):
     n=P.add('neck','skin',c['skin'],0,TRI['neck'],.0042); r=c['neck']; n.tube('neck',[(-.030,0,1.330),(-.026,0,1.400),(-.017,0,1.450),(-.008,0,1.520)],[r*1.40,r*1.06,r,r],[r*1.25,r*1.08,r*1.04,r*1.04],k=.03); n.ell((-.006,0,1.335),(.062,.092*c['ky'],.066),k=.045)
     for p in P.p: p.tris=TRI.get(p.name,p.tris)
     return P
+def marks(P,pos,nn,g,c):
+    """where the ink goes, and where the second color goes"""
+    two=np.zeros(len(pos)); line=np.zeros(len(pos))
+    for i,p in enumerate(P.p):
+        m=g==i
+        if not m.any(): continue
+        q=pos[m]; b=p.b; a=np.zeros(len(q)); L=np.zeros(len(q)); D,T,An=b.attrs(q); D=D[:,:len(b.tubes)]; j=D.argmin(1); I=np.arange(len(q)); t=T[I,j]; an=An[I,j]; nm=np.array([k['name'] for k in b.tubes])[j]; Ln=np.array([k['L'] for k in b.tubes])[j]; arm=np.isin(nm,['arm','trap'])
+        around=np.where(arm,an*.046,np.arctan2(q[:,1],q[:,0]+.006)*.105); along=np.where(arm,t*Ln,q[:,2])
+        if p.mat=='check':
+            s1=np.abs(np.mod(along/.046,1)-.5)<.25; s2=np.abs(np.mod(around/.046+.25,1)-.5)<.25; k=(s1*1.+s2*1.)/2; a=k*.80
+        if p.mat=='stripe': a=(np.abs(np.mod(q[:,2]/.034,1)-.5)<.22)*1.
+        if p.mat=='rib': w=around if p.name in('hem',) else np.where(np.abs(nn[m][:,2])<2,t*Ln if p.name in('collar','armholes') else an*.050,0); L=np.maximum(L,(np.abs(np.mod(w/.0085,1)-.5)<.10)*.38)
+        if p.name=='neck':                                               # the jaw's shadow on the throat: one clean shape, which is what makes a jaw read
+            e=q[:,2]-(1.4400-.10*np.clip(q[:,0]+.010,-.05,.05)-.012*np.cos(np.arctan2(q[:,1],q[:,0]+.02)*1.)); a=ss(-.0006,.0006,e)
+        if p.name in('trousers',):
+            for y in (1,-1): L=np.maximum(L,ss(.0016,.0008,np.abs(q[:,0]-.012+0*q[:,2]))*(q[:,1]*y>.05)*(q[:,2]<.86)*(q[:,2]>.14)*.45)       # the side seam
+        if p.name=='hands': pass
+        dm=np.full(len(q),.3)
+        for u,o in enumerate(P.p):
+            if u!=i and not o.k.get('quiet'): dd=B.dist(o.b,q); near=np.abs(dd)<.003; gr=np.zeros(len(q)); qq=q[near]; gn=nrm(np.stack([B.dist(o.b,qq+e_)-B.dist(o.b,qq-e_) for e_ in np.eye(3)*.0015],1)) if near.any() else np.zeros((0,3)); gr[near]=np.abs((gn*nn[m][near]).sum(1)); dm=np.minimum(dm,np.where(gr<.86,np.abs(dd),.3))          # a line only where one really comes out from under the other
+        w=.0017 if p.name not in('laces','buttons','tips','cords','zip','buckle') else .0008; L=np.maximum(L,ss(w+.0005,w-.0005,dm)); two[m]=a; line[m]=L
+    return np.clip(line,0,1),two
 def paint(P,pos,nn,g,c):
     col=np.zeros((len(pos),3)); line=np.zeros(len(pos))
     for i,p in enumerate(P.p):
