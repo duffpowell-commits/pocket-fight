@@ -1,13 +1,17 @@
 extends Node3D
-## Your person: one of four, picked by the player (Duff, Dec 24 2026: "hold on to all three", and "Yes, build from her" about the first).
-## Sculpted by docs/people on the art branch, in the locked look. Walks beside the pet, and stands back from its fights.
-## Every joint is moved by code, so any of them can wear any walk.
+## Your person, as the player made them (scripts/people/wardrobe.gd), or one of the four they can start from. The four are locked: "Yes, that's it"
+## (Duff, Dec 30 2026). Put together from parts made on the art branch (docs/people/source/wardrobe.py), which all fit each other. Walks beside
+## the pet, and stands back from its fights. Every joint is moved by code, so anybody can wear any walk.
 
 const Look = preload("res://scripts/look.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
-const PetData = preload("res://scripts/pet_data.gd")
+const Wardrobe = preload("res://scripts/people/wardrobe.gd")
+const Part = preload("res://scripts/people/person_part.gd")
+const Bones = preload("res://scripts/people/people_bones.gd")
 const COAT := preload("res://shaders/person.gdshader")
-const WHO := ["ponytail", "locs", "bob", "waves"]
+const FACE := preload("res://shaders/person_face.gdshader")
+const WHO := Wardrobe.FROM
+const PARTS := "res://assets/people/parts/"
 const HANG := 0.34               # they were sculpted with their arms a little out: this lets them hang
 ## How each of them stands when there's nowhere to go (Duff's coordinator, Dec 30 2026: "a pose of their own each"). `on` is the leg that carries
 ## the weight, L or R. Feet: out to the side, ahead, and how far the toes turn out. Hands: nothing (it hangs), or where the wrist goes, from the hips:
@@ -23,13 +27,14 @@ const STANCE := {
 		"handL": [Vector3(0.130, -0.028, 0.026), Vector3(0.9, 0.0, -0.8), Vector3(0.0, 0.0, 0.2)]},
 }
 
-var style := ""
+var style := ""                  # one of the four, or "" for the player's own
+var design := {}                 # what they're wearing now
 var face := 0.0
 var speed := 0.0
-var detail := 2
+var detail := -1                 # -1 = whatever this phone was given
 var look: Variant = null         # a point in the world to look at, or null
 var skeleton: Skeleton3D
-var body: MeshInstance3D
+var parts := {}                  # slot -> MeshInstance3D: face hair ears earrings glasses base top pants shoes
 var _ix := {}
 var _t := 0.0
 var _phase := 0.0
@@ -39,69 +44,141 @@ var _was := Vector3.INF
 var _tilt := 0.0
 
 
-## The one the player picked.
-static func picked() -> String:
-	var s := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Settings")
-	var who: String = s.get_value("person") if s != null else WHO[0]
-	return who if who in WHO else WHO[0]
-
-
 func _ready() -> void:
 	_t = randf() * 10.0
-	dress(style if style in WHO else picked())
+	dress(Wardrobe.start(style) if style in WHO else Wardrobe.mine())
 
 
-func dress(which: String) -> void:
-	style = which
-	if skeleton != null:
-		skeleton.free()
-	_ix.clear()
-	var folder := "res://assets/people/" + which
-	var d: PetData = load(folder + "/pet.res")
-	skeleton = Skeleton3D.new()
-	add_child(skeleton)
-	for i in d.bone_names.size():
-		skeleton.add_bone(d.bone_names[i])
-		_ix[d.bone_names[i]] = i
-	for i in d.bone_names.size():
-		var p := d.bone_parents[i]
-		var at: Vector3 = d.bone_pos[i] - (d.bone_pos[p] if p >= 0 else Vector3.ZERO)
-		if p >= 0:
-			skeleton.set_bone_parent(i, p)
-		skeleton.set_bone_rest(i, Transform3D(Basis(), at))
-		skeleton.set_bone_pose_position(i, at)
-	body = MeshInstance3D.new()
-	body.mesh = Look.with_rest(d.mesh)
-	body.skin = skeleton.create_skin_from_rest_transforms()
-	skeleton.add_child(body)
-	body.skeleton = NodePath("..")
-	body.extra_cull_margin = 0.5
-	set_detail(Pet.detail_for_tier())
+## Put this person together. Changing only a color or one part leaves the rest as it is, so it's quick enough to do on a tap.
+func dress(d: Dictionary) -> void:
+	d = Wardrobe.clean(d)
+	var build := WHO.find(d.from)
+	var head := WHO.find(d.face)
+	var b: Bones = load(PARTS + "bones.res")
+	if skeleton == null or design.is_empty() or design.from != d.from or design.hair != d.hair:
+		if skeleton != null:
+			_undress()
+			skeleton.free()
+		parts.clear()
+		_ix.clear()
+		skeleton = Skeleton3D.new()
+		add_child(skeleton)
+		for i in b.names.size():
+			skeleton.add_bone(b.names[i])
+			_ix[b.names[i]] = i
+		for i in b.names.size():
+			var p := b.parents[i]
+			var at: Vector3 = b.at[build][i] - (b.at[build][p] if p >= 0 else Vector3.ZERO)
+			if p >= 0:
+				skeleton.set_bone_parent(i, p)
+			skeleton.set_bone_rest(i, Transform3D(Basis(), at))
+			skeleton.set_bone_pose_position(i, at)
+		skeleton.scale = Vector3.ONE * b.scale[build]
+	design = d
+	var bare: bool = not d.hair in Wardrobe.COVERS_EARS
+	_put_on("face", "head_" + d.face, 0)
+	_put_on("hair", "hair_" + d.hair, head)
+	_put_on("ears", "ears" if bare else "", head)
+	_put_on("earrings", d.earrings if bare and d.earrings != "none" else "", head)
+	_put_on("glasses", "glasses_" + d.glasses if d.glasses != "none" else "", head)
+	_put_on("base", "base", build)
+	_put_on("top", "top_" + d.top, build)
+	_put_on("pants", "pants_" + d.pants, build)
+	_put_on("shoes", "shoes_" + d.shoes, build)
+	for slot: String in parts:
+		_color(slot)
+	set_detail(detail if detail >= 0 else Pet.detail_for_tier())
 	pose(0.0)
 
 
-## 0 LOW, 1 MEDIUM, 2 FULL, like the animals. Their own shader: the same two tones, dots and pen, but smooth and clean.
+func _put_on(slot: String, part: String, fit: int) -> void:
+	var m: MeshInstance3D = parts.get(slot)
+	var is_ := "%s:%d" % [part, fit]
+	if m != null and m.get_meta("is") == is_:
+		return
+	if m != null:
+		m.set_surface_override_material(0, null)
+		m.free()
+		parts.erase(slot)
+	if part == "":
+		return
+	var p: Part = load(PARTS + part + ".res")
+	m = MeshInstance3D.new()
+	m.name = slot
+	m.set_meta("is", is_)
+	m.set_meta("part", part)
+	m.mesh = p.cut(fit)
+	m.skin = skeleton.create_skin_from_rest_transforms()
+	skeleton.add_child(m)
+	m.skeleton = NodePath("..")
+	m.extra_cull_margin = 0.5
+	var coat := ShaderMaterial.new()
+	coat.shader = FACE if slot == "face" else COAT
+	if slot == "hair":
+		coat.set_shader_parameter("marks_tex", load(PARTS + "hair.png"))
+	elif slot in ["base", "top", "pants", "shoes"]:
+		coat.set_shader_parameter("marks_tex", load(PARTS + part + ".png"))
+	coat.set_shader_parameter("dots", 1.0 if slot in ["base", "top", "pants", "shoes"] else 0.0)
+	m.set_surface_override_material(0, coat)
+	parts[slot] = m
+
+
+func _color(slot: String) -> void:
+	var m: ShaderMaterial = (parts[slot] as MeshInstance3D).get_surface_override_material(0)
+	var part: String = (parts[slot] as MeshInstance3D).get_meta("part")
+	var d := design
+	var skin: Array = Wardrobe.SKIN[d.skin]
+	var hair: Array = Wardrobe.HAIR_COLOR[d.hair_color]
+	if slot == "face":
+		for t: String in ["a", "b"]:
+			m.set_shader_parameter("eyes_" + t, load("%seyes_%s_%s.png" % [PARTS, d.eyes, t]))
+		m.set_shader_parameter("mouth_tex", load("%smouth_%s.png" % [PARTS, d.face]))
+		m.set_shader_parameter("marks_tex", load(PARTS + "marks.png"))
+		m.set_shader_parameter("stubble_tex", load(PARTS + "stubble.png"))
+		var eye: Array = Wardrobe.EYE_COLOR[d.eye_color]
+		for c: Array in [["skin", skin[0]], ["shade", skin[1]], ["lip", skin[2]], ["hair", hair[0]], ["brow", hair[2]], ["iris", eye[0]], ["iris2", eye[1]]]:
+			m.set_shader_parameter(c[0], _rgb(Color(c[1])))
+		m.set_shader_parameter("freckles", float(d.freckles))
+		m.set_shader_parameter("stubble", float(d.stubble))
+		m.set_shader_parameter("line_", (load(PARTS + "bones.res") as Bones).hairlines[d.hair])
+		return
+	var cols := PackedVector3Array()
+	if slot == "hair":
+		cols = PackedVector3Array([_rgb(Color(hair[0])), _rgb(Color(hair[1])), _rgb(Color(Wardrobe.PLAIN.gold))])
+	else:
+		for n: String in (load(PARTS + part + ".res") as Part).cols:
+			cols.append(_rgb(Wardrobe.color(d, part, n)))
+	cols.resize(12)
+	m.set_shader_parameter("cols", cols)
+
+
+static func _rgb(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## 0 LOW, 1 MEDIUM, 2 FULL, like the animals.
 func set_detail(n: int) -> void:
 	detail = n
-	for i in body.mesh.get_surface_count():
-		var head: bool = body.mesh.surface_get_name(i) == "head"
-		var m := ShaderMaterial.new()
-		m.shader = COAT
-		m.set_shader_parameter("color_tex", load("res://assets/people/%s/pet_%d_color.png" % [style, int(head)]))
-		m.set_shader_parameter("detail", n)
-		m.set_shader_parameter("dots", 0.0 if head else 1.0)
-		m.set_shader_parameter("cast", 0.0)
+	for slot: String in parts:
+		var m: ShaderMaterial = (parts[slot] as MeshInstance3D).get_surface_override_material(0)
+		if slot != "face":
+			m.set_shader_parameter("detail", n)
+		m.next_pass = null
 		if n > 0:
 			m.next_pass = Look.line(0.0040)
 			(m.next_pass as ShaderMaterial).set_shader_parameter("by_color", true)     # thin round the eyes, nose and mouth
-		body.set_surface_override_material(i, m)
 
 
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(body):
-		for i in body.get_surface_override_material_count():
-			body.set_surface_override_material(i, null)
+	if what == NOTIFICATION_PREDELETE:
+		_undress()
+
+
+func _undress() -> void:
+	for m: Variant in parts.values():
+		if is_instance_valid(m):
+			(m as MeshInstance3D).set_surface_override_material(0, null)
 
 
 ## Walk toward `to`, not closer than `gap`, at the pet's pace or a bit faster when it's behind.
@@ -160,7 +237,7 @@ func pose(dt: float) -> void:
 func _stand(much: float, breath: float) -> void:
 	if much <= 0.001:
 		return
-	var s: Dictionary = STANCE[style]
+	var s: Dictionary = STANCE[design.from]
 	var w := -1.0 if s.on == "L" else 1.0            # their left is -x
 	var tall := skeleton.get_bone_global_rest(_ix["head"]).origin.y / 1.47
 	_mix("hips", Vector3(-0.02, s.turn, w * s.roll), much)

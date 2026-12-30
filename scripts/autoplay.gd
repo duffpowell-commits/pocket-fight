@@ -937,12 +937,31 @@ func _new_pet_checks() -> void:
 	await _click("MEET YOUR ANIMAL")
 	await _wait_scene("Who")
 	await _frames(5)
-	await _click_node(get_tree().current_scene.find_child("P1", true, false))
+	var who := get_tree().current_scene
+	await _click_node(who.find_child("P1", true, false))
 	await _frames(40)
 	await _shot("who")
+	await _click("MAKE IT YOURS")                                  # and then make them yours, a part at a time
+	await _frames(40)
+	await _click_node(who.find_child("C_bronze", true, false))
+	await _click("HAIR")
+	await _click_node(who.find_child("hair", true, false).find_child("More", true, false))
+	await _click_node(who.find_child("C_teal", true, false))
+	await _frames(20)
+	await _shot("maker_hair")
+	await _click("EXTRAS")
+	await _click_node(who.find_child("glasses", true, false).find_child("Less", true, false))
+	await _click("CLOTHES")
+	await _click_node(who.find_child("top", true, false).find_child("More", true, false))
+	await _click_node(who.find_child("C_plum", true, false))
+	await _click("TURN")
+	await _frames(40)
+	await _shot("maker_clothes")
 	await _click("THIS IS ME")
 	await _wait_scene("NewPet")
-	_check(get_node("/root/Settings").get_value("person") == "locs", "WHO PASS (the one you tapped is the one who walks with your pet)")
+	var you: Dictionary = preload("res://scripts/people/wardrobe.gd").mine()
+	_check([you.from, you.skin, you.hair, you.hair_color, you.glasses, you.top, you.top_color] == ["locs", "bronze", "bob", "teal", "square", "flannel", "plum"],
+		"MAKER PASS (seven taps changed seven things, and that's who walks with your pet)")
 	var m := get_tree().current_scene
 	await _shot("interview")
 	var asked := 0

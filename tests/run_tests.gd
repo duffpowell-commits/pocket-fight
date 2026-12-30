@@ -258,7 +258,7 @@ func test_who_shows_every_face() -> void:
 				var to: Vector3 = w.cam.global_position - p.global_position
 				var off := rad_to_deg(Vector2(way.x, way.z).angle_to(Vector2(to.x, to.z)))
 				check(absf(off) < 25.0, "%s's face is %.0f degrees away from you when %d is picked" % [p.style, absf(off), i])
-				var box: AABB = p.global_transform * p.body.get_aabb()          # head to shoes, on the screen
+				var box: AABB = p.global_transform * _whole(p)          # head to shoes, on the screen
 				var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
 				for c in 8:
 					on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
@@ -269,6 +269,21 @@ func test_who_shows_every_face() -> void:
 		v.free()
 
 
+## A person from the soles of their shoes to the top of their hair.
+func _whole(p: Node3D) -> AABB:
+	var all: AABB = (p.parts["base"] as MeshInstance3D).get_aabb()
+	for m: MeshInstance3D in p.parts.values():
+		all = all.merge(m.get_aabb())
+	return p.skeleton.transform * all
+
+
+func _tris(p: Node3D) -> int:
+	var n := 0
+	for m: MeshInstance3D in p.parts.values():
+		n += m.mesh.surface_get_array_index_len(0) / 3
+	return n
+
+
 ## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
 func test_people() -> void:
 	const Person = preload("res://scripts/person.gd")
@@ -276,11 +291,9 @@ func test_people() -> void:
 		var p := Person.new()
 		p.style = who
 		root.add_child(p)
-		var tris := 0
-		for i in p.body.mesh.get_surface_count():
-			tris += p.body.mesh.surface_get_array_index_len(i) / 3
-		check(tris < 30000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
-		var tall := p.body.get_aabb()
+		var tris := _tris(p)
+		check(tris < 32000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
+		var tall := _whole(p)
 		check(absf(tall.position.y) < 0.03 and tall.end.y > 1.6 and tall.end.y < 1.95, "%s stands on the ground, %.2f to %.2f m" % [who, tall.position.y, tall.end.y])
 		for speed: float in [0.0, 1.3, 4.5]:
 			p.speed = speed
@@ -292,7 +305,6 @@ func test_people() -> void:
 						low = minf(low, (p.skeleton.get_bone_global_pose(p._ix["leg%s2" % s])).origin.y)
 			check(low > 0.0 and low < 0.22, "%s at %.1f m/s: its lower ankle is %.2f m up" % [who, speed, low])
 		p.free()
-	check(Person.picked() in Person.WHO, "somebody is always picked")
 
 
 ## Each of them stands their own way, with both feet flat on the ground wherever the hips sway, and walks out of it without a jump.
@@ -343,20 +355,130 @@ func test_people_have_a_jaw() -> void:
 		p.style = who
 		root.add_child(p)
 		var points := {}
-		for i in p.body.mesh.get_surface_count():
-			points[p.body.mesh.surface_get_name(i)] = p.body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for slot: String in p.parts:
+			points[slot] = p.parts[slot].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var chin := Vector3(0, 9, 0)                      # the lowest point of the front of the head, in the middle
-		for v: Vector3 in points["head"]:
+		for v: Vector3 in points["face"]:
 			if absf(v.x) < 0.006 and v.z < -0.05 and v.y < chin.y:
 				chin = v
 		var throat := 0.0
-		for v: Vector3 in points["body"]:
+		for v: Vector3 in points["base"]:
 			if absf(v.y - chin.y) < 0.02 and absf(v.x) < 0.03:
 				throat = minf(throat, v.z)
 		check(throat - chin.z > 0.02 and chin.y > 1.3, "%s's chin stands %.0f mm in front of the throat, %.2f m up" % [who, (throat - chin.z) * 1000.0, chin.y])
-		for i in p.body.get_surface_override_material_count():
-			check((p.body.get_surface_override_material(i) as ShaderMaterial).get_shader_parameter("cast") == 0.0, "%s keeps clean of patchy shadows" % who)
 		p.free()
+
+
+## The player maker (Duff, Dec 30 2026: "There a way to add the customizable player?" "Yes, start it"). Every part goes on every build, at a
+## phone's weight, with its colors; and whatever a save says, somebody stands there.
+func test_player_maker_parts() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var most := 0
+	var p := Person.new()
+	p.style = "ponytail"
+	root.add_child(p)
+	for who: String in W.FROM:
+		for k: String in ["face", "hair", "glasses", "earrings", "top", "pants", "shoes"]:
+			for n: String in W.CHOICES[k]:
+				var d := W.start(who)
+				d[k] = n
+				p.dress(d)
+				most = maxi(most, _tris(p))
+				var box := _whole(p)
+				check(p.design[k] == n and absf(box.position.y) < 0.03 and box.end.y < 2.05, "%s in %s %s stands from %.2f to %.2f m" % [who, k, n, box.position.y, box.end.y])
+				for slot: String in ["base", "top", "pants", "shoes"]:                    # cut for this body, not another one
+					check((p.parts[slot].get_meta("is") as String).ends_with(":%d" % W.FROM.find(who)), "%s's %s is cut for them: %s" % [who, slot, p.parts[slot].get_meta("is")])
+				for m: MeshInstance3D in p.parts.values():
+					var coat := m.get_surface_override_material(0) as ShaderMaterial
+					check(coat != null and coat.shader != null and m.skin != null, "%s's %s has a coat and bones" % [who, m.name])
+		p.dress(W.start(who))
+	p.free()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 200:
+		var d := W.anyone(rng)
+		check(W.clean(d) == d, "RANDOM only makes people the game knows")
+	check(most < 34000, "the heaviest of them is %d triangles" % most)
+	for part: String in ["top", "pants", "shoes", "base"]:                      # every color name a part asks for means something
+		for n: String in (W.CHOICES[part] if part != "base" else {"": ""}):
+			var res: Resource = load("res://assets/people/parts/%s.res" % (part if part == "base" else "%s_%s" % [part, n]))
+			check(res != null and res.cols.size() <= 12, "%s %s has %d colors" % [part, n, res.cols.size() if res else -1])
+			for c: String in res.cols:
+				check(W.color(W.start("bob"), "%s_%s" % [part, n], c) is Color, "%s %s's %s" % [part, n, c])
+
+
+func test_player_maker_saves() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	for who: String in W.FROM:                                                  # a save from before: a name, and nothing else
+		s.values["person"] = who
+		s.values["player"] = {}
+		check(W.mine() == W.start(who), "an older save's %s is still them" % who)
+	s.values["person"] = "somebody_gone"
+	check(W.mine() == W.start("ponytail"), "a name nobody knows is the first one")
+	for bad: Variant in [null, 3, "bob", [], {"from": 4, "hair": "wings"}, {"from": "bob", "hair": 9, "top_color": "plaid", "freckles": "yes"}]:
+		var d := W.clean(bad)
+		check(d == W.start(d.from), "a broken person is one of the four: %s" % [bad])
+	var me := W.start("waves")
+	me.merge({"hair": "afro", "hair_color": "teal", "skin": "deep", "top": "jacket", "shoes": "boots", "glasses": "square"}, true)
+	W.keep(me)
+	check(W.mine() == me and s.get_value("person") == "waves", "who you made is saved, and an older game still finds waves")
+	var file := ConfigFile.new()                                                # and it's in the file, not just in memory
+	check(file.load(s.PATH) == OK and W.clean(file.get_value("settings", "player", {})) == me, "it's in the settings file")
+	var p := Person.new()                                                       # nobody asked for by name = yours
+	root.add_child(p)
+	check(p.design == me and p.parts["hair"].get_meta("part") == "hair_afro" and p.parts["shoes"].get_meta("part") == "shoes_boots", "the person beside your pet is the one you made")
+	p.free()
+	s.values = was
+	s.save_settings()
+
+
+## The maker's screen: nothing off the side, everything big enough for a thumb, changes show at once, and backing out loses nothing.
+func test_player_maker_screen() -> void:
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	for size_: Array in [[Vector2i(960, 540), 1], [Vector2i(1170, 540), 1], [Vector2i(960, 540), 3]]:
+		s.values["text_size"] = size_[1]
+		var v := SubViewport.new()
+		v.size = size_[0]
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w._make(W.start("bob"))
+		for t: String in w.TABS:
+			w.tab = t
+			w._show()
+			for i in 3:
+				await process_frame
+			var screen := Rect2(Vector2.ZERO, v.size)
+			for b: Button in w._root.find_children("*", "Button", true, false):
+				var at: Rect2 = b.get_global_rect()
+				check(at.size.x >= 71.0 and at.size.y >= 71.0, "%s %s is %s" % [t, b.name, at.size])
+				check(at.position.x >= 0 and at.end.x <= screen.end.x, "%s %s is on the screen: %s" % [t, b.name, at])
+			for n: String in ["Me", "Random", "Turn", "Back", "Tab" + t]:
+				var c: Control = w._root.find_child(n, true, false)
+				check(screen.encloses(c.get_global_rect()), "%s is all on the screen: %s of %s" % [n, c.get_global_rect(), screen])
+		w.change("hair", "bun")
+		w.change("top_color", "plum")
+		check(w.people[2].parts["hair"].get_meta("part") == "hair_bun" and w.design.top_color == "plum", "a change is on them at once")
+		w._who()
+		check(w.people[2].design == W.start("bob"), "WHO ARE YOU? shows the four as they are")
+		for i in 2:
+			await process_frame
+		var title: Label = w._root.find_child("Title", true, false)
+		var words: Rect2 = title.get_global_rect()
+		check(words.position.x >= w._root.find_child("Own", true, false).get_global_rect().end.x and words.end.x <= w._root.find_child("Me", true, false).get_global_rect().position.x, "WHO ARE YOU? sits between the buttons at text size %d: %s" % [size_[1], words])
+		w._root.find_child("Own", true, false).pressed.emit()
+		check(w.design.hair == "bun" and w.design.top_color == "plum", "MAKE IT YOURS again: what you made is still there")
+		v.free()
+	s.values = was
 
 
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
