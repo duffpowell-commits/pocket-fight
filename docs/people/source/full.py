@@ -107,6 +107,9 @@ def main(key,OUT):
         for (pi,nm,pv,pn,uv,al,f) in PARTS:
             if pi!=si: continue
             u=np.unique(f); wt[u]=weights(key,nm,v[u]); done[u]=True
+        for (pi,nm,pv,pn,uv,al,f) in PARTS:                       # no outline inside the face: from a few steps off, the line round a nose and lips runs together into a mustache
+            if pi!=si or nm!='skin': continue
+            u=np.unique(f); q=v[u]; k=ss(.058,.040,np.abs(q[:,1]))*ss(.030,.050,q[:,0])*ss(1.445,1.462,q[:,2])*ss(1.640,1.615,q[:,2]); col=np.frombuffer(c[4],'<f4').reshape(-1,4).copy(); col[u,3]*=1-k; c[4]=col.astype('<f4').tobytes()
         assert done.all() or (~done).sum()<50,(key,si,(~done).sum()); wt[~done,0]=1; ix=np.argsort(-wt,1)[:,:4]; ww=np.take_along_axis(wt,ix,1); ww/=ww.sum(1,keepdims=True); c[5]=ix.astype('<i4').tobytes(); c[6]=ww.astype('<f4').tobytes(); out+=c
     open(f'{OUT}/pet.bin','wb').write(b''.join(out)); J['bones']=[dict(name=b,parent=p,pos=[float(q) for q in a]) for b,p,a in zip(BONES,PAR,rig(key))]; json.dump(J,open(f'{OUT}/pet.json','w')); print(key,'triangles',sum(s['nf'] for s in J['surfaces']),{n:sum(len(q[6]) for q in PARTS if q[1]==n) for n in dict.fromkeys(q[1] for q in PARTS)})
 if __name__=='__main__': main(sys.argv[1],sys.argv[2])
