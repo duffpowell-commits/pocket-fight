@@ -208,7 +208,7 @@ func _camera(k: float, dt: float) -> void:
 	_room = lerpf(_room, _clear(_focus, out, _dist), 1.0 - exp(-(14.0 if _clear(_focus, out, _dist) < _room else 3.0) * dt)) if dt < 1.0 else _clear(_focus, out, _dist)
 	if (upright() or _behind > 1.4) and _room < _dist:      # a trunk in the way of standing back: see wider instead
 		cam.fov = minf(rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov * 0.5)) * _dist / _room)), 95.0)
-	var hold := _hold(_focus, _yaw, high, cam.fov, _room) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
 	_focus += hold[1]
 	if hold[0] > _room:
 		_dist = maxf(_dist, hold[0])
@@ -218,8 +218,6 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
-	if m > 0.0:
-		_hold_on_screen()
 
 
 ## How far the camera can stand back before a trunk is in the way.

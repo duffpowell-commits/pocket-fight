@@ -2259,8 +2259,7 @@ func test_a_leap_stays_in_the_picture() -> void:
 					g._process(1.0 / 60.0)
 					var out := 0.0
 					var under := false
-					for j in k.get_bone_count():
-						var at: Vector3 = k.global_transform * k.get_bone_global_pose(j).origin
+					for at: Vector3 in g._bones():             # and the end of the tail, past its last joint
 						var q: Vector2 = g.cam.unproject_position(at)
 						out = maxf(out, maxf(maxf(-q.x, q.x - see.x), maxf(-q.y, q.y - see.y)) if not g.cam.is_position_behind(at) else 999.0)
 						under = under or bars.has_point(q / g._hud_k)
