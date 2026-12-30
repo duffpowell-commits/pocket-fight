@@ -6,11 +6,13 @@ const ForestSim = preload("res://scripts/forest_sim.gd")
 const Place = preload("res://scripts/forest_place.gd")
 const Person = preload("res://scripts/person.gd")
 const Map = preload("res://scripts/forest_map.gd")
+const Life = preload("res://scripts/forest_life.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
 var place: Place
 var person: Person
+var life: Life
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
@@ -31,6 +33,12 @@ func _new_sim() -> Node:
 func _open() -> void:
 	person = Person.new()
 	add_child(person)
+	life = Life.new()
+	add_child(life)
+	life.woke.connect(func() -> void:
+		if not sim.fighting() and sim.over == "":
+			_say("OLD MOSS", "", 2.4)
+			_sfx("beast_grunt", 0.55, 0.0))
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
@@ -115,6 +123,7 @@ func _process(dt: float) -> void:
 	else:
 		person.follow(p.at - p.fwd() * 0.4 + Vector3(cos(p.face), 0, -sin(p.face)) * 1.1, p.at + p.fwd() * 4.0, 0.7, 6.4, dt)
 	person.position = Map.push_out(person.position, 0.25)
+	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
 	place.open_to(p.at + chest, sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest)
 	var foot := int(person._phase * 2.0)
@@ -257,6 +266,8 @@ func _dress() -> void:
 	super()
 	if person != null and person.detail != sim.pet.b.detail:
 		person.set_detail(sim.pet.b.detail)
+	if life != null:
+		life.set_detail(sim.pet.b.detail)
 
 
 # ---------------------------------------------------------------- after a fight

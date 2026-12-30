@@ -5,6 +5,8 @@ extends RefCounted
 const HOME := Vector3(0, 0, 19.0)
 const HOME_ROOM := 3.6                       # how close counts as home
 const DEN := Vector3(-3.0, 0, -15.0)         # where the boar sleeps
+const MOSS := Vector3(17.0, 0, -13.0)         # where Old Moss sleeps, by the treehouse
+const MOSS_ROOM := 1.5
 const RANGE := 9.0                           # how far from there it wanders
 const WET := 1.55                            # half the stream's width
 ## Tall grass: [middle, radius]. One lies beside the path from home, one by the water, the rest round the boar's ground.
@@ -54,6 +56,7 @@ static func trees() -> Array:
 		if GRASS.any(func(g): return p.distance_to(g[0]) < g[1] + 0.5) or _trees.any(func(t): return p.distance_to(t[0]) < 2.9):
 			continue
 		_trees.append([p, rng.randf_range(0.20, 0.38), rng.randf_range(5.0, 8.0), rng.randi() % 3])
+	_trees = _trees.filter(func(t: Array) -> bool: return t[0].distance_to(MOSS) > 4.6)      # taken out last, so every other tree stays where it was
 	return _trees
 
 
@@ -65,4 +68,10 @@ static func push_out(p: Vector3, wide: float) -> Vector3:
 		if d.length_squared() < need * need:
 			var out := (d.normalized() if d.length() > 0.001 else Vector2.RIGHT) * need
 			p = Vector3(t[0].x + out.x, p.y, t[0].z + out.y)
+	for big: Array in [[MOSS, MOSS_ROOM], [MOSS + Vector3(1.7, 0, 2.3), 0.62]]:          # him, and the tree his treehouse is in
+		var d := Vector2(p.x - big[0].x, p.z - big[0].z)
+		var need: float = big[1] + wide
+		if d.length() < need:
+			var out := (d.normalized() if d.length() > 0.001 else Vector2.LEFT) * need
+			p = Vector3(big[0].x + out.x, p.y, big[0].z + out.y)
 	return p

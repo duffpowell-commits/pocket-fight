@@ -207,6 +207,37 @@ func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+## Old Moss sleeps till you're close, and lies down again. The otter keeps to the water and clear of you. The bat is only out at night.
+func test_forest_life() -> void:
+	const Map = preload("res://scripts/forest_map.gd")
+	const Life = preload("res://scripts/forest_life.gd")
+	check(Map.trees().size() > 50 and Map.trees().all(func(t: Array) -> bool: return t[0].distance_to(Map.MOSS) > 4.6), "his clearing is clear, %d trees round it" % Map.trees().size())
+	check(Map.push_out(Map.MOSS + Vector3(0.2, 0, 0), 0.3).distance_to(Map.MOSS) > 1.7, "nobody walks through him")
+	var l := Life.new()
+	root.add_child(l)
+	var seen := [0]
+	l.woke.connect(func() -> void: seen[0] += 1)
+	var far := Vector3(0, 0, 18)
+	for i in 60:
+		l.live(TICK, far, far, false, 9.0)
+	var asleep: float = l.moss.pose["body"].y
+	check(seen[0] == 0 and asleep < -0.25 and not l.bat.visible, "far off he sleeps: %.2f" % asleep)
+	var near: Vector3 = Map.MOSS + Vector3(-3.5, 0, 0)
+	for i in 240:
+		l.live(TICK, near, near, true, 22.0)
+	var to: Vector3 = near - l.moss.position
+	check(seen[0] == 1 and l.moss.pose["body"].y > -0.05 and absf(wrapf(atan2(-to.x, -to.z) - l.moss.rotation.y, -PI, PI)) < 0.5, "close by he's up and facing you, and says so once")
+	for i in 400:
+		l.live(TICK, far, far, true, 22.0)
+	check(l.moss.pose["body"].y < -0.25, "and lies down again")
+	for i in 1500:
+		var you: Vector3 = l.otter.position + Vector3(2.0, 0, 1.0) if i % 300 < 60 else far
+		l.live(TICK, you, far, false, 9.0)
+		if i % 100 == 0:
+			check(Map.wet(l.otter.position) and absf(l.otter.position.x) < 24.0, "the otter stays in the stream")
+	l.free()
+
+
 ## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
 func test_people() -> void:
 	const Person = preload("res://scripts/person.gd")
