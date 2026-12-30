@@ -62,6 +62,10 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of
   the screen too late when you left it, and a sliver of a button's wait couldn't be drawn. Your person breaks up into dots when they walk between
   your pet and the camera (`Person.open_to`), like a tree.
+- 2026-12-30 Claude: Vig's play of build 62: in a fight the camera no longer comes in for a trunk behind it (`_free` in `forest.gd`), upright it goes
+  round sooner and looks more along the line to a boar far off, and the room your pet leaves goes to the boar. The tent, the film camera and the
+  treehouse break up into dots like the trees (`see_past` in `forest_place.gd`). Tests: `test_a_real_fight_stays_in_the_picture`,
+  `test_nothing_tall_hides_your_pet`.
 - 2026-12-29 Claude: the Forest on build 53 (GPT's join of the saved Forest branch), plus what its review found: how a fight ended is saved the
   moment it ends (a loss is the morning after), so closing the app can't bring the fight back or count it twice; a save from a newer version is
   put aside, not written over. Also: a pet landing on the boar slides off it. It used to jump up to 1.7 m away for one frame and back.

@@ -554,9 +554,11 @@ func _camera(k: float, dt: float) -> void:
 	if d > 0.4:
 		var line := atan2(-gap.x, -gap.z)                       # looking from the pet to the boar
 		var a := wrapf(_yaw - line, -PI, PI)
-		var want := line + (cam_side if a >= 0.0 else -cam_side)
+		var side := cam_side * (1.0 - 0.7 * smoothstep(3.5, 7.0, d)) if upright() else cam_side      # upright, a boar far off is up the screen, not off its side
+		var want := line + (side if a >= 0.0 else -side)
 		var off := wrapf(want - _yaw, -PI, PI)
-		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * dt, -PI, PI)
+		var quick := 1.5 if upright() else 1.0        # less room at the sides, so it goes round sooner
+		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * quick * dt, -PI, PI)
 	_up = lerpf(_up, sim.pet.air, 1.0 - exp(-14.0 * dt))        # it looks up as fast as the pet climbs
 	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up, 0)
 	var head: Vector3 = sim.pet.at + sim.pet.fwd() * _ahead * 0.5 + Vector3(0, 0.6 + _up * (1.0 + _ahead), 0)          # in a dive it stands on its tail
@@ -618,7 +620,7 @@ func _bones() -> PackedVector3Array:
 ## The camera eases after the pet, and a leap or a dodge is quicker than that (Vig, Dec 30 2026: a tail cut off for a moment in some attacks). It
 ## never falls further behind than this: the whole pet stays on the screen, under the health at the top. Does nothing while it fits, so standing and
 ## walking are framed as they were. Gives how far back to stand and how far to slide what it looks at.
-func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float) -> Array:
+func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, with_foe := true) -> Array:
 	var see := get_viewport().get_visible_rect().size
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var out := Vector3(sin(yaw) * cos(high), sin(high), cos(yaw) * cos(high))
@@ -647,7 +649,13 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float) -> 
 			var far: float = (need - (p - focus).dot(out)) * s[1]
 			from = maxf(from, a - far * s[3])
 			to = minf(to, a + far * s[2])
-		slide += (s[0] as Vector3) * (clampf(0.0, from, to) if from <= to else (from + to) * 0.5)
+		var best := 0.0
+		if with_foe:         # what's left over goes to the boar
+			var b: Vector3 = sim.boar.at + Vector3(0, 0.6, 0) - focus
+			var a: float = b.dot(s[0]) - s[4]
+			var far: float = (need - b.dot(out)) * s[1]
+			best = clampf(0.0, minf(a - far * s[3] * 0.9, a + far * s[2] * 0.9), maxf(a - far * s[3] * 0.9, a + far * s[2] * 0.9))
+		slide += (s[0] as Vector3) * (clampf(best, from, to) if from <= to else (from + to) * 0.5)
 	return [need, slide]
 
 

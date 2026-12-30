@@ -144,6 +144,7 @@ func _pose_to(p: Pet, to: Dictionary, k: float) -> void:
 ## A child built it once. Half its boards are gone, and moss has the rest.
 func _treehouse() -> void:
 	var h := Node3D.new()
+	h.name = "Treehouse"
 	h.position = Map.MOSS + Vector3(1.7, 0, 2.3)
 	add_child(h)
 	var trunk := CylinderMesh.new()
