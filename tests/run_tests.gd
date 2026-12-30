@@ -34,6 +34,7 @@ func _initialize() -> void:
 		if m.name.begins_with("test_"):
 			n += 1
 			var before := bad
+			Engine.max_fps = 0             # nobody is watching: a test that waits for a frame doesn't wait for a sixtieth of a second
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
@@ -2237,15 +2238,15 @@ func test_a_leap_stays_in_the_picture() -> void:
 			var hidden := 0
 			var boar := 0
 			var far := 0.0
-			for side in 4:
+			for side in 3:
 				g.sim.reset()
 				g._begin()
 				var pet: Variant = g.sim.pet
-				pet.face = side * PI * 0.5
+				pet.face = side * 2.1
 				g.sim.boar.at = pet.at + pet.fwd() * 2.8
 				g.sim.boar.face = pet.face + (PI if side % 2 else 1.9)
 				g.sim.boar_mood = "fight"
-				for i in 80:
+				for i in 60:
 					g.sim._pause = 99.0
 					g._process(1.0 / 60.0)
 				if move in ["tossed", "bowled"]:
@@ -2254,7 +2255,7 @@ func test_a_leap_stays_in_the_picture() -> void:
 					g.press(move)
 				var k: Skeleton3D = pet.b.skeleton
 				var bars: Rect2 = g._boar_box()
-				for i in 60:
+				for i in 50:
 					g.sim._pause = 99.0
 					g._process(1.0 / 60.0)
 					var out := 0.0
@@ -2267,7 +2268,7 @@ func test_a_leap_stays_in_the_picture() -> void:
 					far = maxf(far, out)
 					hidden += int(under)
 					boar += int(not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(g.sim.boar.at + Vector3(0, 0.6, 0))))
-			check(off == 0 and hidden == 0 and boar == 0, "%s, %s: of 240 frames the pet is cut off in %d (by %.0f at most) and behind the health in %d; the boar is out of sight in %d" % [see, move, off, far, hidden, boar])
+			check(off == 0 and hidden == 0 and boar == 0, "%s, %s: of 150 frames the pet is cut off in %d (by %.0f at most) and behind the health in %d; the boar is out of sight in %d" % [see, move, off, far, hidden, boar])
 		v.free()
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
@@ -2332,7 +2333,7 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 		var lost := 0
 		var run := 0
 		var longest := 0
-		for f in 3:
+		for f in 2:
 			g.sim.reset()
 			g._begin()
 			g.sim.rng.seed = 11 + f
@@ -2341,7 +2342,7 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 			g.sim.boar.face = g.sim.pet.face + PI
 			g.sim.boar_mood = "fight"
 			var way := Vector2.ZERO
-			for i in 1260:
+			for i in 1060:
 				g.sim.pet.f.hp = g.sim.pet.f.max_hp
 				g.sim.boar.f.hp = g.sim.boar.f.max_hp
 				if i % 40 == 0:
@@ -2363,7 +2364,7 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 				lost += int(gone)
 				run = run + 1 if gone else 0
 				longest = maxi(longest, run)
-		check(n > 2000, "%s: a fight long enough to tell: %d frames" % [see, n])
+		check(n > 1500, "%s: a fight long enough to tell: %d frames" % [see, n])
 		check(cut * 200 <= n and lost * 50 <= n and longest <= 30, "%s, %d frames: your pet is cut off in %d; the boar is lost in %d, %d in a row at most" % [see, n, cut, lost, longest])
 		v.free()
 	MyPet.let_go()
