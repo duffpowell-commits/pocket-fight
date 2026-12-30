@@ -2082,6 +2082,79 @@ func test_brawl_strike_keeps_its_distance() -> void:
 	s.free()
 
 
+## Vig, Dec 30 2026, playing a snake with octopus arms: the tail ran off the screen and under the buttons, and upright the buttons were tiny.
+## Every bone of a long pet is on the screen and clear of every button, wide or upright, walking or fighting, for either hand.
+func test_long_pets_stay_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_long.json"
+	var s := root.get_node("Settings")
+	var hand: bool = s.values.left_handed
+	for who: String in ["snake", "giraffe", "fox"]:
+		var r := Recipe.fresh([who, "octopus", "cat"] if who == "snake" else ["giraffe", "snake", "octopus"] if who == "giraffe" else ["fox", "owl"], who, who)
+		if who != "fox":
+			r.tail = "snake"
+			r.arms = "octopus"
+		r.name = "Long"
+		Recipe.store(r, MyPet.path)
+		MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+		for see: Vector2i in [Vector2i(960, 540), Vector2i(1168, 540), Vector2i(960, 2078)]:
+			for left: bool in [false, true]:
+				s.values.left_handed = left
+				var v := SubViewport.new()
+				v.size = see
+				root.add_child(v)
+				var g: Node = load("res://scenes/forest.tscn").instantiate()
+				v.add_child(g)
+				g.set_process(false)
+				g.cam.make_current()
+				g._begin()
+				var tall: bool = see.y > see.x
+				check(g.upright() == tall and is_equal_approx(g._hud_k, 1.9 if tall else 1.0), "%s: controls are drawn %.1f times as big" % [see, g._hud_k])
+				if who == "fox" and not tall:
+					check(g._room_for([g._end(false), g._end(true)], Vector3.ZERO, 0.4, 0.4, 40.0, 5.0) == [5.0, Vector3.ZERO], "a pet as short as the first fox is framed as it always was")
+				for fight: bool in [false, true]:
+					if fight:
+						g.sim._pause = 99.0
+						g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.6
+						g.sim.boar.face = g.sim.pet.face + PI
+						g.sim.boar_mood = "fight"
+					for i in 120:
+						g._process(1.0 / 60.0)
+					var k: Skeleton3D = g.sim.pet.b.skeleton
+					var lost := 0
+					var under := 0
+					for i in k.get_bone_count():
+						var at: Vector3 = k.global_transform * k.get_bone_global_pose(i).origin
+						var q: Vector2 = g.cam.unproject_position(at)
+						lost += int(g.cam.is_position_behind(at) or not Rect2(Vector2.ZERO, see).has_point(q))
+						for m: String in g.pad.SPOTS:
+							under += int(g.pad.spot(m).distance_to(q / g._hud_k) < g.pad.SPOTS[m][2])
+					if who != "fox" or tall:
+						check(lost == 0 and under == 0, "%s on %s, %s, left hand %s: %d bones off the screen, %d under a button" % [who, see, "fighting" if fight else "walking", left, lost, under])
+				# a thumb lands on the button it sees
+				var hit := []
+				g.pad.pressed.connect(func(m: String): hit.append(m))
+				for m: String in g.pad.SPOTS:
+					var inv: Transform2D = g.pad.get_global_transform_with_canvas().affine_inverse()
+					g.pad.finger(5, inv * (g.pad.spot(m) * g._hud_k), true)
+					g.pad.finger(5, Vector2.ZERO, false)
+				check(hit == g.pad.SPOTS.keys(), "%s: every button answers where it's drawn: %s" % [see, hit])
+				var pause: Rect2 = g._pause_btn.get_global_rect()
+				check(Rect2(Vector2.ZERO, see).encloses(pause), "%s: PAUSE is on the screen: %s" % [see, pause])
+				v.free()
+	s.values.left_handed = hand
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## START OVER in the middle of a throw: the first picture of the new fight is the first picture of any fight.
 func test_brawl_restart_leaves_nothing_behind() -> void:
 	var G := load("res://scripts/brawl.gd")
