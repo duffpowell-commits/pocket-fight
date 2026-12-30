@@ -277,7 +277,6 @@ func _build_hud() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_node("Screen").add_child(_hud)
 	_fit_hud()
-	var low: float = LOWER if upright() else 0.0
 	var left: bool = get_node("/root/Settings").get_value("left_handed")
 	pad = Pad.new()
 	pad.left = left
@@ -290,8 +289,8 @@ func _build_hud() -> void:
 	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bars.draw.connect(_draw_bars)
 	_hud.add_child(_bars)
-	_banner = _line(38, 100 + low)
-	_sub = _line(24, 148 + low)
+	_banner = _line(38, 100 + (WORDS_LOWER if upright() else 0.0))
+	_sub = _line(24, 148 + (WORDS_LOWER if upright() else 0.0))
 	_say("", "", 0.0)       # The new HUD has no active break or reserved space.
 	_tell = _line(30, 0)
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -306,7 +305,14 @@ func _build_hud() -> void:
 	note.offset_right = note.offset_left + wide
 	if left:
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	note.offset_top = 64 + low
+	note.offset_top = 64
+	if upright():                            # no room beside the boar's health: a row of its own under it, all the way across
+		note.anchor_left = 0.0
+		note.anchor_right = 1.0
+		note.offset_left = 20
+		note.offset_right = -20
+		note.offset_top = _boar_box().end.y + 10
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud.add_child(note)
 	_pause_btn = UI.button("PAUSE", func(): pause())
 	_pause_btn.anchor_left = 0.0 if left else 1.0
@@ -323,7 +329,8 @@ func _build_hud() -> void:
 
 ## Held upright (a browser window can be), everything is measured against the narrow side and the controls would be the size of a fingernail:
 ## they're drawn bigger, and the boar's health goes on a row of its own.
-const LOWER := 80.0
+const LOWER := 80.0                    # the boar's health
+const WORDS_LOWER := 200.0             # the big words, under that and under the note about the last fight, three lines of it
 func upright() -> bool:
 	var s := get_viewport().get_visible_rect().size
 	return s.y > s.x
@@ -368,19 +375,26 @@ func _line(size: int, top: float) -> Label:
 	return l
 
 
+## The boar's health and its three parts under it.
+func _boar_box() -> Rect2:
+	var w := get_viewport().get_visible_rect().size.x / _hud_k
+	var bw := minf(420.0, w - 40.0 if upright() else w * 0.42)
+	return Rect2((w - bw) * 0.5, 36.0 + (LOWER if upright() else 0.0), bw, 58)
+
+
 func _draw_bars() -> void:
 	var w := _bars.size.x
 	var left: bool = pad.left
 	# the boar: middle of the top edge, its three parts under it
-	var low: float = LOWER if upright() else 0.0
-	var bw := minf(420.0, w * 0.42 if low == 0.0 else w - 40.0)
-	var x := (w - bw) * 0.5
-	_bar(Rect2(x, 36 + low, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
+	var box := _boar_box()
+	var bw := box.size.x
+	var x := box.position.x
+	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
 	var cw := (bw - 16.0) / 3.0
 	var i := 0
 	for m: String in ["charge", "hook", "fling"]:
 		var part: String = Rules.BOAR[m]
-		var r := Rect2(x + i * (cw + 8.0), 62 + low, cw, 32)
+		var r := Rect2(x + i * (cw + 8.0), box.position.y + 26, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
 		var gone: bool = sim.boar.f.broken(part)
 		_bars.draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 8)), UI.PAPER_INK)
@@ -645,7 +659,7 @@ func _telegraph() -> void:
 		if not cam.is_position_behind(p):
 			_tell.text = TELL_WORDS[b.move]
 			_tell.position = _on_hud(p) - _tell.size * 0.5
-			_tell.position.y = maxf(_tell.position.y, (104.0 if _banner_left <= 0.0 else 184.0) + (LOWER if upright() else 0.0))       # never over the boar's health
+			_tell.position.y = maxf(_tell.position.y, (104.0 if _banner_left <= 0.0 else 184.0) + (WORDS_LOWER if upright() else 0.0))       # never over the boar's health
 			_tell.scale = Vector2.ONE * (1.0 + 0.12 * sin(k * 22.0))
 			_tell.pivot_offset = _tell.size * 0.5
 	else:

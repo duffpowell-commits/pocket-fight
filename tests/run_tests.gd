@@ -2155,6 +2155,53 @@ func test_long_pets_stay_in_the_picture() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## Codex, Dec 30 2026: upright, the note that the last fight isn't cleared yet lay over the boar's health. Whatever the note, the hand or the text
+## size, it has a place of its own.
+func test_clear_note_has_its_own_place() -> void:
+	const N = preload("res://scripts/clear_note.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	F.forest_path = "user://test_note.json"
+	var s := root.get_node("Settings")
+	var was := [s.values.left_handed, s.values.text_size]
+	for see: Vector2i in [Vector2i(960, 540), Vector2i(1168, 540), Vector2i(960, 2078), Vector2i(960, 1280)]:
+		for left: bool in [false, true]:
+			for size_: int in [1, 3]:
+				s.values.left_handed = left
+				s.values.text_size = size_
+				var v := SubViewport.new()
+				v.size = see
+				root.add_child(v)
+				var g: Node = load("res://scenes/forest.tscn").instantiate()
+				v.add_child(g)
+				g.set_process(false)
+				var note: Label = g._hud.get_node("ClearNote")
+				note.set_process(false)
+				var w: float = see.x / g._hud_k
+				var pw := minf(230.0, w * 0.22)
+				var taken := {"the boar's health": g._boar_box().grow_individual(5, 26, 5, 6), "your pet's": Rect2(w - 20 - pw if left else 20.0, 14, pw, 46), "PAUSE": g._pause_btn.get_rect()}
+				if see.y > see.x:
+					taken["the big words"] = Rect2(0, g._banner.position.y, w, 90)
+				for state: int in N.WORDS:
+					if N.WORDS[state] == "":
+						continue
+					note.text = N.WORDS[state]
+					await process_frame
+					await process_frame
+					var tall := note.get_line_count() * note.get_line_height()
+					var at := Rect2(note.position, Vector2(note.size.x, tall))
+					check(at.position.x >= 0.0 and at.end.x <= w and tall > 0, "%s: the note is on the screen: %s" % [see, at])
+					for what: String in taken:
+						check(not at.intersects(taken[what]), "%s, left hand %s, text size %d, \"%s\" at %s covers %s at %s" % [see, left, size_, note.text, at, what, taken[what]])
+				v.free()
+	s.values.left_handed = was[0]
+	s.values.text_size = was[1]
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	F.forest_path = "user://forest.json"
+	F.save_path = "user://boar_fight.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## START OVER in the middle of a throw: the first picture of the new fight is the first picture of any fight.
 func test_brawl_restart_leaves_nothing_behind() -> void:
 	var G := load("res://scripts/brawl.gd")
