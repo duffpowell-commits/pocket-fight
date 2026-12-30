@@ -118,6 +118,15 @@ static func octopus_arms_stay_up(check: Callable, tree: SceneTree) -> void:
 	check.call(Maker.build(Recipe.fresh(["fox", "owl"], "fox", "fox"), 3.0).limbs.is_empty(), "no octopus, no extra joints")
 
 
+## However many animals are in it and however big they are, a pet stays light enough to carry two of on a phone, with its ink and parts whole.
+static func pets_fit_a_phone(check: Callable) -> void:
+	for q: Array in [["fox", "owl", "snake", "deer", "octopus"], ["rhino", "elephant", "bear"], ["giraffe", "spider", "lionfish", "goat", "hyena"], ["deer", "snake", "toucan"], ["cat", "bee"]]:
+		var r := Recipe.fresh(q, q[0], q[0])
+		for p: String in ["wings", "horns", "back", "arms"]:
+			for k: String in q: if k in Recipe.gives(p): r[p] = k
+		var g := Maker.whole(r); var n: int = (g.I.size() + g.marks.I.size() + g.extra.I.size() + g.eye.I.size()) / 3; check.call(n <= Maker.BUDGET, "%s: %d triangles, %d is the most" % ["+".join(q), n, Maker.BUDGET])
+
+
 ## A trunk, a wing or a tail doesn't go into the ground either: it lifts from its root.
 static func made_pets_stay_above_ground(check: Callable, tree: SceneTree) -> void:
 	var Own: GDScript = Arms.Own; var was: String = Own.path; Own.path = "user://test_ground.json"
@@ -190,3 +199,20 @@ static func new_pet_screen(check: Callable, tree: SceneTree) -> void:
 	check.call(m.page == "edit" and m.pet.horns == "deer" and m.pet.colors == {"tail": ["Teal", "", ""]}, "the edit is still there after the app closes"); m.pet.name = "Vig"; m.sure(); check.call(Recipe.kept().is_empty(), "nothing is kept until you say so"); m.keep(); var k := Recipe.kept(); check.call(m.page == "done" and k.name == "Vig" and k.horns == "deer", "the pet is saved"); check.call(not FileAccess.file_exists("user://new_pet.json"), "the half-finished file is gone"); m.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pet.json"))
 	if real != "": var f := FileAccess.open("user://pet.json", FileAccess.WRITE); f.store_string(real); f.close()
+
+
+## What you see is what you keep, and nothing you did is thrown away on the way there.
+static func new_pet_keeps_what_you_did(check: Callable, tree: SceneTree) -> void:
+	var Own: GDScript = Arms.Own; var was: String = Own.path; Own.path = "user://test_keeps.json"; var draft := ProjectSettings.globalize_path("user://new_pet.json")
+	for f in [draft, ProjectSettings.globalize_path(Own.path)]: DirAccess.remove_absolute(f)
+	var S: PackedScene = load("res://scenes/new_pet.tscn"); var m: Node = S.instantiate(); tree.root.add_child(m)
+	for a in [1, 1, 1, 3, 0, 1, 2, 1, 2]: m.answer(Quiz.next(m.log), a)
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://new_pet.json")); var n: int = d.log.size() if d is Dictionary else 0; check.call(n == 9, "every answer is saved as it's given: %d of 9" % n)
+	m.answer(Quiz.next(m.log), 3); m.edit(); m._change(Recipe.give(m.pet, "horns", "deer")); m._change(Recipe.paint(m.pet, "all", 0, "Teal")); m.back()
+	check.call(m.page == "meet" and m.pet.horns == "deer" and m.pet.colors.all[0] == "Teal", "BACK from the edit keeps the edit"); m.edit(); check.call(m.pet.horns == "deer", "and it's there when you go on"); m.back(); m.back(); check.call(m.page == "ask" and m.log.size() == 9, "one answer back")
+	m.answer(Quiz.next(m.log), 3); check.call(m.pet.horns == "deer", "the same answer again makes the same animal, with your changes on it"); m.back(); m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m); m.answer(Quiz.next(m.log), 3); check.call(m.pet.horns == "deer", "even after the app closes in between")
+	m.stage.pet = m.stage.Pet.new(); m.stage.full = true; m.stage.shown = Recipe.body_of(m.pet); check.call(m.stage.has(m.pet), "the grown body is this animal"); var two := Recipe.fresh(["wolf", "owl", "deer", "bee"], "wolf", "wolf"); two.fight = ["wolf", "owl", "bee"]; m.pet = two; m.stage.shown = Recipe.body_of(two); m.stage._wish = two.duplicate(true)
+	m._change(Recipe.swap(two, 3, "")); check.call(m.stage._wish.names == m.pet.names, "taking an animal out grows a new body even when it was one of the fighters: %s, on screen %s" % [m.pet.names, m.stage._wish.names]); check.call(not m.stage.has(m.pet), "the old body is never taken for the new animal")
+	m.stage.pet.free(); m.stage.pet = null; m.free(); for f in [draft, ProjectSettings.globalize_path(Own.path)]: DirAccess.remove_absolute(f)
+	Own.path = was
+	var N: GDScript = load("res://scripts/new_pet.gd"); N.after = "res://scenes/forest.tscn"; m = S.instantiate(); tree.root.add_child(m); check.call(m.way_out() == "res://scenes/title.tscn", "backing out of the first question goes to the title, not into the Forest with no animal"); m.free(); N.after = "res://scenes/title.tscn"; DirAccess.remove_absolute(draft)

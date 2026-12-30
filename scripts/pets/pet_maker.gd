@@ -179,6 +179,23 @@ static func march(s: Shapes, o: Vector3, d: Vector3) -> Vector3:
 		t += maxf(0.0015, -q * 0.8)
 	return o + d * t
 
+## The most triangles a pet may have, wherever it goes: the first pet's, which phones carry two of.
+const BUDGET := 45778
+
+
+## A pet grown as finely as the budget allows. A big or a five animal one gets slightly wider spacing in its skin; its shape, ink and parts are
+## the same. Feathers, arms and marks don't shrink with the spacing, so a rough one grown first says how much is left for the skin.
+static func whole(recipe: Dictionary, threads := true) -> Dictionary:
+	return build(recipe, spacing(recipe, threads), threads)
+
+
+static func spacing(recipe: Dictionary, threads := true) -> float:
+	var g := build(recipe, 3.0, threads)
+	var skin: float = g.I.size() / 3.0 * 9.6
+	var rest: float = (g.extra.I.size() + g.eye.I.size()) / 3.0 + maxf(g.marks.I.size() / 3.0 * 3.8, 3400.0)
+	return clampf(sqrt(skin / maxf(BUDGET - rest, 9000.0)), 1.0, 1.5)
+
+
 # ------------------------------------------------------------------ the pet
 ## Grows one pet. `pet` holds names, lead and the eleven parts (pet_recipe.gd checks it first). `coarse` 1 is the real thing, 1.55 a quicker
 ## body for the edit screen. `plain` = the numbers only, without the changes that help it walk (the tests compare those).
@@ -358,7 +375,7 @@ static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := fals
 		for a: String in A: A[a].append_array(q[a])
 	ms.paint = _lap(clock); clock = Time.get_ticks_usec()
 	var R := {"head": region(names, pet.face, "head"), "body": region(names, pet.coat if pet.coat else pet.lead), "tail": region(names, pet.tail, "tail")}
-	var marks := PetInk.marks({"P": P, "N": N, "A": A, "id": id, "D": D, "lo": lo, "g": g, "nx": nx, "ny": ny, "nz": nz_, "R": R, "hs": hs, "lg": f.lg, "rough": coarse > 1.2}, threads)
+	var marks := PetInk.marks({"P": P, "N": N, "A": A, "id": id, "D": D, "lo": lo, "g": g, "nx": nx, "ny": ny, "nz": nz_, "R": R, "hs": hs, "lg": f.lg, "rough": coarse > 1.5}, threads)
 	ms.ink = _lap(clock); clock = Time.get_ticks_usec()
 	var extra := Parts.hard_mesh(hard, k.feathers); var eye := Parts.eye_mesh(eyes, hf)
 	ms.parts = _lap(clock)

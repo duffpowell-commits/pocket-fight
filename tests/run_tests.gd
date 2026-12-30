@@ -234,9 +234,11 @@ func test_people() -> void:
 
 
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
+func test_pets_fit_a_phone() -> void: MadePets.pets_fit_a_phone(check)
 func test_made_pets_stay_above_ground() -> void: MadePets.made_pets_stay_above_ground(check, self)
 func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)
 func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
+func test_new_pet_keeps_what_you_did() -> void: MadePets.new_pet_keeps_what_you_did(check, self)
 
 
 func test_save_roundtrip() -> void:

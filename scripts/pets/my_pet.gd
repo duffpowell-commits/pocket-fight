@@ -29,7 +29,7 @@ static func body() -> Resource:
 		_thread = null
 		_put(g, _growing)
 	if _body == null or _of != id:
-		_put(Maker.build(r), id)
+		_put(Maker.whole(r), id)
 	return _body
 
 
@@ -55,7 +55,7 @@ static func warm() -> void:
 		return
 	_growing = _id(r)
 	_thread = Thread.new()
-	_thread.start(func() -> Dictionary: return Maker.build(r))
+	_thread.start(func() -> Dictionary: return Maker.whole(r))
 
 
 ## Before the game closes: a thread left running is a crash on some phones.

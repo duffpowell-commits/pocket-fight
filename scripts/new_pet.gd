@@ -20,6 +20,7 @@ static var after := "res://scenes/title.tscn"        # where the game goes once 
 var log: Array = []              # [[question, answer], ...]
 var born := {}                   # what the interview made
 var pet := {}                    # what the hand edit has made of it
+var held := {}                   # {born, pet} while an answer is looked at again: the same animal comes back with its changes on
 var page := ""                   # ask, meet, edit, colors, pick, sure, done
 var stage: Stage
 var _root: Control
@@ -51,16 +52,25 @@ func _open() -> void:
 	for l in (d.get("log") if d.get("log") is Array else []): # only as far as the answers still make sense
 		if log.size() >= Quiz.TOTAL or not l is Array or l.size() != 2 or int(l[0]) != Quiz.next(log) or int(l[1]) < 0 or int(l[1]) > 3: break
 		log.append([int(l[0]), int(l[1])])
+	held = d.get("held") if d.get("held") is Dictionary else {}
 	if log.size() < Quiz.TOTAL: ask(); return
 	born = Quiz.pet(log); var e := Recipe.clean(d.get("pet")); pet = e if not e.is_empty() else born.duplicate(true); stage.show_pet(pet)
-	if e.is_empty(): meet()
+	if not _changed(): meet()
 	else: edit()
+
+
+## A phone with no room left: say so once, where it can be read, and carry on.
+func _warn(ok: bool) -> void:
+	var l := _root.get_node_or_null("Full") as Label
+	if ok and l != null: l.queue_free()
+	if ok or l != null: return
+	l = UI.label("Your phone couldn’t save this. Free some space before you close the game.", 18, UI.key("warn")); l.name = "Full"; l.anchor_right = 1.0; l.offset_top = 4; l.add_theme_color_override("font_outline_color", UI.PAPER_INK); l.add_theme_constant_override("outline_size", 8); _root.add_child(l)
 
 
 func keep_draft() -> void:
 	if own and page != "": Recipe.store(Recipe.clean(pet), MyPet.path); return
 	if page == "done": return
-	var s: Node = SaveFile.new(); s.path = DRAFT; s.write({"log": log, "pet": pet if page in ["edit", "pick", "sure", "colors"] else {}}); s.free()
+	var s: Node = SaveFile.new(); s.path = DRAFT; _warn(s.write({"log": log, "pet": pet if page in ["meet", "edit", "pick", "sure", "colors"] else {}, "held": held})); s.free()
 
 
 func _notification(what: int) -> void:
@@ -75,17 +85,22 @@ func back() -> void:
 		"ask":
 			if log.is_empty(): _leave()
 			else: log.pop_back(); ask()
-		"meet": log.pop_back(); pet = {}; ask()
+		"meet": held = {"born": born, "pet": pet}; log.pop_back(); pet = {}; ask()
 		"edit": meet()
 		"mine": _leave()
 		"pick", "sure", "colors": edit()
 		"done": _leave()
 
 
+## Out of the interview with no animal yet means back to the title, wherever a kept one would have gone.
+func way_out() -> String:
+	return after if own or page == "done" else "res://scenes/title.tscn"
+
+
 func _leave() -> void:
 	keep_draft()
-	if (own or page == "done") and stage.full: MyPet.adopt(Recipe.clean(pet), stage.pet.made)
-	own = false; get_tree().change_scene_to_file(after)
+	if (own or page == "done") and stage.has(pet): MyPet.adopt(Recipe.clean(pet), stage.pet.made)
+	var to := way_out(); own = false; get_tree().change_scene_to_file(to)
 func _drag(e: InputEvent) -> void:
 	if (e is InputEventMouseMotion and e.button_mask & 1) or e is InputEventScreenDrag: stage.turn(-e.relative.x)
 
@@ -123,15 +138,17 @@ func ask() -> void:
 func answer(q: int, a: int) -> void:
 	if page != "ask" or q != Quiz.next(log): return              # a double tap answers once
 	log.append([q, a]); UI.buzz(15)
-	if log.size() < Quiz.TOTAL: ask(); return
-	born = Quiz.pet(log); pet = born.duplicate(true); stage.show_pet(pet); meet()
+	if log.size() < Quiz.TOTAL: keep_draft(); ask(); return
+	born = Quiz.pet(log); pet = born.duplicate(true)
+	var had := Recipe.clean(held.get("born")); if not had.is_empty() and Recipe.body_of(had) == Recipe.body_of(Recipe.clean(born)): pet = Recipe.clean(held.pet)
+	held = {}; stage.show_pet(pet); meet()
 
 
 func _low(k: String) -> String: return (Recipe.animals()[k].name as String).to_lower()
 
 
 func meet() -> void:
-	_clear("meet"); pet = born.duplicate(true); stage.show_pet(pet); _corner("CHANGE AN ANSWER", back); var v := _list(); var why := Quiz.reasons(log, born.names); v.add_child(_say("Nobody move. There it is, in the grass."))
+	_clear("meet"); _corner("CHANGE AN ANSWER", back); var v := _list(); var why := Quiz.reasons(log, born.names); v.add_child(_say("Nobody move. There it is, in the grass."))
 	v.add_child(_text("Mostly %s. %s" % [_low(born.lead), " ".join(born.names.slice(1).map(func(k: String) -> String: return "Some %s." % _low(k)))], 28, UI.ACCENT))
 	for k: String in born.names:
 		var a: Dictionary = Recipe.animals()[k]; var m := Recipe.move(born, k); var j := Recipe.jobs(born, k).map(func(p: String) -> String: return Recipe.word(p, k)); v.add_child(_text(a.name + ("  gives the " + Recipe.listed(j) if j.size() > 0 else ""), 21, UI.ACCENT)); v.add_child(_text("Because %s. %s" % [why[k], a.line], 18)); v.add_child(_text("%s. %s" % [m.name, m.does], 17, UI.DIM))
@@ -188,8 +205,7 @@ func _changed() -> bool:
 
 
 func _change(to: Dictionary) -> void:
-	_mark(); var looks: bool = to.hash() != pet.hash() and to.fight == pet.fight; pet = to
-	if looks: stage.show_pet(pet)
+	_mark(); pet = to; stage.show_pet(pet)
 	if page == "colors": colors()
 	else: edit()
 

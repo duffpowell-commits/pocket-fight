@@ -16,6 +16,7 @@ var spin := 0.0
 var shift := 0.0                 # how far the pet sits left of the middle, in screen halves
 var walk := false
 var full := false                # what's on screen is the real body, not the quick rough one
+var shown := 0                   # which body that is (Recipe.body_of)
 var _wish := {}
 var _busy := false
 var _thread: Thread
@@ -33,29 +34,35 @@ func _exit_tree() -> void:
 	if _thread != null and _thread.is_started(): _thread.wait_to_finish()
 
 
+## Is the body on screen this very animal, grown in full? Only then may the game keep it.
+func has(recipe: Dictionary) -> bool:
+	return pet != null and full and shown == Recipe.body_of(recipe)
+
+
 func show_pet(recipe: Dictionary) -> void:
 	var same: bool = not _wish.is_empty() and Recipe.body_of(_wish) == Recipe.body_of(recipe); _wish = recipe.duplicate(true)
 	if same: # only its colors changed: no need to grow it again
 		if pet != null: Made.color(pet.body, Maker.colors_of(_wish))
 		return
+	full = false
 	if not _busy: _next(1.55 if pet != null else 1.0)
 
 
 func _next(coarse: float) -> void:
 	var want := _wish; _busy = true
 	if OS.has_feature("threads"):
-		_thread = Thread.new(); _thread.start(func() -> Dictionary: return Maker.build(want, coarse))
+		_thread = Thread.new(); _thread.start(func() -> Dictionary: return Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse))
 		while _thread.is_alive():
 			await get_tree().process_frame
 			if not is_inside_tree(): return
 		_out = _thread.wait_to_finish()
 	else: # a browser has no spare thread: let the screen draw once, then grow
-		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.build(want, coarse)
+		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse)
 	_busy = false
 	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
 	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
 	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
-	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; full = coarse == 1.0; grew.emit(full)
+	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; full = coarse == 1.0; shown = Recipe.body_of(want); grew.emit(full)
 	if coarse > 1.0: _next(1.0)
 
 
