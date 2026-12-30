@@ -295,6 +295,45 @@ func test_people() -> void:
 	check(Person.picked() in Person.WHO, "somebody is always picked")
 
 
+## Each of them stands their own way, with both feet flat on the ground wherever the hips sway, and walks out of it without a jump.
+func test_people_stand_their_own_way() -> void:
+	const Person = preload("res://scripts/person.gd")
+	var hands := {}
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		p.speed = 0.0
+		var k := p.skeleton
+		var off := 0.0
+		var tip := 0.0
+		var slid := 0.0
+		var stood := {}
+		for i in 240:
+			p.pose(1.0 / 60.0)
+			for s: String in ["L", "R"]:
+				var foot: int = p._ix["leg%s2" % s]
+				var at := k.get_bone_global_pose(foot)
+				off = maxf(off, absf(at.origin.y - k.get_bone_global_rest(foot).origin.y))
+				tip = maxf(tip, rad_to_deg(at.basis.y.angle_to(Vector3.UP)))
+				if s in stood:
+					slid = maxf(slid, stood[s].distance_to(at.origin))
+				stood[s] = at.origin
+		check(off < 0.006 and tip < 2.0 and slid < 0.001, "%s stands flat: ankles %.1f mm off, soles tipped %.1f degrees, slid %.2f mm" % [who, off * 1000.0, tip, slid * 1000.0])
+		hands[who] = k.get_bone_global_pose(p._ix["armR2"]).origin
+		var most := 0.0
+		var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+		for i in 60:
+			p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
+			p.pose(1.0 / 60.0)
+			var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+			most = maxf(most, was.distance_to(now))
+			was = now
+		check(most < 0.12, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
+		p.free()
+	check(hands["ponytail"].distance_to(hands["bob"]) > 0.08 and hands["locs"].distance_to(hands["bob"]) > 0.08, "they don't all hold their hands the same way")
+
+
 ## A jaw you can see (Duff, Dec 30 2026: "jaws arent displaying correctly"): the head is its own shape, and its chin stands well clear of the
 ## throat, so the ink line runs under it. And no shadow of hair or leaves makes patches on a face.
 func test_people_have_a_jaw() -> void:

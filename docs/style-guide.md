@@ -35,6 +35,7 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 
 ## People
 Duff, Dec 30, 2026: "jaws arent displaying correctly and they look to polygonal...I view the players looking as streamlined as animo but with out art style applied".
+Then, about the four people in `assets/people`: "Yes, that's it" (Dec 30, 2026). **Locked:** their faces, hair, outfits and proportions.
 - **Shapes like clean anime, drawn in our look.** Smooth heads, big rounded locks of hair, slim clothes without wrinkles. They're grown-ups: about
   seven heads tall, with their own jaws, noses and builds.
 - **The jaw always shows:** the head is a shape of its own over a slim neck, so the pen line runs under it from every side, and the throat below it is
@@ -43,6 +44,7 @@ Duff, Dec 30, 2026: "jaws arent displaying correctly and they look to polygonal.
 - One clean shadow from the light. Shadows of hair, leaves and other things never land on them.
 - Tattoo dots only on clothes, where the shade starts. Never on a face: there they read as stubble.
 - Gold for small things: the hair tie, hoops, a zip.
+- Each stands their own way, weight on one leg, both feet flat (`STANCE` in `scripts/person.gd`).
 
 ## Places
 - Same ink and dots, fewer of them. Flat color patches with hand-cut edges, dots only where a patch goes dark.
