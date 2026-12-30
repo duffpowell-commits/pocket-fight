@@ -2772,6 +2772,39 @@ func test_brawl_says_until_the_old_fight_is_gone() -> void:
 	G.save_path = "user://boar_fight.json"
 
 
+## SLEEP TILL MORNING: DAY 2 isn't shown until the browser has it (Vig's play of PR 19). A phone has it at once, and a slow browser can't keep it dark.
+func test_forest_morning_waits_for_the_save() -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	F.forest_path = "user://test_forest_morning.json"
+	F.tally_path = "user://test_forest_morning.cfg"
+	for how: String in ["phone", "browser", "stuck browser"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+		var web := SlowPage.new()
+		K.page = null if how == "phone" else web
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		root.add_child(g)
+		g.set_process(false)
+		OS.delay_msec(5)
+		g._banner.text = ""
+		g._sleep()
+		if how != "phone":
+			g._wake()
+			check(g._banner.text == "" and g._dark.modulate.a == 1.0, "%s: still dark while it's saving: '%s'" % [how, g._banner.text])
+			if how == "browser":
+				web.lands(F.forest_path)
+			else:
+				g._asleep_ms -= F.DARK_MOST_MS
+			g._wake()
+		check(g._banner.text == "DAY 2" and g._asleep_ms == 0, "%s: then it's morning: '%s'" % [how, g._banner.text])
+		g.free()
+	K.page = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.tally_path))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## The same in the fight: it tells you, it goes on, and a kill brings back the last good save.
 func test_brawl_says_when_it_cannot_save() -> void:
 	const G = preload("res://scripts/brawl.gd")

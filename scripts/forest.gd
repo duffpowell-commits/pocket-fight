@@ -11,6 +11,7 @@ const Life = preload("res://scripts/forest_life.gd")
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
 const RESULT_TRIES := 10         # how often a result that couldn't be saved is tried again, one try every SAVE_EVERY seconds
+const DARK_MOST_MS := 2500      # shorter than SAVE_EVERY: a slow browser never keeps you in the dark
 const RESULT_WAITS := "This result isn't saved yet. Trying again. Close the game now and the fight won't count."
 const RESULT_STUCK := "This result can't be saved. Your phone may be full. Close the game now and the fight won't count."
 
@@ -23,6 +24,7 @@ var _room := 4.9                 # how far back the camera stands, trunks and al
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
 var _dark: ColorRect
+var _asleep_ms := 0                # since when the screen has been dark, 0 = awake
 var _hour_drawn := -1.0
 var _last_step := 0
 
@@ -149,6 +151,7 @@ static func saved() -> bool:
 
 func _process(dt: float) -> void:
 	super(dt)
+	_wake()
 	if paused:
 		return
 	if sim.over != "" and save_failed and _tries < RESULT_TRIES and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:
@@ -359,9 +362,18 @@ func _sleep() -> void:
 	place.at(sim.hour)
 	_camera(1.0, 1.0)
 	_banner.add_theme_color_override("font_color", UI.ink())
-	_say("DAY %d" % sim.day, "", 2.0)
 	get_node("/root/Audio").set_intensity(0.0)
 	checkpoint()
+	_asleep_ms = Time.get_ticks_msec()
+	_wake()
+
+
+## It stays dark until the night is kept, so a morning you have seen is one you come back to. A phone keeps it at once; a browser takes a moment.
+func _wake() -> void:
+	if _asleep_ms == 0 or (kept.state() == Kept.PENDING and not save_failed and Time.get_ticks_msec() - _asleep_ms < DARK_MOST_MS):
+		return
+	_asleep_ms = 0
+	_say("DAY %d" % sim.day, "", 2.0)
 	var tw := create_tween()
 	tw.tween_property(_dark, "modulate:a", 0.0, 1.1)
 
