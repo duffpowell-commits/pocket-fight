@@ -18,6 +18,7 @@ uniform float moth = 0.0;                    // a moth or butterfly wing with it
 uniform int detail = 2;                       // 2 all of it, 1 no dots, 0 colour, lines and gold only: for phones that struggle
 uniform vec3 raw = vec3(0.0);                // legs, neck, claws or snout: 1 = broken, the skin there is raw
 uniform float flash = 0.0;                   // a blow just landed
+#include "res://shaders/scars.gdshaderinc"
 varying vec3 at; varying vec3 way; varying float shine;
 const vec3 INK = vec3(0.028, 0.018, 0.028);
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -77,6 +78,7 @@ void fragment() {
 		vec3 red = mix(vec3(0.30, 0.012, 0.016), vec3(0.62, 0.050, 0.040), step(0.5, form + (torn - 0.5) * 0.5)); float cut = smoothstep(0.10, 0.04, abs(fract((at.y * 0.8 + at.z) * 17.0 + torn * 0.6) - 0.5));
 		c = mix(c, mix(red, INK, cut * 0.9), open); c = mix(c, INK, open * (1.0 - smoothstep(0.50, 0.58, w + (torn - 0.5) * 0.7)));
 	}
+	if (scars > 0 && !part && !plain) c = scarred(c, scar(at, mark), INK, form);
 	ALBEDO = mix(c, vec3(1.0, 0.95, 0.85), flash * 0.30);
 }
 void light() {

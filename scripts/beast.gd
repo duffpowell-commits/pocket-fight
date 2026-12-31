@@ -4,6 +4,7 @@ extends "res://scripts/pet_3d.gd"
 ## so a blow lands where you see it land.
 
 const MyPet = preload("res://scripts/pets/my_pet.gd")
+const Scars = preload("res://scripts/scars.gd")
 
 ## Wind-up and blow for each move, as pose numbers (pet_3d.gd `pose`). The walk carries on underneath.
 const MOVES := {
@@ -101,6 +102,7 @@ var mood := ""                   # how it stands when it isn't in a move: "" rea
 var shown_broken := {}           # part -> true once it shows
 var flash := 0.0
 var raw := Vector3.ZERO          # legs, neck, claws or snout: 1 = the skin there is raw
+var scars := []                  # what lost fights left on it, for good (scars.gd)
 var spin := Vector3.ZERO         # the whole animal turned over in the air or on the ground, around its middle
 var held := 0.0                  # seconds its teeth stay in, shaking
 var heave := 0.0                   # Old Moss at his ladder: 0 stooped, 1 all the way up
@@ -139,8 +141,22 @@ func set_detail(n: int) -> void:
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
 		m.set_shader_parameter("flash", flash)      # a hit freezes the picture, and drive() waits: the flash has to come along
+	wear_scars(scars)
 	for p: String in shown_broken:          # drawn again, same wounds: what came off stays off
 		_take_off(p)
+
+
+## The scars it has from here on.
+func wear_scars(list: Array) -> void:
+	scars = list.duplicate(true)
+	if scars.is_empty() and _mats.all(func(m: ShaderMaterial) -> bool: return not m.get_shader_parameter("scars")):
+		return
+	var on := Scars.lay(scars, body.mesh, _rest, MadePet.TURN if made != null else Basis.IDENTITY)
+	for m in _mats:
+		m.set_shader_parameter("scars", scars.size())
+		m.set_shader_parameter("scar_at", on[0])
+		m.set_shader_parameter("scar_along", on[1])
+		m.set_shader_parameter("scar_out", on[2])
 
 
 func _keep(m: Material) -> void:

@@ -13,6 +13,7 @@ extends "res://scripts/brawl_sim.gd"
 
 const Map = preload("res://scripts/forest_map.gd")
 const Story = preload("res://scripts/forest_story.gd")
+const Scars = preload("res://scripts/scars.gd")
 const MORNING := 7.0
 const DUSK := 20.5
 const DAWN := 5.5
@@ -51,6 +52,8 @@ var ladder := 1.0                # 1 = up on the boards, 0 = hanging down to the
 var _moss_at := 0.0              # where on his round he is, radians from the ladder
 var _moss_left := 0.0            # seconds left of what he's doing
 var _saw_push := false
+var scars := []                  # one for every fight lost, where the last blow landed. They stay
+var _took_it := {}               # that blow: who, which part, which side
 var mine := false                # you beat Old Moss: the Forest is yours
 var _last_move := ""
 var _shy := 0.0                  # seconds the boar is still busy getting out of your way
@@ -78,6 +81,8 @@ func reset() -> void:
 	moss_met = false
 	moss_watched = false
 	mine = false
+	scars = []
+	pet.b.wear_scars(scars)
 	moss.foe = pet
 	_new_moss()
 	_moss_calm(0.35)
@@ -168,6 +173,8 @@ func step(dt: float) -> void:
 		_counted = true
 		fights += 1
 		wins += int(over == "won")
+		if over == "lost":                                 # you see it in the morning, once it has healed (sleep())
+			scars = Scars.add(scars, _took_it.get("by", boar.who), _took_it.get("part", ""), _took_it.get("side", 1))
 	if over == "won" and boar == moss and moss_mood == "fight":
 		_moss_yields()
 	elif over == "won" and boar == hog and boar_mood != "gone":
@@ -210,6 +217,7 @@ func sleep() -> void:
 	pet.b.limp = {}
 	pet.b.shown_broken = {}
 	pet.b.raw = Vector3.ZERO
+	pet.b.scars = scars
 	pet.b.set_detail(pet.b.detail)
 	_want = ""
 	freeze = 0.0
@@ -804,6 +812,8 @@ func _land(s: Half, got: Dictionary) -> void:
 		else:
 			_moss_fight(true)
 		boar.f.lose(minf(t.ambush_dmg, boar.f.hp - 1.0))
+	if s != pet:
+		_took_it = {"by": s.who, "part": got.part, "side": 1 if (got.at - pet.at).dot(Vector3(cos(pet.face), 0, -sin(pet.face))) >= 0.0 else -1}
 	super(s, got)
 	if unseen and over == "" and boar.move != "stun":
 		_start(boar, "stun", "live", t.ambush_stun)
@@ -821,7 +831,7 @@ func to_dict() -> Dictionary:
 		return {"time": time, "pet": {"hp": fresh.hp, "parts": fresh.parts, "wait": fresh.wait, "x": bed.x, "z": bed.z, "face": 0.0},
 			"boar": {"hp": other.hp, "parts": other.parts, "wait": other.wait, "x": den.x, "z": den.z, "face": PI},
 			"forest": {"hour": MORNING, "day": day + int(hour >= DAWN), "beaten": beaten, "gone": false, "fights": fights, "wins": wins,
-				"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine}}
+				"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine, "scars": scars}}
 	var foe := boar
 	boar = hog                                 # Old Moss's wounds aren't kept: leave, and he's whole again
 	var whole := hog.f
@@ -831,7 +841,7 @@ func to_dict() -> Dictionary:
 	hog.f = whole
 	boar = foe
 	out["forest"] = {"hour": hour, "day": day, "beaten": beaten, "gone": boar_mood == "gone", "fights": fights, "wins": wins,
-		"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine}
+		"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine, "scars": scars}
 	return out
 
 
@@ -852,6 +862,8 @@ func from_dict(d: Dictionary) -> bool:
 		moss_met = f.get("moss_met") is bool and f["moss_met"]
 		moss_watched = f.get("moss_watched") is bool and f["moss_watched"]
 		mine = f.get("mine") is bool and f["mine"]
+		scars = Scars.clean(f.get("scars"))
+		pet.b.wear_scars(scars)
 		if mine and not story.said.has("ruled") and not story.said.has("ruled_watched"):      # he never got to say it
 			story.owed = "ruled_watched" if moss_watched else "ruled"
 		_new_moss()
