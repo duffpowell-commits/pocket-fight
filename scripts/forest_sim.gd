@@ -286,6 +286,14 @@ func _think(dt: float) -> void:
 		return
 	var sure := _senses()
 	notice = clampf(notice + (sure if sure > 0.0 else -0.35) * dt, 0.0, 1.0)
+	if notice >= 1.0 and mine:                  # the Forest is yours. It gets out of your way, unless you start something
+		var away := _flat(hog.at - pet.at).normalized()
+		notice = 0.0
+		boar_mood = "graze" if not night() else "doze"
+		_eat = 0.0
+		_goal = Map.push_out((hog.at + away * 6.0).limit_length(_edge() - 2.0), 1.0)
+		say("gives_way", {"at": hog.at})
+		return
 	if notice >= 1.0:
 		wake(false)
 		return

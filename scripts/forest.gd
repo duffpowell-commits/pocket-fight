@@ -82,6 +82,8 @@ func _begin(from: Dictionary = {}) -> void:
 		sim.wins = int(c.get_value("forest", "won", 0))
 		sim.counts_known = true
 	_in_tally = -1
+	if sim.mine:
+		place.yours(self, true)
 	_clean()
 	_dist = 4.9
 	_measure()
@@ -197,7 +199,8 @@ func _process(dt: float) -> void:
 			_side = -_side
 		person.follow(p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
 	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
-	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
+	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour, sim.mine)
+	place.sparks(p.at, sim.night())
 	life.set_ladder(sim.ladder)
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
@@ -287,7 +290,7 @@ func _camera(k: float, dt: float) -> void:
 	_yaw = lerp_angle(yaw, fight[0], m)
 	_focus = focus.lerp(fight[1], m)
 	_dist = lerpf(dist, fight[2], m)
-	var high := lerpf(0.23, cam_high, m)
+	var high := lerpf(0.23, cam_high - 0.13 * _big, m)
 	cam.v_offset = lerpf(0.0, fight[3], m)
 	cam.fov = lerpf(_lens(50.0), fight[4], m)
 	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
@@ -465,7 +468,10 @@ func _react(e: Dictionary) -> void:
 				_sfx("beast_roar", 0.50, 2.0)
 			get_node("/root/Audio").set_intensity(1.0)
 		"mine":
+			place.yours(self, false)
 			checkpoint()
+		"gives_way":
+			_sfx("beast_grunt", 1.25, -8.0)
 		"ruler_calm":
 			get_node("/root/Audio").set_intensity(0.0)
 

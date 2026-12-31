@@ -49,6 +49,7 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
+var _big := 0.0                    # 1 = the one you're up against is as big as Old Moss
 var _give := {"boar": 0.0, "person": 0.0}      # how much further back it stands to keep them in
 var _tick := 0.0
 var _body := PackedVector3Array()      # the pet, bone by bone, this frame
@@ -549,6 +550,11 @@ func add_trauma(a: float) -> void:
 	_trauma = clampf(_trauma + a, 0.0, 1.0)
 
 
+## How much more of the picture this one needs than a boar: Old Moss is twice as tall, antlers and all.
+func _bigger() -> float:
+	return 0.0 if sim.boar.who == "boar" else 1.0
+
+
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
 func _camera(k: float, dt: float) -> void:
 	_tick = dt
@@ -563,14 +569,17 @@ func _camera(k: float, dt: float) -> void:
 		var quick := 1.5 if upright() else 1.0        # less room at the sides, so it goes round sooner
 		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * quick * dt, -PI, PI)
 	_up = lerpf(_up, sim.pet.air, 1.0 - exp(-14.0 * dt))        # it looks up as fast as the pet climbs
-	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up, 0)
+	_big = lerpf(_big, _bigger(), 1.0 - exp(-3.0 * dt)) if k < 1.0 else _bigger()
+	var high := cam_high - 0.13 * _big
+	var near := cam_near + 1.9 * _big
+	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up + 0.55 * _big, 0)
 	var head: Vector3 = sim.pet.at + sim.pet.fwd() * _ahead * 0.5 + Vector3(0, 0.6 + _up * (1.0 + _ahead), 0)          # in a dive it stands on its tail
 	var room := _room_for([_end(false), _end(true), head, sim.boar.at + sim.boar.fwd() * 1.1 * sim.boar.b.size, sim.boar.at - sim.boar.fwd() * 1.1 * sim.boar.b.size],
-		mid, _yaw, cam_high, cam_fov, cam_near + d * cam_gap)
+		mid, _yaw, high, cam_fov, near + d * cam_gap)
 	mid += room[1]
 	_focus = _focus.lerp(mid, k)
 	_focus.y = lerpf(_focus.y, mid.y, 1.0 - exp(-12.0 * dt))
-	_dist = lerpf(_dist, maxf(room[0], cam_near + d * cam_gap + sim.pet.air * 1.5), k * 0.7 if k < 1.0 else 1.0)
+	_dist = lerpf(_dist, maxf(room[0], near + d * cam_gap + sim.pet.air * 1.5), k * 0.7 if k < 1.0 else 1.0)
 	cam.v_offset = -0.010 * _dist * maxf(0.0, 1.0 - _up)          # both animals sit above the thumbs
 	_trauma = maxf(0.0, _trauma - dt * 2.2)
 	var s := _trauma * _trauma * shake
@@ -582,11 +591,11 @@ func _camera(k: float, dt: float) -> void:
 	var more := 0.0
 	if k < 1.0:              # a cut goes straight to the place it settles in, and the body still stands as the last fight left it
 		_body = _bones()
-		var hold := _hold(_focus + jig, _yaw, cam_high, cam.fov, _dist, 1.0, "boar")      # shaken and shoved as it is
+		var hold := _hold(_focus + jig, _yaw, high, cam.fov, _dist, 1.0, "boar")      # shaken and shoved as it is
 		_focus += hold[1]
 		_dist = hold[0]
 		more = hold[2]
-	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * (_dist + more) + jig
+	cam.global_position = _focus + Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high)) * (_dist + more) + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
 
@@ -649,7 +658,7 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 		need = maxf(need, (pet[0] + pet[1]) / (s[1] * (s[2] + s[3])))
 		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
 	need = minf(need, dist + 3.0)
-	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
+	var more := (minf(both, maxf(need, 13.0 + 3.0 * _big if tilt else dist + 1.2 + 2.0 * _big)) - need)      # further back than that and a boar is a dot
 	_give[who] = lerpf(_give[who], more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
 	var keep := need                 # what to carry to the next frame: the boar's share isn't in it, or it would pile up
 	need += _give[who] * foe
@@ -671,6 +680,9 @@ func _others(_who: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for way: float in [1.1, -1.1]:
 		out.append(sim.boar.at + sim.boar.fwd() * way * sim.boar.b.size + Vector3(0, 0.6, 0))
+	if sim.boar.who == "moss" and sim.over == "":                  # his face, and the root of his antlers
+		var b: Node3D = sim.boar.b
+		out.append(b.ball(["head", Vector3(0, 0.22, -0.1), 0.0]))
 	return out
 
 
