@@ -31,7 +31,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Old Moss is a body in `forest_sim.gd` (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
 - Stand still in the tall grass there and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out
   of the way. He takes a rung in both paws and stands up with it; the ladder waits until he has it (`_took`, `_moss_paws()`; `hold` in `pet_3d.gd` puts a paw on a spot in the world). Watch until he sits (`moss_watched`) and the narrator says nothing until you're home.
-- Walk in on him: the roar, his name and the music. Nobody steers while he has the picture (`_steer()`). `_music()` keeps the fight's music on while anybody is after
+- Walk in on him: the roar, his name and the music. Nobody steers while he has the picture (`_steer()`), and `_best_side()` takes it from where no trunk or pet is in front of him. `_music()` keeps the fight's music on while anybody is after
   you, and a fight takes the narrator's strip away at once (`narrator.drop()`).
 - The ladder is up, down, on his paws (`lifting`) or on its way down (`_ladder_falls()`), and on its way down it always gets there. Change any of it and
   `test_ladder_whatever_happens` interrupts him at random with the sliders moving.

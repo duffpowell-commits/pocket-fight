@@ -463,6 +463,55 @@ static func his_picture_holds_you(check: Callable, on: Node) -> void:
 	done(g)
 
 
+## All of him is in his picture, antlers too, clear of the bands, and your person isn't walking through it. From all round the tree, both ways up
+## (Vig, PR 22: the top of him was cut off for a moment and somebody walked past).
+static func his_picture_is_of_him(check: Callable, on: Node) -> void:
+	for see: Vector2i in [Vector2i(1170, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		on.add_child(v)
+		var g := scene(v, "whole")
+		var s: Node = g.sim
+		g.cam.make_current()
+		var high := 1.0
+		var wide := 0.0
+		var past := 0
+		var shown := 0
+		var hid := 0
+		var seen := 0
+		for go in 8:
+			s._new_moss()
+			s._against(s.hog)
+			s.moss_met = false
+			s._moss_calm(go / 8.0)
+			s.pet.at = s.moss.at.lerp(s.moss_spot(TAU * go / 8.0 + 0.3, 12.0), [0.45, 0.6, 0.8][go % 3])
+			g.person.position = s.moss.at.lerp(s.pet.at, 0.6)
+			s.moss_notice = 1.0
+			for i in int(3.6 / TICK):
+				g._process(TICK)
+				if g._showing() < 0.95:
+					continue
+				seen += 1
+				for x: float in [-0.61, 0.61]:
+					var tip: Vector3 = s.moss.b.ball(["head", Vector3(x, 1.0, 0.17), 0.0])
+					var on_it: Vector2 = g.cam.unproject_position(tip) / Vector2(see)
+					high = minf(high, on_it.y)
+					wide = maxf(wide, absf(on_it.x - 0.5))
+				for q: Array in [[g.person.visible, g.person.position + Vector3(0, 1.0, 0)], [s.pet.b.visible, s.pet.b.ball(["head", Vector3.ZERO, 0.0])], [s.pet.b.visible, s.pet.b.ball(["hips", Vector3.ZERO, 0.0])]]:
+					past += int(q[0] and (q[1] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(q[1], g.cam.global_position, s.moss.at + Vector3(0, 1.0, 0))) < 1.2)
+				shown += int(s.pet.b.visible)
+				for t: Array in Map.trees() + [[Map.TREE, Map.TREE_ROOM]]:
+					for part: String in ["head", "hips"]:
+						var b: Vector3 = s.moss.b.ball([part, Vector3.ZERO, 0.0])
+						var at := Vector2(t[0].x, t[0].z)
+						hid += int(at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(g.cam.global_position.x, g.cam.global_position.z), Vector2(b.x, b.z))) < t[1])
+			check.call(g._show == 0.0 and g.person.visible and s.pet.b.visible, "and then they're there again")
+		check.call(seen > 200 and high > 0.115 and wide < 0.5, "%s: his antlers are %.2f of the way down at the least, and %.2f to a side, %d frames" % [see, high, wide, seen])
+		check.call(hid == 0, "%s: a trunk is in front of him %d times" % [see, hid])
+		check.call(past == 0 and shown > seen / 2, "%s: somebody is in front of him in %d frames, and your pet is there in %d of %d" % [see, past, shown, seen])
+		done(v)
+
+
 ## The boar and Old Moss can both be after you. The fight's music goes on till the last of them has given up, whichever that is.
 static func music_for_both(check: Callable, on: Node) -> void:
 	var audio: Node = on.get_node("/root/Audio")

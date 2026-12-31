@@ -174,6 +174,9 @@ static func saved() -> bool:
 func _process(dt: float) -> void:
 	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
 		_show = maxf(0.0, _show - minf(dt, 0.05)) if sim.boar_mood != "fight" else 0.0
+		if _show == 0.0:
+			person.visible = true
+			sim.pet.b.visible = true
 		pad.let_go()
 		_bands.queue_redraw()
 		_hud.modulate.a = 1.0 - _showing()
@@ -358,21 +361,55 @@ func _his_name() -> void:
 
 ## The first time he sees you: from low down on your side, looking up at all of him. Not through the tall grass, and not from behind a trunk.
 func _his_picture(k: float) -> void:
-	var to: Vector3 = sim.moss.at + Vector3(0, 1.25 * sim.moss_size(), 0)
+	var to: Vector3 = sim.moss.at + Vector3(0, (1.42 if not upright() else 1.25) * sim.moss_size(), 0)      # room over him for the antlers, reared up
 	var way: Vector3 = (sim.pet.at - sim.moss.at) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
-	var far := 6.4 if not upright() else 8.6
+	var far := 7.6 if not upright() else 9.0
 	if _his_side == INF:
-		_his_side = 0.42
-		for a: float in [0.42, -0.42, 0.75, -0.75, 1.1, -1.1, 1.5, -1.5]:
-			var p: Vector3 = sim.moss.at + way.rotated(Vector3.UP, a) * far
-			if not Map.in_grass(p) and not Map.in_grass(p - way.rotated(Vector3.UP, a) * 1.2) and Map.push_out(p, 0.5).is_equal_approx(p) and _clear(sim.moss.at, way.rotated(Vector3.UP, a), far) >= far:
-				_his_side = a
-				break
+		_his_side = _best_side(way, far)
 	var from: Vector3 = sim.moss.at + way.rotated(Vector3.UP, _his_side) * far + Vector3(0, 0.75, 0)
+	if not upright():                                       # and his name goes on the left of him
+		to -= (to - from).cross(Vector3.UP).normalized() * 1.1
 	var his := Transform3D(Basis(), from).looking_at(to, Vector3.UP)
+	person.visible = k < 0.3 or not _in_his_picture(person.position + Vector3(0, 1.0, 0), from)
+	var p: Node3D = sim.pet.b
+	p.visible = k < 0.3 or not (_in_his_picture(p.ball(["head", Vector3.ZERO, 0.0]), from) or _in_his_picture(p.ball(["hips", Vector3.ZERO, 0.0]), from) or _in_his_picture(p.ball(["tail4", Vector3.ZERO, 0.0]), from))
 	cam.global_transform = cam.global_transform.interpolate_with(his, k)
 	cam.v_offset *= 1.0 - k
+
+
+## The side his picture is taken from: no trunk before him, the treehouse's own above all, your pet out of the way, and out of the tall grass.
+func _best_side(way: Vector3, far: float) -> float:
+	var him := Vector2(sim.moss.at.x, sim.moss.at.z)
+	var trunks := Map.trees() + [[Map.TREE, Map.TREE_ROOM + 0.9]]          # and its boards
+	var best := 0.0
+	var most := -INF
+	for i in range(-13, 14):
+		var a := i * 0.16
+		var from: Vector3 = sim.moss.at + way.rotated(Vector3.UP, a) * far
+		var eye := Vector2(from.x, from.z)
+		var room := 1.4
+		for t: Array in trunks:
+			var at := Vector2(t[0].x, t[0].z)
+			room = minf(room, at.distance_to(Geometry2D.get_closest_point_to_segment(at, eye, him)) - t[1])
+		var off := 1.6
+		for bone: String in ["head", "hips", "tail4"]:
+			var b: Vector3 = sim.pet.b.ball([bone, Vector3.ZERO, 0.0])
+			off = minf(off, Vector2(b.x, b.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), eye, him)))
+		var tall := 0
+		var side: Vector3 = (sim.moss.at - from).normalized().cross(Vector3.UP)
+		for q: Array in [[0.0, 0.0], [0.0, 1.0], [0.0, -1.0], [0.15, 0.8], [0.15, 0.0], [0.15, -0.8], [0.32, 0.6], [0.32, -0.6]]:
+			tall += int(Map.in_grass(from.lerp(sim.moss.at, q[0]) + side * q[1]))
+		var good := room * 3.0 + off - absf(a) * 0.8 - tall * 0.5
+		if good > most:
+			most = good
+			best = a
+	return best
+
+
+## Between the camera and him, and nobody walks through his picture.
+func _in_his_picture(p: Vector3, from: Vector3) -> bool:
+	return p.distance_to(Geometry3D.get_closest_point_to_segment(p, from, sim.moss.at + Vector3(0, 1.0, 0))) < 1.3
 
 
 ## Your person from the hips to the head: walking, the picture is of the two of you.
