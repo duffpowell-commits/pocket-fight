@@ -1052,13 +1052,15 @@ func _old_moss(g: Node, go: Callable) -> void:
 	g._settle()
 	g.sim.story._quiet = 0.0
 	g.sim.story.said["near"] = 1
-	g.sim._moss_calm(0.84)
+	g.sim._moss_calm(0.76)
 	go.call(Vector2.ZERO, 2.6)
 	var began: String = g.narrator.showing()
 	go.call(Vector2.ZERO, 3.2)
 	await _shot("forest_watching")
-	go.call(Vector2.ZERO, 6.0)
+	go.call(Vector2.ZERO, 8.0)
 	await _shot("forest_watched")
+	var mid: Vector2 = g._on_hud(g.sim.moss.at + Vector3(0, 1.4, 0)) / g._hud.size
+	_check(mid.x > 0.35 and mid.x < 0.62 and mid.y > 0.2 and mid.y < 0.7 and g._on_hud(g.sim.pet.at + Vector3(0, 0.5, 0)).x / g._hud.size.x < mid.x, "WATCH PICTURE PASS (he's in the clear middle, %.0f%% across, and your pet is to the left of him)" % (mid.x * 100.0))
 	_check(began == g.sim.story.SAYS["rounds"][0] and g.sim.moss_watched and g.sim.story.hush and g.sim.ladder == 1.0, "WATCH PASS (Old Moss pushed the ladder up and sat down under it, and the narrator stopped talking)")
 	for i in 90:
 		var to: Vector3 = g.sim.moss.at - g.sim.pet.at

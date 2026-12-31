@@ -46,6 +46,7 @@ var _moss_left := 0.0            # seconds left of what he's doing
 var _saw_push := false
 var mine := false                # you beat Old Moss: the Forest is yours
 var _last_move := ""
+const PUSH_AT := 0.62             # radians: he stops this far short of the ladder and pushes from beside it, so whoever is in the grass sees it go up
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
 
 
@@ -356,7 +357,7 @@ func watching() -> bool:
 
 ## Nearly back at the ladder: time for the narrator to start a sentence, not to end it.
 func moss_soon() -> bool:
-	var secs: float = (TAU - _moss_at) * t.moss_round / t.moss_walk
+	var secs: float = (TAU - PUSH_AT - _moss_at) * t.moss_round / t.moss_walk
 	return moss_mood == "round" and secs > 1.2 and secs < 3.0
 
 
@@ -441,8 +442,7 @@ func _moss(dt: float) -> void:
 	match moss_mood:
 		"round":
 			_moss_at += t.moss_walk * (0.7 if mine else 1.0) / t.moss_round * dt
-			if _moss_at >= TAU:
-				_moss_at = 0.0
+			if _moss_at >= TAU - PUSH_AT:
 				moss_mood = "push"
 				_moss_left = t.moss_push
 				_saw_push = watching()
@@ -459,8 +459,8 @@ func _moss(dt: float) -> void:
 		"push":
 			_moss_left -= dt
 			_saw_push = _saw_push and watching()
-			turn = _turn(moss, _moss_to(Map.TREE), 1.8, dt)
-			moss.at = moss.at.move_toward(moss_spot(0.0, t.moss_round * 0.78), dt * 0.6)
+			turn = _turn(moss, _moss_to(moss_spot(0.0, 1.54)), 1.8, dt)
+			moss.at = moss.at.move_toward(moss_spot(-PUSH_AT, t.moss_round * 0.80), dt * 0.6)
 			var up := smoothstep(0.30, 0.85, 1.0 - _moss_left / t.moss_push)
 			if floorf(up * 7.0) > floorf(ladder * 7.0):                       # one heave a rung
 				moss.b._jolt_v["body"] += Vector3(0, 0.55, -0.35)
@@ -471,9 +471,12 @@ func _moss(dt: float) -> void:
 				moss_mood = "sit"
 				_moss_left = t.moss_sit
 		"sit":
+			var under := moss_spot(0.0, t.moss_round * 0.78)
+			var there := moss.at.distance_to(under) < 0.05
 			_moss_left -= dt
-			turn = _turn(moss, _moss_to(Map.TREE) + PI, 1.5, dt)          # his back to the trunk
-			if _saw_push and not moss_watched and _moss_left < t.moss_sit - 3.0 and watching():
+			turn = _turn(moss, _moss_to(Map.TREE) + PI if there else _moss_to(under), 1.5 if there else 2.4, dt)          # a few steps, then his back to the trunk
+			moss.at = moss.at.move_toward(under, dt * t.moss_walk * 0.8)
+			if _saw_push and not moss_watched and _moss_left < t.moss_sit - 5.0 and watching():
 				moss_watched = true
 				say("watched")
 			if _moss_left <= 0.0:
@@ -491,7 +494,7 @@ func _moss(dt: float) -> void:
 				moss.move = ""
 				moss.phase = "rest"
 				moss_mood = "back"
-				_moss_at = clampf(fposmod(a, TAU), 0.05, TAU - 0.4)
+				_moss_at = clampf(fposmod(a, TAU), 0.05, TAU - PUSH_AT - 0.05)
 		"back":
 			var to := moss_spot(_moss_at, t.moss_round)
 			turn = _turn(moss, _moss_to(to), 1.6, dt)
@@ -591,9 +594,9 @@ func _show_moss(dt: float, turn: float) -> void:
 		return
 	moss.b.move = moss.move
 	moss.b.phase = moss.phase
-	moss.b.mood = "" if moss.move != "" else "rise" if moss_mood == "push" else "rest" if moss_mood == "sit" and night() else "sit" if moss_mood == "sit" else ""
+	moss.b.mood = "" if moss.move != "" else "rise" if moss_mood == "push" else "" if moss_mood != "sit" or moss.vel.length() > 0.1 else "rest" if night() else "sit"
 	moss.b.look = pet.at + Vector3(0, 0.5, 0) if moss_mood == "guard" or mine and _flat(pet.at - moss.at).length() < 6.0 else null
-	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "back"] else 0.0, turn)
+	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "back", "sit"] else 0.0, turn)
 
 
 ## Nobody walks through him.

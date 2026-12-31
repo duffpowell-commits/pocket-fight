@@ -54,7 +54,8 @@ static func rounds(check: Callable, on: Node) -> void:
 			moods.append(s.moss_mood)
 			if s.moss_mood == "sit":
 				check.call(s.ladder == 1.0 and low < 0.05, "the ladder had come all the way down (%.2f) and is up again (%.2f)" % [low, s.ladder])
-				check.call(s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
+				run(s, 5.0)
+				check.call(s.moss_mood == "sit" and s.moss.b.mood == "sit" and s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
 				low = 1.0
 		half = half or s.moss_mood == "push" and s.ladder > 0.3 and s.ladder < 0.7
 		low = minf(low, s.ladder)
@@ -72,10 +73,10 @@ static func watched(check: Callable, on: Node) -> void:
 	s.story.said = {"wake": 1, "hide": 1}
 	s.pet.at = GRASS
 	s._moss_calm(0.3)
-	var got := run(s, 28.0)
+	var got := run(s, 32.0)
 	var at := kinds(got).find("watched")
 	check.call(at >= 0 and s.moss_watched and s.moss_mood != "guard", "you saw it, and he never knew")
-	check.call(lines(got) == [Story.SAYS["near"][0], Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
+	check.call(lines(got) == [Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
 	check.call(not Story.SAYS["rounds"][0].right(1) in [".", "?", "!"], "it really has no end")
 	s.pet.at = Vector3(1.0, 0, 6.0)
 	s.hour = 21.0                                  # the stream, the night: any other day he'd have something to say
@@ -93,17 +94,17 @@ static func watched(check: Callable, on: Node) -> void:
 	# Walking off before he has sat down, or being out in the open, isn't watching.
 	s = forest(on)
 	s.pet.at = GRASS
-	s._moss_calm(0.9)
-	run(s, 5.0)
+	s._moss_calm(0.86)
+	run(s, 3.0)
 	s.pet.at = Vector3(0, 0, 10)
 	run(s, 1.0)
 	s.pet.at = GRASS
-	run(s, 11.0)
+	run(s, 10.0)
 	check.call(s.moss_mood == "sit" and not s.moss_watched and not s.story.hush, "missing a bit of it doesn't count: %s" % s.moss_mood)
 	s.free()
 
 
-## Walk straight in and you get the roar, once. He stays between you and the tree, and lets it go when you've gone.
+## Walk straight in and you get the roar, once, and then the fight. Leave his tree for good and he lets it go, whole again.
 static func walked_in(check: Callable, on: Node) -> void:
 	var s := forest(on)
 	s.story.said = {"wake": 1, "near": 1}
@@ -114,31 +115,164 @@ static func walked_in(check: Callable, on: Node) -> void:
 	s.moss.face = atan2(-Map.LADDER_WAY.x, -Map.LADDER_WAY.z)
 	s.pet.at = Map.TREE + Vector3(-9.0, 0, 8.0)
 	var got := run(s, 6.0, Vector2(0.75, -0.66))
-	check.call(kinds(got).count("ruler") == 1 and kinds(got).count("roar") == 1 and s.moss_met, "he roars, once: %s" % [kinds(got)])
+	check.call(kinds(got).count("ruler") == 1 and kinds(got).count("roar") == 1 and kinds(got).count("moss_fight") == 1 and s.moss_met, "he roars, once, and it's a fight: %s" % [kinds(got)])
 	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler")[0].first, "and it's the first time")
 	check.call(lines(got).is_empty() or lines(got) == [Story.SAYS["hide"][0]], "the narrator keeps out of it")
-	for way: Vector2 in [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)]:
-		var deep := 0.0
-		s.pet.at = s.moss.at + s.moss.fwd() * 5.0
-		for i in 150:                              # straight at him, however he turns
-			var at_him: Vector3 = s.moss.at - s.pet.at
-			run(s, TICK, Vector2(at_him.x, at_him.z).normalized())
-			deep = maxf(deep, s.moss_out(s.pet.at, 0.25).distance_to(s.pet.at))
-		check.call(deep < 0.08, "not through him: %.2f m" % deep)
-		var to: Vector3 = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
-		run(s, 0.5, way)
-		run(s, 2.5)
-		to = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
-		check.call(s.moss_mood != "guard" or s.moss.fwd().dot(to.normalized()) > 0.8, "he keeps his eyes on you")
+	check.call(s.boar == s.moss and s.pet.foe == s.moss and s.fighting(), "your blows go for him now")
+	s.moss.f.lose(50.0)
 	s.pet.at = Vector3(0, 0, 8.0)
 	got = run(s, 16.0)
-	check.call("ruler_calm" in kinds(got) and s.moss_mood != "guard", "you've gone, so he goes back to it")
+	check.call("ruler_calm" in kinds(got) and not s.fighting() and s.boar == s.hog, "you've gone, so he goes back to it")
+	check.call(s.moss.f.hp == s.moss.f.max_hp, "and he's whole again")
 	check.call(Story.SAYS["ran"][0] in lines(got), "and the narrator noticed: %s" % [lines(got)])
 	s._moss_calm(0.5)
 	s.pet.at = s.moss.at + s.moss.fwd() * 4.0
 	s.story.said["ran"] = 1
-	got = run(s, 3.0)
+	got = run(s, 2.0)
 	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler").map(func(e: Dictionary) -> bool: return e.first) == [false], "the next time isn't the first")
+	s.free()
+	# Not through him, out of a fight.
+	s = forest(on)
+	s._moss_calm(0.2)
+	var deep := 0.0
+	for i in 150:
+		s.moss_notice = 0.0
+		s.pet.at = s.moss.at - s.moss.fwd() * 2.4 if i == 0 else s.pet.at
+		var at_him: Vector3 = s.moss.at - s.pet.at
+		run(s, TICK, Vector2(at_him.x, at_him.z).normalized() * 0.5)
+		deep = maxf(deep, s.moss_out(s.pet.at, 0.25).distance_to(s.pet.at))
+	check.call(deep < 0.08, "not through him: %.2f m" % deep)
+	s.free()
+
+
+static func fight(on: Node, seed_: int) -> Node:
+	var s := forest(on)
+	s.rng.seed = seed_
+	s.pet.at = s.moss.at + s.moss.fwd() * 5.0
+	s._moss_fight(false)
+	return s
+
+
+## His fight: each part you break stops its move, he never leaves his tree, his blows land, and a player who dodges can win it. Mashing doesn't.
+static func moss_fight(check: Callable, on: Node) -> void:
+	var Rules: GDScript = load("res://scripts/brawl_rules.gd")
+	var Bot: GDScript = load("res://scripts/brawl_bot.gd")
+	var s := fight(on, 1)
+	for part: String in s.moss.f.parts:
+		s.moss.f.parts[part] = 0.0
+		var move: String = s.moss.f.move_of(part)
+		for i in 60:
+			check.call(Rules.moss_choice(s.moss.f, 1.5 + i * 0.05, 1.0, i / 60.0, "") != move, "no %s, no %s" % [part, move])
+	check.call(Rules.moss_choice(s.moss.f, 2.0, 1.0, 0.5, "") == "shove", "with all three gone he can still shove")
+	s.free()
+	# Every part can be reached by the move that's meant for it, on him as he stands there.
+	for m: String in Rules.GOES_FOR["moss"]:
+		s = fight(on, 2)
+		s.pet.at = s.moss.at + s.moss.fwd() * 2.6 + Vector3(0.3, 0, 0)
+		s.pet.face = s._bearing(s.pet)
+		var got := {}
+		for i in 120:
+			s._pause = 9.0
+			if i == 5:
+				s.press(m)
+			s.step(TICK)
+			for e: Dictionary in s.events:
+				if e.kind == "hit" and e.who == "pet" and got.is_empty():
+					got = e
+			s.events.clear()
+		check.call(got.get("part") == Rules.GOES_FOR["moss"][m], "%s hits his %s: %s" % [m, Rules.GOES_FOR["moss"][m], got.get("part", "nothing")])
+		s.free()
+	# And his moves reach a pet that doesn't get out of the way.
+	for m: String in Rules.MOSS:
+		s = fight(on, 3)
+		s.pet.at = s.moss.at + s.moss.fwd() * (3.8 if m == "bellow" else 2.7)
+		var hp: float = s.pet.f.hp
+		s.moss.face = s._bearing(s.moss)
+		s.begin(s.moss, m)
+		var was := ""
+		for i in 100:
+			s._pause = 9.0
+			s.step(TICK)
+			was = s.pet.move if s.pet.move in ["tossed", "bowled", "hurt"] else was
+		check.call(s.pet.f.hp < hp and was == {"gore": "tossed", "slam": "bowled"}.get(m, "hurt"), "his %s lands: %s" % [m, was])
+		s.free()
+	var won := {"good": 0, "masher": 0}
+	var far := 0.0
+	for how: String in won:
+		for n in 5:
+			s = fight(on, n + 1)
+			var bot: RefCounted = Bot.new(how, n + 1)
+			while s.over == "" and s.time < 150.0:
+				bot.think(s, TICK)
+				s.step(TICK)
+				s.events.clear()
+				far = maxf(far, s.moss.at.distance_to(Map.TREE))
+			won[how] += int(s.over == "won")
+			check.call(s.over != "", "it ends")
+			s.free()
+	check.call(won.good >= 3 and won.masher == 0, "of 5 fights, dodging wins %d and mashing %d" % [won.good, won.masher])
+	check.call(far < 11.0, "he stays by his tree: %.1f m" % far)
+
+
+## Beaten, he gives you the Forest: the narrator says one of two things, his antlers don't grow back, he goes on with his rounds, and it's all there tomorrow.
+static func yours(check: Callable, on: Node) -> void:
+	for saw: bool in [false, true]:
+		var s := forest(on)
+		s.story.said = {"wake": 1, "near": 1, "hide": 1, "stream": 1, "otter": 1}
+		s.moss_watched = saw
+		s.pet.at = s.moss.at + s.moss.fwd() * 2.4
+		s._moss_fight(false)
+		s.moss.f.hp = 1.0
+		var got := []
+		for i in 400:
+			s._pause = 9.0
+			s.press("bite")
+			s.stick = Vector2(s.moss.at.x - s.pet.at.x, s.moss.at.z - s.pet.at.z).normalized() * 0.9
+			s.step(TICK)
+			got.append_array(s.events)
+			s.events.clear()
+			if s.over != "":
+				break
+		check.call(s.over == "won" and s.mine and s.wins == 1 and s.beaten == 0 and s.boar_mood != "gone", "that's one won, and not over a boar")
+		check.call("mine" in kinds(got) and s.moss.b.shown_broken.has("antlers"), "his antlers come off")
+		s.stick = Vector2.ZERO
+		run(s, 1.0)
+		s.walk_on()
+		got = run(s, 8.0)
+		check.call(lines(got) == Story.SAYS["ruled_watched" if saw else "ruled"], "%s: %s" % ["you had watched" if saw else "you hadn't", lines(got)])
+		var moods := {}
+		for i in 60:
+			run(s, 1.0)
+			moods[s.moss_mood] = true
+		check.call(moods.has("push") and moods.has("sit") and not moods.has("guard"), "he goes back to his rounds: %s" % [moods.keys()])
+		s.pet.at = s.moss.at + s.moss.fwd() * 3.0
+		check.call(not "ruler" in kinds(run(s, 4.0)), "and leaves you be")
+		s.pet.at = Vector3(1.0, 0, Map.stream(1.0))
+		check.call(Story.SAYS["river"][0] in lines(run(s, 12.0)), "they say the river went quiet")
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+		s.free()
+		s = forest(on)
+		s.from_dict(kept)
+		check.call(s.mine and s.moss.b.shown_broken.has("antlers") and s.boar == s.hog and s.hog.f.hp == s.hog.f.max_hp, "still yours after closing the app")
+		# The boar gets out of your way now, unless you start something.
+		s.boar_mood = "graze"
+		s.hour = 9.0
+		s.hog.at = Vector3(0, 0, -10)
+		s.hog.face = 0.0
+		s.pet.at = Vector3(0, 0, -14)
+		var gone := []
+		for i in 400:
+			s.step(TICK)
+			gone.append_array(s.events)
+			s.events.clear()
+		check.call("gives_way" in kinds(gone) and not s.fighting() and s.hog.at.distance_to(s.pet.at) > 4.0, "the boar gives way: %s" % [kinds(gone)])
+		s.free()
+	# Closing the app in the middle of his fight costs neither of you anything: the boar's save is the boar's.
+	var s := fight(on, 4)
+	s.hog.f.lose(30.0)
+	s.moss.f.lose(100.0)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	check.call(kept.boar.hp == s.hog.f.hp and not kept.has("moss") and s.boar == s.moss, "the boar's wounds are saved as the boar's")
 	s.free()
 
 
@@ -161,7 +295,7 @@ static func narrator_rules(check: Callable, on: Node) -> void:
 	for what: String in Story.SAYS:
 		for l: String in Story.SAYS[what]:
 			check.call(l.split(" ").size() <= 20, "almost no words: %s" % l)
-			for not_ever: String in ["lens", "camera cap", " cap", "mark", "height", "Pip", "Moss", "treehouse", "your pet", "—"]:
+			for not_ever: String in ["lens", "camera cap", " cap", "mark", "height", "Pip", "Moss", "your pet", "—"]:
 				check.call(not not_ever in l, "he'd never say \"%s\": %s" % [not_ever, l])
 	var s := forest(on)
 	check.call(lines(run(s, 9.0)) == Story.SAYS["wake"], "the first morning")

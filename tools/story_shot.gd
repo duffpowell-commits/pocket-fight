@@ -31,6 +31,15 @@ func _initialize() -> void:
 	_at(tree + Vector3(-4.0, 0, 5.2), 0.15)
 	g.sim._moss_calm(0.86)
 	await _shot("rounds_words", Vector3.INF, Vector2.ZERO, 3.4)
+	for q: Array in [["hide_round", 0.6, 3.0], ["hide_push", 0.895, 3.0], ["hide_sit", 0.895, 11.0]]:
+		_at(Vector3(14.9, 0, -6.0), 0.9)
+		g._peek = 0.0
+		g.sim.moss_watched = false
+		g.sim._moss_calm(q[1])
+		await _shot(q[0], Vector3.INF, Vector2.ZERO, q[2])
+	_at(Vector3(12.6, 0, -3.6), -0.3)
+	g.sim._moss_calm(0.895)
+	await _shot("hide_far", Vector3.INF, Vector2.ZERO, 3.4)
 	var free := func(what: String, from: Vector3, to: Vector3) -> void:
 		if not only.is_empty() and not what in only: return
 		cam.look_at_from_position(from, to)
@@ -41,7 +50,7 @@ func _initialize() -> void:
 		await _save(what)
 		g._hud.visible = true
 		g.cam.make_current()
-	for q: Array in [["round", 0.12, 1.0], ["push", 0.995, 2.2], ["up", 0.995, 3.8], ["sit", 0.995, 8.5]]:
+	for q: Array in [["round", 0.12, 1.0], ["push", 0.9, 2.2], ["up", 0.9, 3.8], ["sit", 0.9, 8.5]]:
 		_at(tree + Vector3(-4.0, 0, 5.4), 0.15)
 		g.sim._moss_calm(q[1])
 		_go(Vector2.ZERO, q[2])

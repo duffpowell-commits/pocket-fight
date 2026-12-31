@@ -96,6 +96,8 @@ func step(sim: Node, dt: float) -> String:
 		return _say("home")
 	if _quiet <= BREATH and left("rounds") and _now("rounds", sim):        # this one can't wait: in a moment he'll have nothing to say
 		return _say("rounds")
+	if sim.watching():                       # nor does he talk over it
+		return ""
 	if _quiet > 0.0:
 		return ""
 	if owed != "":
@@ -116,7 +118,7 @@ func _now(what: String, sim: Node) -> bool:
 		"wake":
 			return sim.day == 1 and sim.hour < 8.5 and sim.Map.at_home(at)
 		"hide":
-			return _hid > 1.0 and not sim.watching()
+			return _hid > 1.0
 		"stream":
 			return sim.Map.wet(at)
 		"otter":
