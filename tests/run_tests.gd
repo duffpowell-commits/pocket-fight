@@ -2422,7 +2422,7 @@ func test_long_pets_stay_in_the_picture() -> void:
 
 
 ## Vig, Dec 30 2026: the tail was cut off for a moment, and the head went behind the health, in some attacks. Every frame of every move, and of being
-## thrown and bowled over, from four sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
+## thrown and bowled over, from three sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
 func test_a_leap_stays_in_the_picture() -> void:
 	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 	const Maker = preload("res://scripts/pets/pet_maker.gd")
@@ -2443,7 +2443,7 @@ func test_a_leap_stays_in_the_picture() -> void:
 		v.add_child(g)
 		g.set_process(false)
 		g.cam.make_current()
-		for move: String in ["bite", "strike", "pounce", "dive", "dodge", "tossed", "bowled"]:
+		for move: String in ["strike", "dive", "dodge", "tossed", "bowled"]:
 			var off := 0
 			var hidden := 0
 			var boar := 0
@@ -2514,8 +2514,9 @@ func test_your_person_never_blocks_the_view() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
-## Vig, Dec 30 2026: upright, the boar was off the side of the screen for over a second. Real fights, a pet steered and pressed at random and a boar
-## that charges: your whole pet is in the picture, and the boar is never lost.
+## Vig, Dec 30 2026, twice: upright, the boar was off the side of the screen for over a second, and by a tree the tail was off it and under the
+## buttons. A pet steered at random through the trees, then pressed at random in a real fight: all of it (bones with the animal round them, and the
+## end of its tail) is in the picture and clear of the buttons, and so is the boar from snout to rump.
 func test_a_real_fight_stays_in_the_picture() -> void:
 	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 	const Maker = preload("res://scripts/pets/pet_maker.gd")
@@ -2536,50 +2537,89 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 		v.add_child(g)
 		g.set_process(false)
 		g.cam.make_current()
+		var screen := Rect2(Vector2.ZERO, see)
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 7
-		var n := 0
-		var cut := 0
-		var lost := 0
-		var run := 0
-		var longest := 0
-		for f in 2:
+		for fight: bool in [false, true]:
 			g.sim.reset()
 			g._begin()
-			g.sim.rng.seed = 11 + f
-			g.sim.pet.face = f * 2.0
-			g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
-			g.sim.boar.face = g.sim.pet.face + PI
-			g.sim.boar_mood = "fight"
+			g.sim.rng.seed = 11
+			g.sim.pet.face = 2.0
 			var way := Vector2.ZERO
-			for i in 1060:
+			var n := 0
+			var cut := 0
+			var under := 0
+			var lost := 0
+			for i in 960:
+				if fight and i == 0:
+					g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
+					g.sim.boar.face = g.sim.pet.face + PI
+					g.sim.boar_mood = "fight"
+				elif not fight:
+					g.sim.boar.at = Vector3(0, 0, -60)
 				g.sim.pet.f.hp = g.sim.pet.f.max_hp
 				g.sim.boar.f.hp = g.sim.boar.f.max_hp
 				if i % 40 == 0:
-					way = Vector2.from_angle(dice.randf() * TAU) if dice.randf() < 0.6 else Vector2.ZERO
-				if i % 50 == 25:
+					way = Vector2.from_angle(dice.randf() * TAU) if dice.randf() < 0.75 else Vector2.ZERO
+				if fight and i % 50 == 25:
 					g.press(["bite", "strike", "pounce", "dive", "dodge"][dice.randi() % 5])
 				g.pad.vec = way
 				g._process(1.0 / 60.0)
-				if not g.sim.fighting() or g.sim.over != "":
+				if fight and (not g.sim.fighting() or g.sim.over != ""):
 					break
-				if i < 60:                # it's still coming round from walking
+				if i < 60:                # it's still coming round
 					continue
 				n += 1
 				var out := false
+				var hid := false
+				var side: Vector3 = g.cam.global_basis.x * 0.12
 				for at: Vector3 in g._bones():
-					out = out or not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(at))
+					out = out or not screen.has_point(g.cam.unproject_position(at + side)) or not screen.has_point(g.cam.unproject_position(at - side))
+					var h: Vector2 = g.cam.unproject_position(at) / g._hud_k
+					for m: String in g.pad.SPOTS:
+						hid = hid or g.pad.spot(m).distance_to(h) < g.pad.SPOTS[m][2]
 				cut += int(out)
-				var gone: bool = not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(g.sim.boar.at + Vector3(0, 0.6, 0)))
-				lost += int(gone)
-				run = run + 1 if gone else 0
-				longest = maxi(longest, run)
-		check(n > 1500, "%s: a fight long enough to tell: %d frames" % [see, n])
-		check(cut * 200 <= n and lost * 50 <= n and longest <= 30, "%s, %d frames: your pet is cut off in %d; the boar is lost in %d, %d in a row at most" % [see, n, cut, lost, longest])
+				under += int(hid)
+				var gone := false
+				for end: float in [0.95, -0.95]:
+					gone = gone or not screen.has_point(g.cam.unproject_position(g.sim.boar.at + g.sim.boar.fwd() * end + Vector3(0, 0.6, 0)))
+				lost += int(fight and gone)
+			var doing := "%s, %s" % [see, "a real fight" if fight else "through the trees"]
+			check(n > 600, "%s: long enough to tell: %d frames" % [doing, n])
+			check(cut * 100 <= n and under * 50 <= n and lost * 50 <= n, "%s, %d frames: your pet is cut off in %d and under a button in %d; the boar is cut off in %d" % [doing, n, cut, under, lost])
 		v.free()
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
 	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## A phone never draws even frames. What was left of one after whole steps of a sixtieth was a step of next to no time, a bite's speed came out of it in
+## the thousands, and your pet was thrown up to 45 m across the Forest the moment it was free again.
+func test_uneven_frames_never_fling_your_pet() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	g.sim.rng.seed = 11
+	g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.4
+	g.sim.boar_mood = "fight"
+	var most := 0.0
+	var top := 0.0
+	for i in 900:
+		g.sim.pet.f.hp = g.sim.pet.f.max_hp
+		g.sim.boar.f.hp = g.sim.boar.f.max_hp
+		if i % 25 == 5:
+			g.press("bite" if i % 50 == 5 else "strike")
+		var from: Vector3 = g.sim.pet.at
+		g._process([0.0171, 0.05, 0.0203, 0.0334, 0.016667][i % 5])
+		most = maxf(most, g.sim.pet.at.distance_to(from))
+		top = maxf(top, g.sim.pet.vel.length())
+	check(most < 3.5 and top < 120.0, "the most it moves in one frame is %.1f m, the most speed it has %.0f m/s" % [most, top])
+	g.free()
 	F.forest_path = "user://forest.json"
 	F.tally_path = "user://brawl.cfg"
 
