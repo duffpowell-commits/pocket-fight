@@ -2794,6 +2794,58 @@ func test_your_person_never_blocks_the_view() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## Vig, build 71: at home on a wide screen SLEEP TILL MORNING sat on the player's head, and a trunk on the pet's face. The button is clear of
+## both of them, of the stick and of every move, for either hand and at every text size; and what's in the way of a face breaks up into dots.
+func test_nothing_covers_a_face_at_home() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	for case: Array in [[Vector2i(1168, 540), false, 1], [Vector2i(1168, 540), true, 1], [Vector2i(960, 540), false, 3], [Vector2i(960, 2078), false, 1], [Vector2i(960, 2078), true, 3]]:
+		s.values["left_handed"] = case[1]
+		s.values["text_size"] = case[2]
+		var v := SubViewport.new()
+		v.size = case[0]
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		g._begin()
+		for i in 60:
+			g._process(1.0 / 60.0)
+		for i in 2:
+			await process_frame
+		g._process(1.0 / 60.0)
+		var b: Button = g._sleep_btn
+		var on: Rect2 = b.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, b.size)
+		check(b.visible and b.size.y >= 71.0 and Rect2(Vector2.ZERO, case[0]).encloses(on), "%s: the button is there, all of it: %s" % [case, on])
+		var mine := Rect2(b.position, b.size)
+		var k: Skeleton3D = g.person.skeleton
+		var covered := 0
+		for i in k.get_bone_count():
+			covered += int(on.grow(8.0).has_point(g.cam.unproject_position(k.global_transform * k.get_bone_global_pose(i).origin)))
+		for at: Vector3 in g._bones():
+			covered += int(on.grow(8.0).has_point(g.cam.unproject_position(at)))
+		check(covered == 0, "%s: it covers nobody: %d bones under it" % [case, covered])
+		check(g.upright() or mine.end.y < g._boar_box().end.y + 8.0, "%s: and nobody's head goes up there: the camera keeps them under %.0f" % [case, g._boar_box().end.y + 8.0])
+		for m: String in g.pad.SPOTS:
+			var c: Vector2 = g.pad.spot(m)
+			check(c.distance_to(c.clamp(mine.position, mine.end)) > g.pad.SPOTS[m][2] + 8.0, "%s: clear of %s" % [case, m])
+		check(not mine.grow(8.0).intersects(Rect2(g._pause_btn.position, g._pause_btn.size)), "%s: clear of PAUSE" % [case])
+		check(g.upright() or absf(mine.get_center().x - g.pad.size.x * 0.5) - mine.size.x * 0.5 > 48.0, "%s: clear of the clock: %s" % [case, mine])
+		var stick: Vector2 = g.pad.home()
+		check(stick.distance_to(stick.clamp(mine.position, mine.end)) > g.pad.RADIUS, "%s: clear of the stick" % [case])
+		var pet: Skeleton3D = g.sim.pet.b.skeleton
+		var face: Vector3 = pet.global_transform * pet.get_bone_global_pose(pet.find_bone("head")).origin
+		for m: ShaderMaterial in g.place._wood:
+			check(face.distance_to(m.get_shader_parameter("see_c")) < 0.3 and g.person.position.distance_to(m.get_shader_parameter("see_d")) < 1.5 and m.get_shader_parameter("see_n") == 4, "trunks and leaves make way for your pet's face and for you")
+		v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+	s.values = was
+
+
 ## Vig, Dec 30 2026, twice: upright, the boar was off the side of the screen for over a second, and by a tree the tail was off it and under the
 ## buttons. A pet steered at random through the trees, then pressed at random in a real fight: all of it (bones with the animal round them, and the
 ## end of its tail) is in the picture and clear of the buttons, and so is the boar from snout to rump.

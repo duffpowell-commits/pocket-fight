@@ -158,10 +158,13 @@ func _trees(parent: Node3D) -> void:
 
 
 ## Trees between the camera and these two open up.
-func open_to(a: Vector3, b: Vector3) -> void:
+func open_to(a: Vector3, b: Vector3, face: Vector3, you: Vector3) -> void:
 	for m in _wood:
 		m.set_shader_parameter("see_a", a)
 		m.set_shader_parameter("see_b", b)
+		m.set_shader_parameter("see_c", face)
+		m.set_shader_parameter("see_d", you)
+		m.set_shader_parameter("see_n", 4)
 		var ink := m.shader == Look.LINE                      # the outline sits behind the trunk: it goes a little sooner and all the way
 		m.set_shader_parameter("see_r", 1.25 if ink else 0.95)
 		m.set_shader_parameter("see_stop", -0.35 if ink else 0.45)

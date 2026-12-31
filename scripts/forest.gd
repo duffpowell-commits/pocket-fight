@@ -180,13 +180,40 @@ func _process(dt: float) -> void:
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
 	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest * 0.7 - p.fwd() * _behind * 0.7      # walking, the tail
-	place.open_to(p.at + chest, foe)
+	place.open_to(p.at + chest, foe, _face(), person.position + Vector3(0, 1.2, 0))
 	person.open_to(p.at + chest, foe if sim.fighting() else p.at + chest)      # beside the tail is where they belong
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot
 		_sfx("step_water" if Map.wet(person.position) else "step_grass", 1.0, -20.0)
 	_sleep_btn.visible = sim.can_sleep() and _sheet == null
+	if _sleep_btn.visible:
+		_sleep_here()
+
+
+## SLEEP TILL MORNING covers nobody (Vig, Dec 30 2026: on a wide screen it sat on the player's head). There it's beside PAUSE, above where the
+## camera lets anybody's head go. Upright there's room under the clock.
+func _sleep_here() -> void:
+	var wide := maxf(340.0, _sleep_btn.get_combined_minimum_size().x)
+	var at := Vector2((pad.size.x - wide) * 0.5, 96.0)
+	if not upright():
+		wide = clampf(pad.size.x * 0.5 - 222.0, _sleep_btn.get_combined_minimum_size().x, 340.0)      # between the clock and PAUSE
+		at = Vector2(162.0 if pad.left else pad.size.x - 162.0 - wide, _pause_btn.offset_top)
+	_sleep_btn.position = at
+	_sleep_btn.size = Vector2(wide, 72.0)
+
+
+var _head_bone := -2
+
+
+## Where your pet's face is, whatever it's doing.
+func _face() -> Vector3:
+	var k: Skeleton3D = sim.pet.b.skeleton
+	if _head_bone == -2 or _head_bone >= k.get_bone_count():
+		_head_bone = k.find_bone("head")
+	if _head_bone < 0:
+		return sim.pet.at + sim.pet.fwd() * _ahead * 0.7 + Vector3(0, 0.9, 0)
+	return k.global_transform * k.get_bone_global_pose(_head_bone).origin + sim.pet.fwd() * 0.12
 
 
 func _camera(k: float, dt: float) -> void:
@@ -259,12 +286,7 @@ func _clear(from: Vector3, out: Vector3, want: float) -> float:
 func _build_hud() -> void:
 	super()
 	_sleep_btn = UI.button("SLEEP TILL MORNING", _sleep)
-	_sleep_btn.anchor_left = 0.5
-	_sleep_btn.anchor_right = 0.5
-	_sleep_btn.offset_left = -170
-	_sleep_btn.offset_right = 170
-	_sleep_btn.offset_top = 96
-	_sleep_btn.offset_bottom = 168
+	_sleep_btn.add_theme_font_size_override("font_size", mini(UI.font_size(22), 26))
 	_sleep_btn.visible = false
 	_hud.add_child(_sleep_btn)
 
