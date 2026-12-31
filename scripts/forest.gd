@@ -562,7 +562,7 @@ func _card(won: bool, _n: Array) -> void:
 	_sheet.add_child(UI.label(title, 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label(("Old Moss won't stand in your way again." if him else "Another boar moves in at dawn.") if won else "Your person carries it home.", 20, UI.DIM))
+	_sheet.add_child(UI.label(("Old Moss won't stand in your way again." if him else "Another boar moves in at dawn.") if won else "It sleeps it off until morning.", 20, UI.DIM))
 	_add_save_line()
 	if won:
 		get_node("/root/Audio").sfx("level")
