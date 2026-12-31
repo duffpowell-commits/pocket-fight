@@ -1152,4 +1152,51 @@ static func walk_home(check: Callable, on: Node) -> void:
 		check.call(g.person.kneel == 0.0 and g.person.arms == 0.0 and s.pet.b.move == "" and s.pet.b.air == 0.0 and g._hud.visible and g._skip_btn == null, "and everybody on their own feet")
 		check.call(from.distance_to(Map.HOME) > 8.0, "it was a way off")
 		g._asleep_ms = 0
+
+
+## In a browser: he yields, the card still says it's saving, and the tab is closed. The file never got there. The win did, and what he has to say about it
+## (Vig's play of PR 23). START OVER still means it.
+static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> void:
+	const Kept = preload("res://scripts/kept.gd")
+	var F := load("res://scripts/forest.gd")
+	Kept.page = web
+	var g := scene(on, "tab")
+	var had := FileAccess.get_file_as_string(F.forest_path)              # all the browser ever got
+	OS.delay_msec(5)
+	g.sim._moss_fight(false)
+	g.sim.moss.f.hp = 1.0
+	g.sim._start(g.sim.pet, "bite", "live", 0.2)
+	g.sim._land(g.sim.pet, {"part": "", "at": g.sim.moss.at})
+	for i in 40:
+		g._process(TICK)
+	check.call(g.sim.mine and g.sim.wins == 1 and g.kept.state() == Kept.PENDING, "he's beaten, and it's still saving")
+	var path: String = F.forest_path
+	g.free()
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(had)
+	f.close()
+	F.forest_path = path
+	g = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled", "you come back and the Forest is yours: %s, %d won, owed '%s'" % [g.sim.mine, g.sim.wins, g.sim.story.owed])
+	check.call(F._read()["forest"]["forest"]["mine"] == true and FileAccess.get_file_as_string(path) != had, "and the file has caught up")
+	var newer: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var old := newer.duplicate(true)
+	old["_saved_at"] = newer["_saved_at"] - 60.0
+	old["forest"]["forest"]["mine"] = false
+	web.hold(path, JSON.stringify(old))
+	check.call(F._read()["forest"]["forest"]["mine"] == true, "an older one is never used")
+	for junk: String in ["", "{", "[1]", "{}", "{\"_saved_at\": \"soon\"}"]:
+		web.hold(path, junk)
+		check.call(F._read() == newer, "nor nonsense: " + junk)
+	web.hold(path, JSON.stringify(newer))
+	var t: Node = load("res://scenes/title.tscn").instantiate()
+	on.add_child(t)
+	check.call(F.saved(), "the title knows about it")
+	t.free()
+	web.hold(path, "")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check.call(not F.saved(), "and not once it's gone")
+	Kept.page = null
 	done(g)

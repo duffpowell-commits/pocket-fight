@@ -59,6 +59,14 @@ class Page:
 	func answer(key: String) -> Variant:
 		return JavaScriptBridge.eval("(window.wmKept || {})[%s] || 0" % JSON.stringify(key), true)
 
+	## A note in the page's own small storage is there the moment it's written.
+	func hold(path: String, text: String) -> void:
+		var key := JSON.stringify("wildmade:" + path)
+		JavaScriptBridge.eval(("try { localStorage.setItem(%s, %s); } catch (e) { }" % [key, JSON.stringify(text)]) if text != "" else "try { localStorage.removeItem(%s); } catch (e) { }" % key, true)
+
+	func held(path: String) -> Variant:
+		return JavaScriptBridge.eval("(function () { try { return localStorage.getItem(%s) || ''; } catch (e) { return ''; } })()" % JSON.stringify("wildmade:" + path), true)
+
 	func show(name: String, value: Variant) -> void:
 		JavaScriptBridge.eval("(window.wmShown = window.wmShown || {})[%s] = %s;" % [JSON.stringify(name), JSON.stringify(value)], true)
 
@@ -82,6 +90,28 @@ static func _read(v: Variant, id: int) -> int:
 static func show(name: String, value: Variant) -> void:
 	if page != null:
 		page.show(name, value)
+
+
+# ---------------------------------------------------------------- close the tab while it says "Saving..."
+# The browser takes seconds to put a file away on a slow machine, and a win is lost if the tab goes before that (Vig, Dec 31 2026, PR 23).
+# So the text goes in the page's small storage as well, which has it at once. Only a newer one than the file is ever used.
+
+static func hold(path: String, text: String) -> void:
+	if page != null:
+		page.hold(path, text)
+
+
+## The save held there, if it's newer than `than` (what the file says), or `than`.
+static func newest(path: String, than: Dictionary) -> Dictionary:
+	if page == null:
+		return than
+	var text: Variant = page.held(path)
+	var j := JSON.new()
+	if not text is String or text == "" or j.parse(text) != OK or not j.data is Dictionary:
+		return than
+	var at: Variant = j.data.get("_saved_at")
+	var file: Variant = than.get("_saved_at")
+	return j.data if at is float and at > (file if file is float else 0.0) else than
 
 
 # ---------------------------------------------------------------- 1. is this save kept?

@@ -14,6 +14,7 @@
 //   node web_save_check.mjs stalled URL    storage that never answers: the card gives up by the clock, and a late answer can't change it
 //   node web_save_check.mjs forest URL     a new game: the interview, a pet of your own and a walk in the Forest. The browser is killed, and the same
 //                                          pet is back where it stood, at the same hour
+//   node web_save_check.mjs tab URL        the same walk while the browser puts nothing away, and then the tab is closed: you still come back where you were
 //   node web_save_check.mjs miss URL       taps beside START OVER. This one has to FAIL, or "restart" proves nothing
 // Prints WEB SAVE PASS or what went wrong. Software graphics run at about a frame a second, so every step waits to see
 // what the game shows (window.wmShown, from scripts/kept.gd) instead of trusting that a tap landed.
@@ -131,14 +132,14 @@ const same = (a, b) => a?.boar && b?.boar && ['pet', 'boar'].every((w) => Math.a
 const pause = async () => { await tap(782, 37, 0); return until(() => shown('save'), 20000, 'the pause card'); };
 
 // It stands still and strikes, so on a very slow machine the boar can win before a strike lands. Then a fresh browser tries again.
-for (let go = 0; what !== 'forest' && go < 4 && !hurt(await (go ? kept() : null)); go++) {
+for (let go = 0; !['forest', 'tab'].includes(what) && go < 4 && !hurt(await (go ? kept() : null)); go++) {
   if (go) { console.log('the boar won before a strike landed, once more'); await kill(); fs.rmSync(dir, { recursive: true, force: true }); }
   await open();
   await tap(...BOAR, 0);          // FIGHT THE BOAR
   await until(() => shown('fights').then((n) => n === 1), 30000, 'the fight to start');
   for (let i = 0; i < 15 && !hurt(await kept()) && !(await shown('save')); i++) await tap(680, 265, 2500);      // STRIKE until one lands and is kept
 }
-if (what !== 'forest' && !hurt(await kept())) bad.push('no strike landed');
+if (!['forest', 'tab'].includes(what) && !hurt(await kept())) bad.push('no strike landed');
 
 if (what === 'kept') {
   await pause();
@@ -290,7 +291,7 @@ if (what === 'kept') {
   const last = await shown('save');
   console.log(`first "${first}", gave up after ${secs.toFixed(0)} s, after the late answer "${last}"`);
   if (first !== 'Saving...' || secs < 18 || !/isn't keeping/.test(last)) bad.push('the card did not hold to its answer');
-} else if (what === 'forest') {
+} else if (what === 'forest' || what === 'tab') {
   await open();
   const page = (want) => until(() => shown('page').then((t) => t === want), 40000, 'the page ' + want);
   await tap(...FOREST, 0);                       // MEET YOUR ANIMAL, in the same place
@@ -306,21 +307,28 @@ if (what === 'kept') {
   const pet = await until(mine, 40000, 'the pet to be kept');
   await tap(626, 275, 0);                        // GO
   const start = await until(woods, 40000, 'the Forest to be kept');
+  const note = () => p.evaluate(() => Object.entries(localStorage).find(([k]) => /^wildmade:.*forest/.test(k))?.[1]).then((t) => t && JSON.parse(t).forest);
+  if (what === 'tab') await p.evaluate(() => { window.wmHold = true; });
   const cdp = await p.context().newCDPSession(p);
   const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x * K, y: y * K, id: 1 }] });
   await finger('touchStart', 105, 285);          // the stick, pushed to the left and held
   await finger('touchMove', 60, 285);
-  await until(() => woods().then((f) => apart(start, f) > 1.5), 60000, 'your pet to walk');
+  await until(() => (what === 'tab' ? note() : woods()).then((f) => apart(start, f) > 1.5), 60000, 'your pet to walk');
   await finger('touchEnd');
   await nap(4000);
   await pause();
-  await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the card to say Saved.');
+  if (what === 'tab') await until(() => shown('save').then((t) => t === 'Saving...'), 40000, 'the card to say Saving...');
+  else await until(() => shown('save').then((t) => t === 'Saved.'), 40000, 'the card to say Saved.');
   await p.screenshot({ path: '/tmp/web_save_forest.png', timeout: 60000 });
-  const now = await woods();
-  await kill();
+  const now = await (what === 'tab' ? note() : woods());
+  if (what === 'tab') {
+    if (!(apart(now, await woods()) > 1)) bad.push('the browser had it all along: this proves nothing');
+    await p.close();
+    await c.close();
+  } else await kill();
   await open();
   if (await mine() !== pet) bad.push('it is not the same pet: ' + pet + ' -> ' + await mine());
-  if (JSON.stringify(await woods()) !== JSON.stringify(now)) bad.push('the browser lost some of the walk');
+  if (what !== 'tab' && JSON.stringify(await woods()) !== JSON.stringify(now)) bad.push('the browser lost some of the walk');
   await tap(...FOREST, 0);
   await until(() => shown('day').then((n) => n === 1), 60000, 'the Forest to open');
   await fresh('save');
@@ -329,7 +337,7 @@ if (what === 'kept') {
   const back = await woods();
   console.log(`walked ${apart(start, now)?.toFixed(1)} m, came back ${apart(now, back)?.toFixed(2)} m from there, ${now?.forest?.hour?.toFixed(2)} h -> ${back?.forest?.hour?.toFixed(2)} h`);
   if (!(apart(now, back) < 0.6) || !(back.forest.hour >= now.forest.hour && back.forest.hour < now.forest.hour + 1.5) || back.forest.day !== now.forest.day) bad.push('you came back somewhere or some time else');
-} else bad.push('forest, kept, restart, stuck, lag, title, again, quiet, end, lose, stalled or miss?');
+} else bad.push('forest, tab, kept, restart, stuck, lag, title, again, quiet, end, lose, stalled or miss?');
 
 await c.close();
 fs.rmSync(dir, { recursive: true, force: true });

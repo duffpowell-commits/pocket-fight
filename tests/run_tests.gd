@@ -311,6 +311,7 @@ func test_one_at_a_time() -> void: Story.one_at_a_time(check, root)
 func test_last_word_is_kept() -> void: Story.last_word_is_kept(check, root)
 func test_on_his_leash() -> void: Story.on_his_leash(check, root)
 func test_leash_and_trunks() -> void: Story.leash_and_trunks(check, root)
+func test_win_outlives_the_tab() -> void: Story.win_outlives_the_tab(check, root, SlowPage.new())
 func test_out_of_your_way() -> void: Story.out_of_your_way(check, root)
 func test_fight_in_his_grass() -> void: Story.fight_in_his_grass(check, root)
 func test_music_for_both() -> void: Story.music_for_both(check, root)
@@ -3786,6 +3787,17 @@ class SlowPage extends RefCounted:
 
 	func show(_name: String, _value: Variant) -> void:
 		pass
+
+	var notes := {}                    # the page's small storage
+
+	func hold(path: String, text: String) -> void:
+		if text == "":
+			notes.erase(path)
+		else:
+			notes[path] = text
+
+	func held(path: String) -> Variant:
+		return notes.get(path, "")
 
 	func lands(path: String) -> void:
 		stored = {"at": roundi(Time.get_unix_time_from_system() * 1000.0), "text": FileAccess.get_file_as_string(path)}

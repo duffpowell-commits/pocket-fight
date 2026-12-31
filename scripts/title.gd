@@ -154,6 +154,7 @@ func _start_over() -> void:
 			s.path = p
 			s.clear()
 		s.free()
+		Brawl.Kept.hold(Forest.forest_path, "")
 		Brawl.forget_fight()
 		MyPet.let_go()
 		NewPet.own = false
