@@ -718,11 +718,12 @@ func _footing() -> void:
 			s.at = (_was[s] as Vector3).lerp(s.at, t.wet_heavy if s == hog else t.wet_light)
 
 
-## The nearest he may be to there, whatever moved him, a blow of his or one of yours. No trunk and not the edge of the Forest first, then his leash: with a
-## trunk on the end of it he stays where he was. Further out than it reaches already, because the slider moved? He's on his way in.
+## The nearest he may be to there, whatever moved him, a blow of his or one of yours: inside the Forest, out of every trunk and on his leash. With a trunk on
+## the end of it he stays where he was. Further out than it reaches already, because the slider moved? He's on his way in. And in a Forest too small
+## for all three it's the leash that gives. Whatever this returns has been through _he_may().
 func _where_he_may(to: Vector3) -> Vector3:
 	var was: Vector3 = _was.get(moss, to)
-	var most := maxf(t.moss_leash, _flat(was - Map.TREE).length() - t.moss_speed * _tick)
+	var most := maxf(maxf(t.moss_leash, _flat(was - Map.TREE).length() - t.moss_speed * _tick), Map.TREE.length() - _edge() + 2.0)
 	var p := to
 	for i in 3:
 		p = Map.TREE + _flat(p - Map.TREE).limit_length(most)
@@ -731,12 +732,14 @@ func _where_he_may(to: Vector3) -> Vector3:
 			return p
 	if _he_may(was, most):
 		return was
-	for r in range(1, 25):                                    # neither? The nearest spot that will do
-		for a in 16:
-			var q := was + Vector3(r * 0.12, 0, 0).rotated(Vector3.UP, TAU * a / 16.0)
-			if _he_may(q, most):
-				return was.move_toward(q, 0.12)
-	return Map.push_out(to.limit_length(_edge()), 0.42 * moss.b.size)
+	var from := was.limit_length(_edge())                    # the Forest shrank round him, or he grew: the nearest spot that will do, now
+	for far: float in [most, INF]:
+		for r in range(0, 61):
+			for a in (16 if r > 0 else 1):
+				var q := from + Vector3(r * 0.15, 0, 0).rotated(Vector3.UP, TAU * a / 16.0)
+				if _he_may(q, far):
+					return q
+	return was
 
 
 func _he_may(p: Vector3, most: float) -> bool:

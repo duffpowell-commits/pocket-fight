@@ -695,13 +695,33 @@ static func leash_and_trunks(check: Callable, on: Node) -> void:
 		if out > 4.01:
 			bad.append("%d: still %.2f out" % [b, out])
 	check.call(bad.is_empty(), "pulled in, he comes in, a step at a time. %d wrong: %s" % [bad.size(), bad.slice(0, 4)])
-	s.t.forest_edge = 15.0                                # no room for all three: inside the Forest and out of the trunks comes first
-	s.t.moss_leash = 4.0
-	for i in 200:
-		s._pause = 99.0
-		s._moss_left = 9.0
-		s.step(TICK)
-	check.call(s.moss.at.length() < 15.0 + 0.8 and Map.push_out(s.moss.at, 0.42 * s.moss.b.size).distance_to(s.moss.at) < 0.01, "a Forest too small for his tree: %.2f from the middle" % s.moss.at.length())
+	bad.clear()                                          # the Forest's edge comes in past him: he's inside it the same step, and out of the trunks
+	var spots := 0
+	for b in 91:
+		var turn := deg_to_rad(b * 4.0) if b > 0 else TAU * 291.0 / 360.0
+		for leash: float in [4.0, 6.8, 14.0]:
+			for edge: float in ([21.0, 17.0, 15.0] if b % 6 == 0 else [21.0]):
+				s.t.forest_edge = 27.0
+				s.t.moss_leash = leash
+				s.moss.move = ""
+				s.moss.push = Vector3.ZERO
+				s.moss.at = Map.TREE + Vector3(leash, 0, 0).rotated(Vector3.UP, turn)
+				s._was[s.moss] = s.moss.at
+				if not s._he_may(s.moss.at, leash + 0.01):
+					continue
+				spots += 1
+				s.t.forest_edge = edge
+				var room := maxf(leash, Map.TREE.length() - edge + 2.0)
+				for i in 6:
+					s._pause = 99.0
+					s._moss_left = 9.0
+					s.pet.at = Map.HOME * 0.5
+					s.step(TICK)
+					var in_trunk: float = Map.push_out(s.moss.at, 0.42 * s.moss.b.size).distance_to(s.moss.at)
+					var out := Vector2(s.moss.at.x - Map.TREE.x, s.moss.at.z - Map.TREE.z).length()
+					if s.moss.at.length() > edge + 0.002 or in_trunk > 0.002 or out > room + 0.002:
+						bad.append("%d deg, leash %.1f, edge %.0f, step %d: %.3f from the middle, %.3f in a trunk, %.2f out" % [rad_to_deg(turn), leash, edge, i, s.moss.at.length(), in_trunk, out])
+	check.call(spots > 100 and bad.is_empty(), "%d spots, and the edge comes in: %d wrong: %s" % [spots, bad.size(), bad.slice(0, 4)])
 	s.free()
 
 
