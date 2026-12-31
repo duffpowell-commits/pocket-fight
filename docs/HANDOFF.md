@@ -33,6 +33,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   He takes a rung in both paws and stands up with it; the ladder waits until he has it (`_took`, `_moss_paws()`, `hold` in `pet_3d.gd` puts a paw on a spot in the world), side on to the grass (`BESIDE_IT`), so you see it go up. Watch until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
   and it's the roar, his name and the music; then he stands between you and the tree. He can't be fought yet. **Next piece: that fight**, a different
   line after it if you had watched, and the Forest changing once it's yours. Beaten, he isn't dead: he goes on doing his rounds (builder's pick).
+- The ladder is up, down, on his paws (`lifting`) or on its way down (`_ladder_falls()`), and on its way down it always gets there. Change any of it and
+  `test_ladder_whatever_happens` interrupts him at random with the sliders moving.
 - In a fight his strip goes at once (`narrator.drop()`), nobody steers while Old Moss has the picture (`_steer()`), and `_music()` keeps the fight's music on
   while either of them is after you (Codex, PR 22).
 - The marks on the post are in `forest_life.gd` (`CHILD`, `OTHER`). Pictures and films: `tools/story_shot.gd`, `tools/story_film.gd`. Tests: `tests/test_story.gd`.

@@ -37,6 +37,8 @@ var moss_mood := "round"
 var moss_notice := 0.0
 var moss_met := false            # you've walked in on him before
 var moss_watched := false        # you've seen him make his rounds, and he never knew
+var _up := 7                     # rungs still up, once it's on its way down
+var _next_rung := 0.0            # seconds to the next one
 var lifting := false             # it's on his paws, all the way up from the ground
 var _took := 0.0                 # seconds he's been standing at it with his paws out
 var _pushed := 0.0               # and how much of the push he has done since, 0..1
@@ -333,7 +335,9 @@ func _moss_calm(from: float) -> void:
 	_moss_left = 0.0
 	_saw_push = false
 	lifting = false
-	ladder = 1.0 - smoothstep(0.35, 0.85, from)
+	_up = ceili(7.0 * (1.0 - smoothstep(0.35, 0.85, from)))
+	_next_rung = 0.0
+	ladder = _up / 7.0
 	moss.at = moss_spot(_moss_at, t.moss_round)
 	moss.vel = Vector3.ZERO
 	moss.move = ""
@@ -368,16 +372,16 @@ func _moss(dt: float) -> void:
 		_start(moss, "roar", "tell", t.moss_roar * 0.3)
 		say("ruler", {"at": moss.at, "first": not moss_met})
 		moss_met = true
-	if lifting and moss_mood != "push":                    # he let go of it: it drops, or if it was tipping over the edge already, over it goes
-		ladder = move_toward(ladder, 1.0 if ladder >= Map.OVER else 0.0, dt * (0.6 if ladder >= Map.OVER else 3.0))
-		lifting = ladder > 0.0 and ladder < 1.0
+	_ladder_falls(dt)
 	match moss_mood:
 		"round":
 			_moss_at += t.moss_walk / t.moss_round * dt
-			if _moss_at >= TAU - PUSH_AT and ladder > 0.5:            # it's still up: nothing to push this time round
+			if _moss_at >= TAU - PUSH_AT and ladder == 1.0:           # it's still up: nothing to push this time round
 				moss_mood = "sit"
 				_moss_left = t.moss_sit
 				_saw_push = false
+			elif _moss_at >= TAU - PUSH_AT and ladder > 0.0:          # it's still coming down: he waits for it
+				turn = _turn(moss, _moss_to(moss_spot(0.0, Map.LADDER_OUT)), 1.6, dt)
 			elif _moss_at >= TAU - PUSH_AT:
 				moss_mood = "push"
 				lifting = true
@@ -390,11 +394,8 @@ func _moss(dt: float) -> void:
 				var ahead := moss_spot(_moss_at + 0.25, t.moss_round) - moss.at
 				turn = _turn(moss, atan2(-ahead.x, -ahead.z), 1.6, dt)
 				moss.at = moss_spot(_moss_at, t.moss_round)
-				var k := _moss_at / TAU                       # a rung at a time, the ladder comes down again behind his back
-				var down := 1.0 - floorf(smoothstep(0.35, 0.85, k) * 7.0) / 7.0
-				if down < ladder - 0.01 and down > ladder - 0.20:        # the next rung. He came back in half way round with it up? Then it stays up
-					ladder = down
-					say("rung", {"at": moss_spot(0.0, 1.3)})
+				if ladder == 1.0 and _moss_at > TAU * 0.35 and _moss_at < TAU * 0.42:       # behind his back it starts to come down
+					_drop_a_rung()
 		"push":
 			_saw_push = _saw_push and watching()
 			var foot := moss_spot(0.0, Map.LADDER_OUT)
@@ -411,6 +412,7 @@ func _moss(dt: float) -> void:
 			ladder = maxf(ladder, up)
 			if _pushed >= 1.0:
 				ladder = 1.0
+				_up = 7
 				lifting = false
 				moss_mood = "sit"
 				_moss_left = t.moss_sit
@@ -481,6 +483,27 @@ func _show_moss(dt: float, turn: float) -> void:
 	moss.b.hold = _moss_paws() if push and _took > 0.0 and ladder < 0.95 else {}      # and he lets go as it tips over the edge
 	moss.b.look = pet.at + Vector3(0, 0.5, 0) if moss_mood == "guard" else null
 	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "push", "guard", "sit"] else 0.0, turn)
+
+
+## The ladder is all the way up, all the way down, on his paws, or on its way down, and on its way down it always gets there, whatever he's doing.
+func _ladder_falls(dt: float) -> void:
+	if lifting:
+		if moss_mood != "push":                            # he let go of it: it drops, or if it was tipping over the edge already, over it goes
+			ladder = move_toward(ladder, 1.0 if ladder >= Map.OVER else 0.0, dt * (0.6 if ladder >= Map.OVER else 3.0))
+			lifting = ladder > 0.0 and ladder < 1.0
+			_up = 7 if ladder == 1.0 else 0
+		return
+	_next_rung -= dt
+	ladder = move_toward(ladder, _up / 7.0, dt * 0.41)
+	if _up > 0 and _up < 7 and _next_rung <= 0.0 and ladder == _up / 7.0:
+		_drop_a_rung()
+
+
+## A rung at a time, over half a round. Quicker if he's standing there waiting for it.
+func _drop_a_rung() -> void:
+	_up -= 1
+	_next_rung = 0.0 if _moss_at >= TAU - PUSH_AT else TAU * 0.5 * t.moss_round / t.moss_walk / 7.0
+	say("rung", {"at": moss_spot(0.0, 1.3)})
 
 
 ## A new size on the slider waits until he has let go of the ladder.
