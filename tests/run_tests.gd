@@ -2385,6 +2385,35 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 	F.tally_path = "user://brawl.cfg"
 
 
+## A phone never draws even frames. What was left of one after whole steps of a sixtieth was a step of next to no time, a bite's speed came out of it in
+## the thousands, and your pet was thrown up to 45 m across the Forest the moment it was free again.
+func test_uneven_frames_never_fling_your_pet() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	g.sim.rng.seed = 11
+	g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.4
+	g.sim.boar_mood = "fight"
+	var most := 0.0
+	var top := 0.0
+	for i in 900:
+		g.sim.pet.f.hp = g.sim.pet.f.max_hp
+		g.sim.boar.f.hp = g.sim.boar.f.max_hp
+		if i % 25 == 5:
+			g.press("bite" if i % 50 == 5 else "strike")
+		var from: Vector3 = g.sim.pet.at
+		g._process([0.0171, 0.05, 0.0203, 0.0334, 0.016667][i % 5])
+		most = maxf(most, g.sim.pet.at.distance_to(from))
+		top = maxf(top, g.sim.pet.vel.length())
+	check(most < 3.5 and top < 120.0, "the most it moves in one frame is %.1f m, the most speed it has %.0f m/s" % [most, top])
+	g.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
 ## Vig, Dec 30 2026: the tent stood between the camera and the pet for two seconds. What's tall enough to hide an animal breaks up like a tree.
 func test_nothing_tall_hides_your_pet() -> void:
 	var F := load("res://scripts/forest.gd")

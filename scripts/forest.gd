@@ -176,7 +176,7 @@ func _process(dt: float) -> void:
 	var chest := Vector3(0, 0.7 + p.air, 0)
 	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest * 0.7 - p.fwd() * _behind * 0.7      # walking, the tail
 	place.open_to(p.at + chest, foe)
-	person.open_to(p.at + chest, foe)
+	person.open_to(p.at + chest, foe if sim.fighting() else p.at + chest)      # beside the tail is where they belong
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot
@@ -211,12 +211,12 @@ func _camera(k: float, dt: float) -> void:
 	var stay := 1.0 if upright() or _behind > 1.4 else m           # a small picture or a long pet: no room to come in
 	var free := _free(_focus, out, _dist, stay)
 	_room = lerpf(_room, free, 1.0 - exp(-(14.0 if free < _room else 3.0) * dt)) if dt < 1.0 else free
-	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m) if k < 1.0 else [0.0, Vector3.ZERO]      # mid-leap too, and with a trunk behind the camera
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m) if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
 	_focus += hold[1]
 	if hold[0] > _room:
 		_dist = maxf(_dist, hold[0])
 		_room = hold[0]
-	cam.global_position = _focus + out * _room + _shoved
+	cam.global_position = _focus + out * (_room + hold[2]) + _shoved
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)

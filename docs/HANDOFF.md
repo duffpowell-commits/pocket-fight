@@ -62,6 +62,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of
   the screen too late when you left it, and a sliver of a button's wait couldn't be drawn. Your person breaks up into dots when they walk between
   your pet and the camera (`Person.open_to`), like a tree.
+- 2026-12-30 Claude: a frame is split into even steps for the fight (`brawl.gd` `_process`). A leftover sliver of a step used to turn a bite into a speed
+  of thousands of metres a second and throw the pet up to 45 m. Test: `test_uneven_frames_never_fling_your_pet`.
 - 2026-12-30 Claude: Vig's play of build 64: upright or with a long pet the camera never comes in for a trunk now, walking too, and nothing widens the lens
   instead. `_hold()` counts the animal round each bone (`FLESH`), keeps it above the buttons on an upright screen, and stands back until the boar fits
   from snout to rump. `test_a_real_fight_stays_in_the_picture` walks through the trees and fights on both screens.
