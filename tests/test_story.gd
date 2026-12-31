@@ -1176,6 +1176,24 @@ static func walk_home(check: Callable, on: Node) -> void:
 		g._asleep_ms = 0
 
 
+static func reopen(on: Node, g: Node) -> Node:
+	g.free()
+	g = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	return g
+
+
+## Every place in there, all the way down.
+static func places(d: Dictionary, way := []) -> Array:
+	var out := []
+	for k: String in d:
+		out.append(way + [k])
+		if d[k] is Dictionary:
+			out.append_array(places(d[k], way + [k]))
+	return out
+
+
 ## In a browser: he yields, the card still says it's saving, and the tab is closed. The file never got there. The win did, and what he has to say about it
 ## (Vig's play of PR 23). START OVER still means it.
 static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> void:
@@ -1213,61 +1231,70 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 		check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled" and c.get_value("forest", "won", 0) == 1, "and again: still one win")
 	var good := FileAccess.get_file_as_string(path)
 	var newer: Dictionary = JSON.parse_string(good)
-	var held := func(change: Callable) -> void:                        # a copy that says it's a minute newer
-		var d := newer.duplicate(true)
-		d["_saved_at"] = newer["_saved_at"] + 60.0
-		change.call(d)
-		web.hold(path, JSON.stringify(d))
-	held.call(func(d: Dictionary) -> void:
-		d["_saved_at"] = newer["_saved_at"] - 60.0
-		d["forest"]["forest"]["mine"] = false)
-	check.call(F._read() == newer, "an older one is never used")
-	var broken := {"nothing in it": func(d: Dictionary) -> void: d.erase("forest"), "an empty Forest": func(d: Dictionary) -> void: d["forest"] = {},
-		"no pet": func(d: Dictionary) -> void: d["forest"].erase("pet"), "a dead boar": func(d: Dictionary) -> void: d["forest"]["boar"]["hp"] = 0.0,
-		"half a story": func(d: Dictionary) -> void: d["forest"]["forest"]["story"].erase("owed"), "no time on it": func(d: Dictionary) -> void: d["_saved_at"] = "soon"}
-	for k: String in newer["forest"]["forest"]:                         # and with any one thing gone, or something else in its place
-		broken["no " + k] = func(d: Dictionary) -> void: d["forest"]["forest"].erase(k)
-		broken["a bad " + k] = func(d: Dictionary) -> void: d["forest"]["forest"][k] = "x"
-	for what: String in broken:
-		held.call(broken[what])
-		check.call(F._read() == newer and FileAccess.get_file_as_string(path) == good, "nor a newer one with %s" % what)
-	for junk: String in ["", "{", "[1]", "{}", "{\"_version\": 1, \"_saved_at\": 99999999999}"]:
-		web.hold(path, junk)
-		check.call(F._read() == newer, "nor nonsense: " + junk)
-	held.call(broken["an empty Forest"])                                # open it like that: nothing is lost
-	g.free()
-	g = load("res://scenes/forest.tscn").instantiate()
-	on.add_child(g)
-	g.set_process(false)
-	check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled", "a broken copy opens the good file: %s, %d won" % [g.sim.mine, g.sim.wins])
-	# A copy from a newer version of the game: what this one can't read is put beside the file before it's written over.
-	held.call(func(d: Dictionary) -> void:
-		d["_version"] = 99.0
-		d["forest"] = {"another": "shape"})
-	var from_later: String = web.held(path)
-	var beside := path + ".v99"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(beside + "/in_the_way"))
-	g.free()
-	g = load("res://scenes/forest.tscn").instantiate()
-	on.add_child(g)
-	g.set_process(false)
-	check.call(g.sim.mine and web.held(path) == from_later, "it can't be put aside: it stays where it is, and you play on")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside + "/in_the_way"))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside))
+	var later := newer.duplicate(true)                                  # what a copy that got ahead of the file looks like
+	later["_saved_at"] = newer["_saved_at"] + 60.0
+	later["forest"]["pet"]["hp"] = 12.5
+	Kept.hold(path, JSON.stringify(later), 1)
+	check.call(F._read() == later, "a newer copy is used")
+	var raw: String = web.held(Kept.note(path, 1))
+	var broken := []
+	for way: Array in places(later):                                    # any one thing in it gone or changed, down to the last number, under its old fingerprint
+		for gone: bool in [true, false]:
+			var d := later.duplicate(true)
+			var at: Dictionary = d
+			for k: String in way.slice(0, -1):
+				at = at[k]
+			if gone:
+				at.erase(way[-1])
+			else:
+				at[way[-1]] = "x"
+			broken.append([raw.get_slice("\n", 0) + "\n" + JSON.stringify(d), "%s %s" % ["/".join(way), "gone" if gone else "changed"]])
+	for junk: String in ["", "{", "[1]", "{}", JSON.stringify(later), raw.left(-1), raw + " ", raw.substr(1), "{\"_version\": 1, \"_saved_at\": 99999999999}",
+			"{\"_version\": 1, \"_saved_at\": 99999999999, \"forest\": {}}"]:
+		broken.append([junk, "nonsense: " + junk.left(60)])
+	check.call(broken.size() > 80, "every place was tried: %d" % broken.size())
+	for b: Array in broken:
+		web.hold(Kept.note(path, 1), b[0])
+		check.call(F._read() == newer and FileAccess.get_file_as_string(path) == good, "never a broken one: " + b[1])
+	for text: String in ["{\"_version\": 1, \"_saved_at\": 99999999999}", "{\"_version\": 1, \"_saved_at\": 99999999999, \"forest\": {}}"]:
+		Kept.hold(path, text, 1)
+		check.call(F._read() == newer, "nor one that opens nothing, fingerprint and all")
+	web.hold(Kept.note(path, 1), broken[int(broken.size() * 0.5)][0])                    # open it like that: the good one is what you get, all of it
+	g = reopen(on, g)
+	check.call(JSON.parse_string(FileAccess.get_file_as_string(path))["forest"] == newer["forest"], "a broken copy opens the good file and nothing in it changes")
+	later["_saved_at"] = newer["_saved_at"] - 60.0
+	Kept.hold(path, JSON.stringify(later), 1)
+	check.call(F._read()["forest"] == newer["forest"], "an older one is never used")
+	# Another version of the game, in another tab: nothing this one does, now or half way through anything, touches what's held there, and it never reads it.
+	later["_saved_at"] = newer["_saved_at"] + 60.0
+	later["_version"] = 99.0
+	Kept.hold(path, JSON.stringify(later), 99)
+	var theirs := Kept.note(path, 99)
+	var ours := Kept.note(path, 1)
+	raw = web.held(theirs)
+	check.call(ours != theirs and raw != "" and F._read()["forest"] == newer["forest"], "a newer game's copy isn't read")
+	web.touched.clear()
+	g = reopen(on, g)
 	g.checkpoint()
-	check.call(FileAccess.get_file_as_string(beside) == from_later and web.held(path) == FileAccess.get_file_as_string(path), "and once it can be, it is")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside))
+	web.full = true
+	g.checkpoint()                                                       # no room: the note stays as it was, and you play on
+	web.full = false
+	g.checkpoint()
+	check.call(Kept.held(path, 1) == FileAccess.get_file_as_string(path), "ours is held")
+	Kept.hold(path, "", 1)                                                # START OVER
+	check.call(web.held(ours) == "" and web.held(theirs) == raw and web.touched.keys() == [ours], "saving and starting over write to one name only: %s" % [web.touched.keys()])
+	g.checkpoint()
 	var f2 := FileAccess.open(path, FileAccess.WRITE)
 	f2.store_string("{cut sho")
 	f2.close()
 	check.call(F.saved() and F._read()["forest"]["forest"]["mine"] == true, "and when it's the file that's broken, the copy opens")
-	newer = JSON.parse_string(web.held(path))
-	web.hold(path, JSON.stringify(newer))
+	newer = JSON.parse_string(Kept.held(path, 1))
+	Kept.hold(path, JSON.stringify(newer), 1)
 	var t: Node = load("res://scenes/title.tscn").instantiate()
 	on.add_child(t)
 	check.call(F.saved(), "the title knows about it")
 	t.free()
-	web.hold(path, "")
+	Kept.hold(path, "", 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check.call(not F.saved(), "and not once it's gone")
 	Kept.page = null

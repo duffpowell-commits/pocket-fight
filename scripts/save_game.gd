@@ -64,33 +64,16 @@ func _put_aside() -> bool:
 	var v: Variant = j.data.get("_version")
 	if not v is float or v <= VERSION:
 		return true
-	return _aside(FileAccess.get_file_as_bytes(path), v)
-
-
-## The same for a newer game's save that isn't in the file (forest.gd: the page's own small storage). True if there's nothing to keep.
-func keep_aside(text: String) -> bool:
-	var v: Variant = version_of(text)
-	return not v is float or v <= VERSION or _aside(text.to_utf8_buffer(), v)
-
-
-static func version_of(text: String) -> Variant:
-	var j := JSON.new()
-	return j.data.get("_version") if j.parse(text) == OK and j.data is Dictionary else null
-
-
-func _aside(whole: PackedByteArray, v: float) -> bool:
+	var whole := FileAccess.get_file_as_bytes(path)
 	for i in MOST_ASIDE:
 		var to := "%s.v%d%s" % [path, v, "" if i == 0 else ".%d" % (i + 1)]
 		if FileAccess.file_exists(to):
 			if FileAccess.get_file_as_bytes(to) == whole:
 				return true         # put aside before
 			continue                # a different one: next name
-		var f := FileAccess.open(to, FileAccess.WRITE)
-		if f != null:
-			f.store_buffer(whole)
-			f.close()
-			if FileAccess.get_file_as_bytes(to) == whole:      # read back, like every save
-				return true
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(to)) == OK \
+				and FileAccess.get_file_as_bytes(to) == whole:      # read back, like every save
+			return true
 		if FileAccess.file_exists(to):
 			_drop(to)               # half a copy is no copy
 		return false

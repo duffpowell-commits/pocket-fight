@@ -121,8 +121,7 @@ func checkpoint() -> bool:
 	var since := Kept.now()
 	var ok := s.write({"forest": sim.to_dict()})
 	if ok:
-		if _note_kept(s):
-			Kept.hold(forest_path, s.last_text)
+		Kept.hold(forest_path, s.last_text, Store.VERSION)
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
@@ -171,29 +170,19 @@ static func saved() -> bool:
 	return _read().get("forest") is Dictionary
 
 
-## The save. Or what the page held on to, if that's newer because the tab was closed before the browser had put the file away. A copy with anything
-## missing is never used, however new it says it is; and when it's the file that can't be opened, a whole copy is better than nothing.
+## The save. Or what the page held on to, if that's newer because the tab was closed before the browser had put the file away. When it's the file
+## that can't be opened, the copy is better than nothing.
 static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
 	s.free()
 	var j := JSON.new()
-	if j.parse(Kept.held(forest_path) if Kept.held(forest_path) != "" else "{}") != OK or not j.data is Dictionary or not ForestSim.whole(j.data.get("forest")):
+	if j.parse(Kept.held(forest_path, Store.VERSION)) != OK or not j.data is Dictionary or not ForestSim.opens(j.data.get("forest")):
 		return d
-	var at: Variant = j.data.get("_saved_at")
+	var at: float = j.data["_saved_at"]
 	var file: Variant = d.get("_saved_at")
-	return j.data if at is float and (at > (file if file is float else 0.0) or not ForestSim.opens(d.get("forest"))) else d
-
-
-## A copy from a newer version of the game is kept beside the file before anything is written over it, like the file itself (save_game.gd).
-## False if that didn't work: then it stays where it is.
-func _note_kept(s: Store) -> bool:
-	_note_free = _note_free or s.keep_aside(Kept.held(forest_path))
-	return _note_free
-
-
-var _note_free := false
+	return j.data if at > (file if file is float else 0.0) or not ForestSim.opens(d.get("forest")) else d
 
 
 # ---------------------------------------------------------------- one frame
