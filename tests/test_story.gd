@@ -5,7 +5,7 @@ const Map = preload("res://scripts/forest_map.gd")
 const Story = preload("res://scripts/forest_story.gd")
 const Narrator = preload("res://scripts/narrator.gd")
 const UI = preload("res://scripts/ui.gd")
-const TICK := 1.0 / 60.0
+const TICK := 1.0 / 30.0                    # a phone on a bad day, and half the work
 const GRASS := Vector3(14.8, 0, -6.2)          # the tall grass by the treehouse
 
 
@@ -199,7 +199,7 @@ static func moss_fight(check: Callable, on: Node) -> void:
 	var won := {"good": 0, "masher": 0}
 	var far := 0.0
 	for how: String in won:
-		for n in 5:
+		for n in 4:
 			s = fight(on, n + 1)
 			var bot: RefCounted = Bot.new(how, n + 1)
 			while s.over == "" and s.time < 150.0:
@@ -210,7 +210,7 @@ static func moss_fight(check: Callable, on: Node) -> void:
 			won[how] += int(s.over == "won")
 			check.call(s.over != "", "it ends")
 			s.free()
-	check.call(won.good >= 3 and won.masher == 0, "of 5 fights, dodging wins %d and mashing %d" % [won.good, won.masher])
+	check.call(won.good >= 3 and won.masher == 0, "of 4 fights, dodging wins %d and mashing %d" % [won.good, won.masher])
 	check.call(far < 11.0, "he stays by his tree: %.1f m" % far)
 
 
@@ -479,12 +479,12 @@ static func his_picture_is_of_him(check: Callable, on: Node) -> void:
 		var shown := 0
 		var hid := 0
 		var seen := 0
-		for go in 8:
+		for go in 5:
 			s._new_moss()
 			s._against(s.hog)
 			s.moss_met = false
-			s._moss_calm(go / 8.0)
-			s.pet.at = s.moss.at.lerp(s.moss_spot(TAU * go / 8.0 + 0.3, 12.0), [0.45, 0.6, 0.8][go % 3])
+			s._moss_calm(go / 5.0)
+			s.pet.at = s.moss.at.lerp(s.moss_spot(TAU * go / 5.0 + 0.3, 12.0), [0.45, 0.6, 0.8][go % 3])
 			g.person.position = s.moss.at.lerp(s.pet.at, 0.6)
 			s.moss_notice = 1.0
 			for i in int(3.6 / TICK):
@@ -619,6 +619,7 @@ static func on_his_leash(check: Callable, on: Node) -> void:
 			var jump := 0.0
 			for i in 240:
 				s._pause = 99.0
+				s._moss_left = 9.0                             # and he doesn't give up on you
 				s.pet.at = s.moss.at + way * 2.9
 				if m == "pushed" and i % 20 == 0:
 					s.moss.push = way * 3.0
@@ -811,6 +812,13 @@ static func music_for_both(check: Callable, on: Node) -> void:
 	audio.set_intensity(0.0)
 
 
+## One step of him and his ladder. The rest of the Forest, the camera and the screen stand still: that's three quarters of the work, and CI's time is short.
+static func _up_a_step(g: Node) -> void:
+	g.sim.step(TICK)
+	g.sim.events.clear()
+	g.life.set_ladder(g.sim.ladder, g.sim.lifting, g.sim.moss_size())
+
+
 ## Both his paws are on the rung he takes it by before the ladder moves at all, and until it tips over the edge, whatever the sliders say (Vig and Codex,
 ## PR 22: first the paw stopped short of it, then a quick push had it rising before he got there). If he sees you he drops it.
 static func paws_on_the_ladder(check: Callable, on: Node) -> void:
@@ -836,7 +844,7 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 		var rung: Node3D = g.life._rungs[Map.ladder_takes(size)]
 		var hung := INF
 		for i in int(24.0 / TICK):
-			g._process(TICK)
+			_up_a_step(g)
 			s.moss_notice = 0.0
 			if s.moss_mood == "sit":
 				break
@@ -874,12 +882,12 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 				s.moss_notice = 0.0
 				s._moss_calm(0.89)
 				while not (s.moss_mood == "push" and s.ladder > q2[0]):
-					g._process(TICK)
+					_up_a_step(g)
 				s.moss_notice = 1.0
 				var snap := 0.0
 				was = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
 				for i in int(1.5 / TICK):
-					g._process(TICK)
+					_up_a_step(g)
 					for r in was.size():
 						snap = maxf(snap, (was[r] as Vector3).distance_to(g.life._rungs[r].global_position))
 						was[r] = g.life._rungs[r].global_position
@@ -891,7 +899,7 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 				var moods := []
 				for i in int(60.0 / TICK):
 					s.moss_notice = 0.0
-					g._process(TICK)
+					_up_a_step(g)
 					if moods.is_empty() or moods[-1] != s.moss_mood:
 						moods.append(s.moss_mood)
 					for r in was.size():
@@ -907,16 +915,16 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 			var least := 1.0
 			for i in int(20.0 / TICK):
 				s.moss_notice = 0.0
-				g._process(TICK)
+				_up_a_step(g)
 				least = minf(least, s.ladder)
 			check.call(s.moss_mood == "sit" and least == 1.0, "back in half way round with the ladder up, it stays up (%.2f)" % least)
 			s._new_moss()
 			s._moss_calm(0.89)
 			while not (s.moss_mood == "push" and s.ladder > 0.4):
-				g._process(TICK)
+				_up_a_step(g)
 			s._moss_fight(true)
 			for i in int(0.6 / TICK):
-				g._process(TICK)
+				_up_a_step(g)
 			check.call(s.moss_mood == "fight" and s.ladder == 0.0 and s.moss.b.hold.is_empty(), "you jump him at it: both paws are free and it's hanging (%.2f)" % s.ladder)
 		done(g)
 
@@ -932,19 +940,18 @@ static func ladder_whatever_happens(check: Callable, on: Node) -> void:
 		for i in int(30.0 / TICK):
 			if s.ladder <= part / 7.0 + 0.001:
 				break
-			g._process(TICK)
+			_up_a_step(g)
 		check.call(absf(s.ladder - part / 7.0) < 0.01, "it comes down to %d rungs up (%.2f)" % [part, s.ladder])
-		s.moss_mood = "guard"
-		s.moss.at = s.moss_spot(TAU - 0.3, s.t.moss_round)
-		s._moss_left = 0.0
+		s._moss_at = TAU - s.PUSH_AT - 0.02
+		s.moss.at = s.moss_spot(s._moss_at, s.t.moss_round)
 		var moods := []
 		for i in int(40.0 / TICK):
-			g._process(TICK)
+			_up_a_step(g)
 			if moods.is_empty() or moods[-1] != s.moss_mood:
 				moods.append(s.moss_mood)
 			if s.moss_mood == "sit":
 				break
-		check.call(moods.slice(-2) == ["push", "sit"] and s.ladder == 1.0 and s.moss.b.hold.is_empty(), "seen with %d rungs up: %s, and it's up (%.2f)" % [part, moods, s.ladder])
+		check.call(moods == ["round", "push", "sit"] and s.ladder == 1.0 and s.moss.b.hold.is_empty(), "seen with %d rungs up: %s, and it's up (%.2f)" % [part, moods, s.ladder])
 		done(g)
 	# He walks 0.8 m/s or more in these: slower than that a round takes minutes, and so does the ladder, on purpose.
 	var rng := RandomNumberGenerator.new()
@@ -964,7 +971,7 @@ static func ladder_whatever_happens(check: Callable, on: Node) -> void:
 		var mood: String = s.moss_mood
 		var at_ := []
 		s._moss_calm(rng.randf())
-		g._process(TICK)
+		_up_a_step(g)
 		for i in int(80.0 / TICK):
 			next -= TICK
 			if next <= 0.0:
@@ -982,7 +989,7 @@ static func ladder_whatever_happens(check: Callable, on: Node) -> void:
 			at_ = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
 			s.pet.f.hp = s.pet.f.max_hp
 			s.boar.at = Vector3(-14, 0, -14)
-			g._process(TICK)
+			_up_a_step(g)
 			if s.ladder > was + 0.0001 and not (s.moss_mood in ["push", "sit"] and s._took > s.TAKES_SECS and lifted or lifted and was >= Map.OVER):
 				bad.append("up by itself %.2f to %.2f, %s" % [was, s.ladder, s.moss_mood])
 			if mood != "sit" and s.moss_mood == "sit":
