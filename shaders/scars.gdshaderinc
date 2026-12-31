@@ -12,7 +12,7 @@ vec2 scar(vec3 p, float mark_) {
 		vec3 across = cross(scar_out[i].xyz, scar_along[i].xyz); float u = dot(d, scar_along[i].xyz) / len_; float v = dot(d, across) + (u * u - 0.4) * len_ * 0.16;
 		if (scar_at[i].w > 1.5) { float gap = 0.034 * mix(1.0, mark_, 0.6); float n = clamp(floor(v / gap + 0.5), -1.0, 1.0); v -= n * gap; u = u * (1.0 + 0.16 * abs(n)) - n * 0.10; }
 		if (abs(u) > 1.12) continue;
-		float w = (scar_at[i].w > 1.5 ? 0.0082 : 0.0120) * mix(1.0, mark_, 0.8); float fat = sqrt(max(1.0 - u * u, 0.0)) * w; float rim = sqrt(max(1.0 - u * u / 1.21, 0.0)) * w + 0.0056 * mark_;
+		float w = (scar_at[i].w > 1.5 ? 0.0092 : 0.0132) * mix(1.0, mark_, 0.8); float fat = sqrt(max(1.0 - u * u, 0.0)) * w; float rim = sqrt(max(1.0 - u * u / 1.21, 0.0)) * w + 0.0056 * mark_;
 		float ink = (1.0 - smoothstep(rim - 0.0022 * mark_, rim, abs(v))) * step(abs(u), 1.1);
 		if (scar_at[i].w < 1.5) { float gap = 0.034 * mark_; float t = abs(fract(u * len_ / gap) - 0.5) * gap; ink = max(ink, (1.0 - smoothstep(0.0030 * mark_, 0.0052 * mark_, t)) * step(abs(v), w * 3.0 * (1.0 - 0.45 * abs(u))) * step(abs(u), 0.90)); }
 		got = max(got, vec2((1.0 - smoothstep(fat * 0.55, fat + 1e-4, abs(v))) * step(abs(u), 1.0), ink));
@@ -20,4 +20,4 @@ vec2 scar(vec3 p, float mark_) {
 	return got;
 }
 // what the skin looks like with one on it
-vec3 scarred(vec3 c, vec2 s, vec3 ink, float light_) { c = mix(c, ink, s.y * 0.92); return mix(c, mix(vec3(0.46, 0.20, 0.17), vec3(0.88, 0.60, 0.50), smoothstep(0.30, 0.62, light_)), s.x); }
+vec3 scarred(vec3 c, vec2 s, vec3 ink, float light_) { c = mix(c, ink, s.y * 0.92); return mix(c, mix(vec3(0.62, 0.36, 0.32), vec3(0.97, 0.80, 0.72), smoothstep(0.30, 0.60, light_)), s.x); }

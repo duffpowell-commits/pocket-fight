@@ -1050,3 +1050,106 @@ static func fight_in_his_grass(check: Callable, on: Node) -> void:
 			check.call(in_grass and s.fighting(), "a fight, in the grass, standing still")
 			check.call(peek == 0.0 and off == 0, "%s, %s: the ladder has %.2f of the picture, and one of them is out of it in %d frames" % [see, how, peek, off])
 			done(v)
+
+
+## Lose, by a blow on this part from this side.
+static func lose(s: Node, by: RefCounted, part: String, side: float) -> void:
+	s.boar = by
+	by.foe = s.pet
+	s.pet.f.hp = 0.5
+	s.freeze = 0.0
+	by.move = "shove"
+	s._land(by, {"part": part, "at": s.pet.at + Vector3(cos(s.pet.face), 0, -sin(s.pet.face)) * side})
+	s.freeze = 0.0
+	s.step(TICK)
+
+
+## Every lost fight leaves a scar where the last blow landed. They're there in the morning, after the app was closed, and when the Forest is yours.
+static func scars_stay(check: Callable, on: Node) -> void:
+	const Scars = preload("res://scripts/scars.gd")
+	var s := forest(on)
+	check.call(s.scars.is_empty() and s.pet.b.scars.is_empty(), "a new one has none")
+	s.pet.face = 2.0
+	s.boar_mood = "fight"
+	lose(s, s.hog, "legs", -0.4)
+	var one := [{"by": "boar", "at": "thigh", "side": -1}]
+	check.call(s.over == "lost" and s.scars == one, "a tusk on its left thigh: %s" % [s.scars])
+	for i in 5:
+		s.step(TICK)
+	check.call(s.scars.size() == 1, "one a fight")
+	check.call(s.pet.b.scars.is_empty(), "still raw on the way home")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.sleep()
+	check.call(s.pet.b.scars == one, "and in the morning you see it")
+	for m: ShaderMaterial in s.pet.b._mats:
+		check.call(m.get_shader_parameter("scars") == 1, "on its skin")
+	s.pet.b.set_detail(0)
+	check.call(s.pet.b._mats[0].get_shader_parameter("scars") == 1, "a slow phone draws it too")
+	s.step(TICK)
+	s._moss_fight(false)
+	lose(s, s.moss, "neck", 0.4)
+	check.call(s.scars.size() == 2 and s.scars[1] == {"by": "moss", "at": "face", "side": 1}, "Old Moss's is another kind, on its face: %s" % [s.scars])
+	s.sleep()
+	s.pet.f.hp = 5.0
+	s.mine = true
+	check.call(s.from_dict(JSON.parse_string(JSON.stringify(s.to_dict()))) and s.scars.size() == 2 and s.pet.b.scars == s.scars, "both are saved")
+	check.call(s.from_dict(kept) and s.scars == one and s.pet.b.scars == one, "closed on the card: it had already happened, once")
+	kept["forest"].erase("scars")
+	check.call(s.from_dict(kept) and s.scars.is_empty(), "an older save has none")
+	kept["forest"]["scars"] = [3, {"by": "zebra", "at": "face", "side": 1}, {"by": "boar", "at": "nose", "side": 1}, {"by": "boar", "at": "face", "side": 0.5}, one[0], one[0]]
+	check.call(s.from_dict(kept) and s.scars == one, "nonsense is left out, and nothing is there twice: %s" % [s.scars])
+	kept["forest"]["scars"] = "none"
+	check.call(s.from_dict(kept) and s.scars.is_empty(), "not even a list")
+	s.reset()
+	check.call(s.scars.is_empty() and s.pet.b.scars.is_empty() and s.pet.b._mats.all(func(m: ShaderMaterial) -> bool: return not m.get_shader_parameter("scars")), "a new Forest starts without")
+	var all := []
+	for i in 14:
+		all = Scars.add(all, "moss" if i % 2 else "boar", ["legs", "neck", "claws", ""][i % 4], 1)
+	check.call(all.size() == Scars.MOST and Scars.clean(all) == all, "ten places, and then there's no room: %d" % all.size())
+	var skin: ArrayMesh = s.pet.b.body.mesh
+	for sc: Dictionary in all:                              # on the skin, on its own side, and the cut runs along it
+		var at := Scars.seat(sc.at, sc.side, skin, s.pet.b._rest)
+		check.call(at[0].x * sc.side > 0.01 and absf(at[1].dot(at[2])) < 0.01 and absf(at[1].length() - 1.0) < 0.01, "%s %d is on it: %s" % [sc.at, sc.side, at])
+	s.free()
+
+
+## They pick it up and carry it. Nothing is decided on the way, and from every moment of it the morning is the same.
+static func walk_home(check: Callable, on: Node) -> void:
+	const Home = preload("res://scripts/walk_home.gd")
+	var g := scene(on, "walk_home")
+	var s: Node = g.sim
+	for skip: float in [INF, 0.0, 3.2, 6.0]:
+		s.hour = 14.0
+		var day: int = s.day
+		s.pet.at = Vector3(1.0, 0, -9.0) if skip != 6.0 else Map.TREE + Vector3(-5.0, 0, 3.0)
+		s.boar_mood = "fight"
+		lose(s, s.hog, "claws", 0.3)
+		g._process(TICK)
+		var before := JSON.stringify(s.to_dict())
+		var from: Vector3 = s.pet.at
+		g._card(false, [1, 0])
+		g._carry()
+		var t := 0.0
+		var high := 0.0
+		var held := 0.0
+		while g._home != null and t < 30.0 and t < skip:
+			g._process(0.05)
+			t += 0.05
+			if g._home != null and g._home.t > Home.COME + Home.KNEEL + Home.STAY + Home.UP and not g._home.off:
+				high = maxf(high, s.pet.b.air)
+				held = maxf(held, s.pet.b.ball(["mid", Vector3.ZERO, 0.0]).distance_to(g.person.cradle()))
+			if g._home != null and JSON.stringify(s.to_dict()) != before:
+				check.call(false, "nothing is decided on the way home, %.1f s in" % t)
+				break
+		if skip == INF:
+			check.call(absf(t - Home.whole()) < 0.2, "it's over by itself, after %.1f s" % t)
+			check.call(high > 0.4 and held < 0.35, "your pet is up in their arms: %.2f m up, never more than %.2f m from them" % [high, held])
+			check.call(g._yaw != s.pet.face + 0.25 and g._see > 0.0, "and in the morning the picture starts on the scar")
+		else:
+			check.call(g._home != null, "still on the way")
+			g._sleep()
+		check.call(g._home == null and s.over == "" and s.day == day + 1 and Map.at_home(s.pet.at), "skipped at %s: morning at home" % skip)
+		check.call(g.person.kneel == 0.0 and g.person.arms == 0.0 and s.pet.b.move == "" and s.pet.b.air == 0.0 and g._hud.visible and g._skip_btn == null, "and everybody on their own feet")
+		check.call(from.distance_to(Map.HOME) > 8.0, "it was a way off")
+		g._asleep_ms = 0
+	done(g)

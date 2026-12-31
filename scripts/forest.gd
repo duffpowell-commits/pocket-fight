@@ -8,6 +8,8 @@ const Person = preload("res://scripts/person.gd")
 const Map = preload("res://scripts/forest_map.gd")
 const Life = preload("res://scripts/forest_life.gd")
 const Narrator = preload("res://scripts/narrator.gd")
+const WalkHome = preload("res://scripts/walk_home.gd")
+const Scars = preload("res://scripts/scars.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
@@ -32,6 +34,11 @@ var _bands: Control                      # black above and below while it lasts,
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
+var _home: WalkHome              # you lost, and they're carrying your pet home
+var _skip_btn: Button
+const SEE_IT := 3.6                      # seconds: the morning after, the picture starts on the new scar and backs away
+var _see := 0.0
+var _new_scar := {}
 var _dark: ColorRect
 var _asleep_ms := 0                # since when the screen has been dark, 0 = awake
 var _hour_drawn := -1.0
@@ -103,7 +110,7 @@ func _begin(from: Dictionary = {}) -> void:
 
 ## Your person beside the pet, not on it.
 func _settle() -> void:
-	person.position = Map.push_out(sim.pet.at + Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * 1.3 - sim.pet.fwd() * 0.9, 0.3)
+	person.position = Map.push_out(sim.pet.at + Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * 1.3 * _side - sim.pet.fwd() * 0.9, 0.3)
 	person.face = sim.pet.face
 	person.speed = 0.0
 
@@ -172,6 +179,11 @@ static func saved() -> bool:
 # ---------------------------------------------------------------- one frame
 
 func _process(dt: float) -> void:
+	if _home != null:                               # nothing else goes on while they walk
+		_tell_save()
+		if _home.step(minf(dt, 0.05)):
+			_sleep()
+		return
 	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
 		_show = maxf(0.0, _show - minf(dt, 0.05)) if sim.boar_mood != "fight" else 0.0
 		if _show == 0.0:
@@ -184,6 +196,9 @@ func _process(dt: float) -> void:
 	_wake()
 	if paused:
 		return
+	if _see > 0.0 and _asleep_ms == 0:
+		_see = maxf(0.0, _see - minf(dt, 0.05) * (1.0 if _steer() == Vector2.ZERO else 6.0))      # you're off already
+	_hud.modulate.a = minf(1.0 - _showing(), 1.0 - _seeing())
 	if sim.over != "" and save_failed and _tries < RESULT_TRIES and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:
 		_tries += 1
 		checkpoint()
@@ -331,6 +346,21 @@ func _camera(k: float, dt: float) -> void:
 		_past_the_grass(smoothstep(0.0, 1.0, _peek))
 	if _show > 0.0:
 		_his_picture(_showing())
+	if _see > 0.0:
+		_scar_picture(_seeing())
+
+
+## 1 right up to it, 0 the usual picture.
+func _seeing() -> float:
+	return smoothstep(0.0, 1.0, _see / (SEE_IT * 0.5)) if _see > 0.0 else 0.0
+
+
+func _scar_picture(k: float) -> void:
+	var at: Vector3 = sim.pet.b.ball(Scars.on(_new_scar))
+	var out := Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * float(_new_scar.side)
+	var from: Vector3 = at + (out + sim.pet.fwd() * 0.25).normalized() * (1.55 if not upright() else 2.0) + Vector3(0, 0.40, 0)
+	cam.global_transform = cam.global_transform.interpolate_with(Transform3D(Basis(), from).looking_at(at, Vector3.UP), k)
+	cam.v_offset *= 1.0 - k
 
 
 func _to_ladder() -> Vector3:
@@ -591,6 +621,8 @@ func _dress() -> void:
 # ---------------------------------------------------------------- after a fight
 
 func _card(won: bool, _n: Array) -> void:
+	if _home != null:
+		return
 	pad.let_go()
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 660)
@@ -605,7 +637,7 @@ func _card(won: bool, _n: Array) -> void:
 		get_node("/root/Audio").sfx("level")
 		_sheet.add_child(UI.button("KEEP GOING", _walk_on, 88))
 	else:
-		_sheet.add_child(UI.button("WAKE UP AT HOME", _sleep, 88))
+		_sheet.add_child(UI.button("CARRY IT HOME", _carry, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
 
 
@@ -616,22 +648,62 @@ func _walk_on() -> void:
 	checkpoint()
 
 
-## Home, dark, morning.
-func _sleep() -> void:
+## They pick it up and carry it home. SKIP goes straight to the morning.
+func _carry() -> void:
 	_close_sheet()
 	pad.let_go()
+	_black(1.0)
+	_hud.visible = false
+	narrator.visible = false
+	narrator.stop()
+	life.set_ladder(1.0, false, sim.moss_size())
+	_skip_btn = UI.button("SKIP", _sleep)
+	_skip_btn.theme = UI.theme()
+	_skip_btn.custom_minimum_size = Vector2(150, 72)
+	_over_layer().add_child(_skip_btn)
+	_skip_btn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_home = WalkHome.new(self)
+
+
+func _carried() -> void:
+	if _home == null:
+		return
+	_home.done()
+	_home = null
+	_skip_btn.queue_free()
+	_skip_btn = null
+	_hud.visible = true
+
+
+func _black(much: float) -> void:
 	if _dark == null:
 		_dark = ColorRect.new()
 		_dark.color = Color(0.03, 0.03, 0.06)
 		_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_over_layer().add_child(_dark)
-	_dark.modulate.a = 1.0
+		_dark.get_parent().move_child(_dark, 0)
+	_dark.modulate.a = much
+
+
+## Home, dark, morning. After a lost fight the first thing you see is what it left.
+func _sleep() -> void:
+	var new_scar: Dictionary = sim.scars[-1] if sim.over == "lost" and not sim.scars.is_empty() else {}
+	_carried()
+	_close_sheet()
+	pad.let_go()
+	_black(1.0)
 	sim.sleep()
 	_clean()
 	_dist = 4.9
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
+	_see = 0.0
+	if not new_scar.is_empty():
+		_see = SEE_IT
+		_new_scar = new_scar
+		_yaw = sim.pet.face + 1.15 * new_scar.side
+		_side = -float(new_scar.side)                   # and nobody in front of it
 	_settle()
 	place.at(sim.hour)
 	_camera(1.0, 1.0)

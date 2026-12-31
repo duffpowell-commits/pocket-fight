@@ -43,6 +43,17 @@ static func clean(v: Variant) -> Array:
 	return out
 
 
+## The bone it's on, and where from there: what beast.gd ball() takes.
+static func on(s: Dictionary) -> Array:
+	var p: Array = PLACES[s.at]
+	return [bone(s.at, s.side), (p[1] as Vector3) * Vector3(s.side, 1, 1), 0.0]
+
+
+static func bone(place: String, side: int) -> String:
+	var b: String = PLACES[place][0]
+	return b[0] + "R" + b.substr(2) if side > 0 and b[1] == "L" else b
+
+
 ## Where these are on this skin, for the shader: [at + lines, along + half length, out]. `rest` is bone name -> where it is, unposed.
 ## A pet grown on the device remembers its rest lying the maker's way round (`turn` brings it back to ours).
 static func lay(scars: Array, mesh: ArrayMesh, rest: Dictionary, turn := Basis.IDENTITY) -> Array:
@@ -75,10 +86,7 @@ static func seat(place: String, side: int, mesh: ArrayMesh, rest: Dictionary) ->
 		return _seats[id][key]
 	var p: Array = PLACES[place]
 	var turn := Vector3(side, 1, 1)
-	var bone: String = p[0]
-	if side > 0 and bone[1] == "L":
-		bone = bone[0] + "R" + bone.substr(2)
-	var from: Vector3 = rest.get(bone, rest["hips"]) + (p[1] as Vector3) * turn
+	var from: Vector3 = rest.get(bone(place, side), rest["hips"]) + (p[1] as Vector3) * turn
 	var way := ((p[2] as Vector3) * turn).normalized()
 	var best := INF
 	var spot := from

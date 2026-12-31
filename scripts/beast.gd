@@ -30,6 +30,7 @@ const MOVES := {
 	"hurt": {"live": {"body": Vector3(0, -0.05, 0.14), "arch": 0.10, "roll": 0.12, "neck": Vector3(0.6, 0.5, 0.2), "flat": 0.8}},
 	"stun": {"live": {"body": Vector3(0, -0.16, 0), "roll": 0.10, "neck": Vector3(-0.45, 0.2, 0.3), "head": Vector3(0, 0, 0.25), "tail": -0.8, "flat": 0.9, "splay": Vector3(0.07, 0, 0)}},
 	"down": {"live": {"body": Vector3(0, -0.30, 0), "roll": 1.25, "neck": Vector3(-0.5, 0, 0.3), "head": Vector3(-0.3, 0, 0), "tail": -1.5, "flat": 0.9}},
+	"carried": {"live": {"pitch": 0.30, "arch": -0.28, "roll": 0.18, "neck": Vector3(-1.1, 0.25, 0.15), "head": Vector3(-0.35, 0, 0.1), "front": Vector3(0, 0.06, 0.06), "hind": Vector3(0, 0.02, 0.06), "tail": 2.6, "flat": 1.0}},      # over somebody's arms, everything hanging
 	"graze": {"live": {"neck": Vector3(-1.05, 0, 0), "head": Vector3(0.25, 0, 0), "body": Vector3(0, -0.03, 0)}},
 	"doze": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.35, 0.15), "head": Vector3(-0.15, 0, 0.1), "flat": 0.8, "tail": -0.8, "front": Vector3(0, 0.02, -0.14), "hind": Vector3(0, 0.02, 0.10)}},
 	"creep": {"live": {"body": Vector3(0, -0.15, 0), "neck": Vector3(-0.35, 0, 0), "head": Vector3(0.25, 0, 0), "flat": 0.9, "tail": -0.3}},

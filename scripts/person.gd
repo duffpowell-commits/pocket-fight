@@ -41,6 +41,9 @@ var face := 0.0
 var speed := 0.0
 var detail := -1                 # -1 = whatever this phone was given
 var look: Variant = null         # a point in the world to look at, or null
+var kneel := 0.0                 # 0 standing, 1 down on one knee (walk_home.gd)
+var arms := 0.0                  # 0 at their sides, 1 held out in front, with somebody in them
+var arms_low := 0.0              # 1 = reaching down for what's on the ground
 var skeleton: Skeleton3D
 var parts := {}                  # slot -> MeshInstance3D: face hair ears earrings glasses base top pants shoes
 var _ix := {}
@@ -262,6 +265,7 @@ func pose(dt: float) -> void:
 	var rests := 1.0 - smoothstep(0.0, 0.35, speed)
 	_rests = rests if _rests < 0.0 else move_toward(_rests, rests, dt * 6.0)      # a sixth of a second out of a stance, so a hand never jumps
 	_stand(_rests, breath)
+	_hold_it(k)
 	_look_at_it(dt, run, w, k)
 	_swing_hair(dt)
 
@@ -293,6 +297,36 @@ func _stand(much: float, breath: float) -> void:
 			var turned: Vector3 = h[2]
 			_reach("arm%s" % side[0], hips * (Vector3(side[1] * at.x, at.y, -at.z) * tall), hips.basis * Vector3(side[1] * pole.x, pole.y, -pole.z), null, much)
 			_mix("arm%s2" % side[0], Vector3(turned.x, side[1] * turned.y, side[1] * turned.z), much)
+
+
+## Down on one knee, and with your pet in their arms.
+func _hold_it(k: float) -> void:
+	if kneel <= 0.0 and arms <= 0.0:
+		return
+	var tall := skeleton.get_bone_global_rest(_ix["head"]).origin.y / 1.47
+	if kneel > 0.0:
+		var hips := skeleton.get_bone_rest(_ix["hips"]).origin
+		_put("hips", skeleton.get_bone_pose_position(_ix["hips"]).lerp(hips + Vector3(0, -0.40 * tall, 0.02), kneel) - hips)
+		_mix("hips", Vector3(-0.16, 0, 0), kneel)
+		var flat: float = skeleton.get_bone_global_rest(_ix["legL2"]).origin.y
+		_reach("legL", Vector3(-0.12 * tall, flat, -0.24 * tall), Vector3(-0.15, 0, -1), Basis(), kneel)
+		_reach("legR", Vector3(0.11 * tall, flat + 0.06, 0.34 * tall), Vector3(0.1, -0.4, -1), Basis(Vector3.RIGHT, -1.0), kneel)
+	_mix("spine", Vector3(-0.30 * kneel * arms_low + 0.07 * arms * (1.0 - kneel), 0, 0), maxf(kneel, arms))
+	_mix("chest", Vector3(-0.28 * kneel * arms_low + 0.05 * arms * (1.0 - kneel), 0, 0), maxf(kneel, arms))
+	if arms > 0.0:
+		var chest := skeleton.get_bone_global_pose(_ix["chest"])
+		var body: Dictionary = BODY[design.size]
+		for side: Array in [["L", -1.0], ["R", 1.0]]:
+			var at := chest * (Vector3(side[1] * 0.17, lerpf(-0.13, -0.36, arms_low), -0.30 - body.front - 0.08 * arms_low) * tall)
+			_reach("arm" + side[0], at, chest.basis * Vector3(side[1] * 0.8, -1.0, 0.1), null, arms)
+			_mix("arm%s2" % side[0], Vector3(0.5, 0, side[1] * -0.4), arms)
+
+
+## Where what they carry lies, in the world: across both forearms.
+func cradle() -> Vector3:
+	var l := skeleton.get_bone_global_pose(_ix["armL2"]).origin
+	var r := skeleton.get_bone_global_pose(_ix["armR2"]).origin
+	return skeleton.global_transform * ((l + r) * 0.5)
 
 
 ## Two bones and a target, all in the body's own space: the end lands on `to`, the middle joint bends toward `pole`. `flat` is how the end is turned.
