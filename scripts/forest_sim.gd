@@ -835,6 +835,17 @@ func to_dict() -> Dictionary:
 	return out
 
 
+## Is everything there that to_dict() puts in it? from_dict() starts again with whatever is missing, which is right for an old save and wrong for a
+## damaged copy of a new one.
+static func whole(d: Variant) -> bool:
+	if not opens(d) or not d.get("forest") is Dictionary:
+		return false
+	var f: Dictionary = d["forest"]
+	return ["hour", "day", "beaten", "fights", "wins"].all(func(k: String) -> bool: return _num(f.get(k))) \
+		and ["gone", "moss_met", "moss_watched", "mine"].all(func(k: String) -> bool: return f.get(k) is bool) \
+		and f.get("story") is Dictionary and f["story"].get("said") is Dictionary and f["story"].get("hush") is bool and f["story"].get("owed") is String
+
+
 ## You come back where you were, and the boar has lost track of you.
 func from_dict(d: Dictionary) -> bool:
 	if not super(d):

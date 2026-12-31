@@ -94,24 +94,17 @@ static func show(name: String, value: Variant) -> void:
 
 # ---------------------------------------------------------------- close the tab while it says "Saving..."
 # The browser takes seconds to put a file away on a slow machine, and a win is lost if the tab goes before that (Vig, Dec 31 2026, PR 23).
-# So the text goes in the page's small storage as well, which has it at once. Only a newer one than the file is ever used.
+# So the text goes in the page's small storage as well, which has it at once.
 
 static func hold(path: String, text: String) -> void:
 	if page != null:
 		page.hold(path, text)
 
 
-## The save held there, if it's newer than `than` (what the file says), or `than`.
-static func newest(path: String, than: Dictionary) -> Dictionary:
-	if page == null:
-		return than
-	var text: Variant = page.held(path)
-	var j := JSON.new()
-	if not text is String or text == "" or j.parse(text) != OK or not j.data is Dictionary:
-		return than
-	var at: Variant = j.data.get("_saved_at")
-	var file: Variant = than.get("_saved_at")
-	return j.data if at is float and at > (file if file is float else 0.0) else than
+## What the page has of this one, or "". Whoever asks has to see if it's any good (forest.gd _read()).
+static func held(path: String) -> String:
+	var text: Variant = page.held(path) if page != null else ""
+	return text if text is String else ""
 
 
 # ---------------------------------------------------------------- 1. is this save kept?

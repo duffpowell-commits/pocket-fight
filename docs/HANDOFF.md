@@ -21,7 +21,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   in a tree, day and night, sleep at home, losing means waking up at home, one save file (`user://forest.json`).
 - A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
-- In a browser the Forest's save also goes in the page's small storage, which has it at once (`Kept.hold()`), and `Kept.newest()` takes that one if the tab was closed
+- In a browser the Forest's save also goes in the page's small storage, which has it at once (`Kept.hold()`), and `_read()` in `forest.gd` takes that one if it is whole and newer: the tab was closed
   before the file got there. Check it by hand with `tools/web_save_check.mjs tab`.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
 - Not in it yet: scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
