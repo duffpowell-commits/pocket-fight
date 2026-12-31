@@ -512,6 +512,161 @@ static func his_picture_is_of_him(check: Callable, on: Node) -> void:
 		done(v)
 
 
+## Halfway through a blow meant for one of them, the other one wants a fight: it waits until the blow is done. Nobody's throat is looked for on a
+## boar (Codex, PR 23). Pressed and stepped as it happens, for every move and every moment of it.
+static func one_at_a_time(check: Callable, on: Node) -> void:
+	for how: String in ["boar notices", "boar notices from Moss", "Moss has roared", "Moss lets go"]:
+		for m: String in ["strike", "dive", "pounce", "bite"]:
+			var wrong := []
+			var fights := 0
+			var hits := {}
+			for late in 14:
+				var s := forest(on)
+				s.rng.seed = late + 1
+				s._moss_calm(0.5)
+				s.pet.at = s.moss.at + s.moss.fwd() * 2.6
+				s.hog.at = s.pet.at + s.moss.fwd() * 3.2 + Vector3(0.4, 0, 0)
+				match how:
+					"boar notices":
+						s.moss.at = s.pet.at + Vector3(0, 0, 30.0)
+						s._against(s.hog)
+					"boar notices from Moss":
+						s._against(s.moss)
+						s.moss_notice = -50.0
+					"Moss has roared":
+						s._against(s.hog)
+						s.hog.at = s.pet.at + s.moss.fwd() * 2.3
+						s.moss_mood = "guard"
+						s.moss.move = "roar"
+						s.moss.phase = "live"
+						s.moss.left = late * TICK * 2.0 + 0.04
+					"Moss lets go":
+						s._moss_fight(false)
+						s.t.moss_far = 0.0
+						s._moss_left = late * TICK * 2.0 + 0.04
+						s._pause = 99.0
+				var gone := false
+				s.pet.face = s._bearing(s.pet)
+				s.press(m)
+				for i in 60:
+					if how.begins_with("boar notices"):
+						s.notice = 1.0 if i >= late * 2 else 0.0
+						s.hog.move = ""
+					var was: Object = s.pet.foe
+					var busy: bool = s.pet.move == m and s.pet.phase in ["tell", "live"]
+					s.step(TICK)
+					if busy and s.pet.move == m and s.pet.phase in ["tell", "live"] and s.pet.foe != was:
+						wrong.append("%s changed hands at %d" % [m, i])
+					if s.pet.aim != "" and s.pet.move == m and s.pet.phase in ["tell", "live"] and not s.pet.foe.f.parts.has(s.pet.aim):
+						wrong.append("%s for a %s's %s" % [m, s.pet.foe.who, s.pet.aim])
+					if s.boar_mood == "fight" and s.moss_mood == "fight":
+						wrong.append("both at once")
+					for e: Dictionary in s.events:
+						if e.kind == "hit" and e.who == "pet":
+							hits[e.part] = 1
+						gone = gone or e.kind == "ruler_calm"
+					s.events.clear()
+				fights += int(gone if how == "Moss lets go" else s.fighting())
+				s.free()
+			check.call(wrong.is_empty() and fights == 14, "%s, %s: %d of 14 came to it. %s %s" % [how, m, fights, hits.keys(), wrong.slice(0, 3)])
+
+
+## Won, and the app closed on the card: what he has to say about it is still said, once (Codex, PR 23).
+static func last_word_is_kept(check: Callable, on: Node) -> void:
+	for saw: bool in [false, true]:
+		for lost_too: bool in [false, true]:
+			var s := forest(on)
+			s.story.said = {"wake": 1, "near": 1, "hide": 1, "stream": 1, "otter": 1}
+			s.moss_watched = saw
+			s.pet.at = s.moss.at + s.moss.fwd() * 2.4
+			s._moss_fight(false)
+			s.moss.f.hp = 1.0
+			for i in 400:
+				s._pause = 9.0
+				s.press("bite")
+				s.stick = Vector2(s.moss.at.x - s.pet.at.x, s.moss.at.z - s.pet.at.z).normalized() * 0.9
+				s.step(TICK)
+				if s.over != "":
+					break
+			var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+			s.free()
+			if lost_too:                                     # a save from before this was kept
+				kept.forest.story.owed = ""
+			var want: Array = Story.SAYS["ruled_watched" if saw else "ruled"]
+			var heard := []
+			for go in 3:
+				s = forest(on)
+				s.from_dict(kept)
+				s.pet.at = Map.HOME + Vector3(2.0, 0, 0)
+				heard.append_array(lines(run(s, 14.0)))
+				kept = JSON.parse_string(JSON.stringify(s.to_dict()))
+				s.free()
+			check.call(heard.count(want[0]) == 1 and not Story.SAYS["ruled" if saw else "ruled_watched"][0] in heard, "%s, saved on the card: %s" % ["watched" if saw else "not watched", heard])
+
+
+## He won't go further from his tree than the slider says: not with a blow, not when he's hit, not when the slider moves (Codex, PR 23).
+static func on_his_leash(check: Callable, on: Node) -> void:
+	for m: String in ["gore", "slam", "shove", "pushed", "slider"]:
+		for leash: float in [4.0, 8.5, 14.0]:
+			var s := fight(on, 5)
+			s.t.moss_leash = leash
+			s.t.moss_gore_reach = 3.0
+			s.god = true
+			var way := Vector3(-0.6, 0, 0.8)
+			s.moss.at = Map.TREE + way * (leash - 0.05)
+			s.moss.face = atan2(-way.x, -way.z)
+			var far := 0.0
+			var jump := 0.0
+			for i in 240:
+				s._pause = 99.0
+				s.pet.at = s.moss.at + way * 2.9
+				if m == "pushed" and i % 20 == 0:
+					s.moss.push = way * 3.0
+				elif m == "slider" and i == 30:
+					s.t.moss_leash = maxf(4.0, leash - 3.0)
+				elif s.moss.idle() and not m in ["pushed", "slider"]:
+					s.moss.face = atan2(-way.x, -way.z)
+					s.begin(s.moss, m)
+				var was: Vector3 = s.moss.at
+				s.step(TICK)
+				jump = maxf(jump, was.distance_to(s.moss.at))
+				far = maxf(far, Vector2(s.moss.at.x - Map.TREE.x, s.moss.at.z - Map.TREE.z).length())
+			var ends := Vector2(s.moss.at.x - Map.TREE.x, s.moss.at.z - Map.TREE.z).length()
+			check.call(far < leash + 0.01 and ends < s.t.moss_leash + 0.01 and jump < 0.5, "%s, leash %.1f: %.2f m at the most, ends at %.2f, %.2f m a step" % [m, leash, far, ends, jump])
+			s.free()
+
+
+## The boar gets out of your way by night too, from its own bed, and doesn't come back to lie at your feet (Codex, PR 23).
+static func out_of_your_way(check: Callable, on: Node) -> void:
+	for hour: float in [9.0, 23.0]:
+		for bed: bool in [true, false]:
+			var s := forest(on)
+			s.mine = true
+			s.hour = hour
+			s._calm()
+			s.hog.at = Map.DEN if bed else Map.DEN + Vector3(5, 0, 3)
+			s.hog.face = 0.0
+			s.pet.at = s.hog.at + s.hog.fwd() * 1.2
+			var gave := 0
+			var near := 0
+			for i in int(40.0 / TICK):
+				s.hour = hour
+				s.stick = Vector2(0.8 if i % 2 == 0 else -0.8, 0.0) if i < int(3.0 / TICK) else Vector2.ZERO       # on its feet, there on the spot
+				s.step(TICK)
+				gave += kinds(s.events).count("gives_way")
+				s.events.clear()
+				if i > int(8.0 / TICK):
+					near += int(s.hog.at.distance_to(s.pet.at) < 2.5)
+			check.call(gave >= 1 and gave < 4 and near == 0 and not s.fighting(), "at %d, %s: it gave way %d times, and lay at your feet for %d steps" % [int(hour), "in bed" if bed else "about", gave, near])
+			s.press("strike")
+			s.hog.at = s.pet.at + s.pet.fwd() * 2.2
+			s._against(s.hog)
+			for i in 60:
+				s.step(TICK)
+			check.call(s.boar_mood == "fight", "but start something, and it's a fight")
+			s.free()
+
+
 ## The boar and Old Moss can both be after you. The fight's music goes on till the last of them has given up, whichever that is.
 static func music_for_both(check: Callable, on: Node) -> void:
 	var audio: Node = on.get_node("/root/Audio")

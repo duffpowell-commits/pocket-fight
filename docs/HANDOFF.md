@@ -40,6 +40,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 ## This branch: the Old Moss fight, and the Forest once it's yours
 - `sim.boar` is whoever you're up against: the boar (`hog`), or Old Moss when you're by him. `brawl_sim.gd` asks `who`, `b.size` and the tuning for the rest,
   so another ruler is a move table in `brawl_rules.gd`, poses and hit spots in `beast.gd`, numbers in `brawl_tuning.gd` and a `ROOM` in `brawl_sim.gd`.
+- Only `_against()` changes who you're up against, and only when `_can_face()` says so: a blow on its way keeps the one it was aimed at, down to the part.
 - His moves: TOSS (antlers), SLAM (front legs), BELLOW (throat), and a SHOVE nothing stops. POUNCE goes for his legs, STRIKE for the throat, DIVE for the antlers.
   Slower than the boar and hits harder. He stays within `moss_leash` of his tree; leave it for `moss_lose_secs` and he lets you go, whole again. His wounds aren't saved.
 - Beaten (`mine`): he lies down, his antlers come off for good, and after the card he gets up and goes on with his rounds, slower. The narrator says one of two things.

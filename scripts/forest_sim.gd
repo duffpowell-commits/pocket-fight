@@ -33,6 +33,7 @@ var _eat := 0.0                  # seconds left with its head in the grass
 var _lost := 0.0
 var _crashed := false
 var _was := {}
+var _tick := 0.0                 # how long this step is
 var story := Story.new()         # what the narrator has to say about it all
 var hog: Half
 var moss: Half
@@ -99,6 +100,11 @@ func _against(it: Half) -> void:
 	pet.foe = it
 
 
+## A blow that's on its way is meant for the one it was aimed at, down to the tusk or the throat. Somebody else who wants a fight waits the moment it takes.
+func _can_face(it: Half) -> bool:
+	return pet.foe == it or pet.idle() or pet.phase == "rest" or pet.move == "dodge" or pet.move in REELS
+
+
 ## A whole boar in its own ground, thinking about breakfast.
 func _new_boar() -> void:
 	hog.f = Rules.boar(t)
@@ -137,7 +143,8 @@ func step(dt: float) -> void:
 		_counted = false
 	if not fighting() and over == "" and pet.idle():
 		_against(moss if not mine and moss.at.distance_to(pet.at) < minf(9.0, hog.at.distance_to(pet.at)) else hog)
-	_was = {pet: pet.at, hog: hog.at}
+	_was = {pet: pet.at, hog: hog.at, moss: moss.at}
+	_tick = dt
 	_crashed = false
 	if freeze <= 0.0 and over == "":
 		_pass_time(dt)
@@ -301,13 +308,13 @@ func _think(dt: float) -> void:
 	if notice >= 1.0 and mine:                  # the Forest is yours. It gets out of your way, unless you start something
 		var away := _flat(hog.at - pet.at).normalized()
 		notice = 0.0
-		boar_mood = "graze" if not night() else "doze"
+		boar_mood = "graze"                     # at night too: up, and off somewhere else
 		_eat = 0.0
 		_goal = Map.push_out((hog.at + away * 6.0).limit_length(_edge() - 2.0), 1.0)
 		_shy = 4.0
 		say("gives_way", {"at": hog.at})
 		return
-	if notice >= 1.0:
+	if notice >= 1.0 and _can_face(hog):
 		wake(false)
 		return
 	if notice > 0.30 and sure > 0.0:
@@ -316,7 +323,7 @@ func _think(dt: float) -> void:
 			say("heard", {"at": hog.at})
 	elif boar_mood == "look" and notice < 0.12:
 		boar_mood = "doze" if night() else "graze"
-	elif boar_mood == "graze" and night() or boar_mood == "doze" and not night():
+	elif _shy <= 0.0 and (boar_mood == "graze" and night() or boar_mood == "doze" and not night()):
 		_calm()
 	hog.vel = Vector3.ZERO
 	var turn := 0.0
@@ -325,7 +332,8 @@ func _think(dt: float) -> void:
 			hog.b.mood = "alert"
 			turn = _turn(hog, _bearing(hog), t.boar_turn * 0.6, dt)
 		"doze":
-			if _flat(Map.DEN - hog.at).length() > 1.2:                    # to bed first
+			var taken := mine and _flat(Map.DEN - pet.at).length() < 9.0        # you're by its bed: it sleeps where it is
+			if _flat(Map.DEN - hog.at).length() > 1.2 and not taken:      # to bed first
 				turn = _stroll(Map.DEN, dt)
 			else:
 				hog.b.mood = "doze"
@@ -449,7 +457,7 @@ func _moss(dt: float) -> void:
 	_ladder_falls(dt)
 	if moss_mood == "fight":                 # the fight itself moves him (brawl_sim.gd). Gone from his tree long enough, and he leaves it at that
 		_moss_left = _moss_left - dt if _flat(pet.at - Map.TREE).length() > t.moss_far else t.moss_lose_secs
-		if _moss_left <= 0.0 and moss.idle() and over == "":
+		if _moss_left <= 0.0 and moss.idle() and over == "" and _can_face(hog):
 			_against(hog)
 			_new_moss()
 			_moss_back()
@@ -524,7 +532,7 @@ func _moss(dt: float) -> void:
 			if moss.move == "" and boar_mood == "fight":        # one at a time. He lets the boar have you
 				_moss_back()
 				say("ruler_calm")
-			elif moss.move == "":
+			elif moss.move == "" and _can_face(moss):
 				_moss_fight(false)
 				return
 		"down":                                  # catching his breath. Then up, and back to it
@@ -563,6 +571,7 @@ func _moss_fight(surprised: bool) -> void:
 	moss_met = true
 	moss_notice = 0.0
 	_moss_left = t.moss_lose_secs
+	notice = 0.0
 	_against(moss)
 	moss.b.hold = {}
 	moss.move = ""
@@ -711,6 +720,12 @@ func _footing() -> void:
 
 func _fence(s: Half) -> bool:
 	var held := super(s)
+	if s == moss and moss_mood == "fight":                    # whatever moves him, a blow of his or one of yours
+		var out := _flat(moss.at - Map.TREE)
+		var most := maxf(t.moss_leash, _flat((_was[moss] as Vector3) - Map.TREE).length() - t.moss_speed * _tick)      # further out than that already? He's on his way in
+		if out.length() > most + 0.0001:
+			moss.at = Map.TREE + out.normalized() * most
+			held = true
 	var p := Map.push_out(s.at, 0.34 if s == pet else 0.42 * s.b.size)
 	var by_him := moss_out(p, 0.30) if s != moss and moss_mood != "fight" else p      # in a fight _apart() sees to it
 	if by_him != p:
@@ -787,6 +802,8 @@ func from_dict(d: Dictionary) -> bool:
 		moss_met = f.get("moss_met") is bool and f["moss_met"]
 		moss_watched = f.get("moss_watched") is bool and f["moss_watched"]
 		mine = f.get("mine") is bool and f["mine"]
+		if mine and not story.said.has("ruled") and not story.said.has("ruled_watched"):      # he never got to say it
+			story.owed = "ruled_watched" if moss_watched else "ruled"
 		_new_moss()
 	_calm()
 	if f is Dictionary and f.get("gone") == true:

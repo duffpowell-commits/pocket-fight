@@ -33,7 +33,7 @@ const KEEPS := 45.0              # an event he couldn't comment on by then is ol
 
 var said := {}                   # what happened -> how many times he's talked about it
 var hush := false                # you both saw Old Moss make his rounds: not a word until you're home
-var owed := ""                   # what he'll say about last night, once it's morning
+var owed := ""                   # what he still has to say, saved too: about last night, once it's morning, or that the Forest is yours
 var near := {}                   # who -> how far off, in metres: the otter and the bat (forest.gd knows)
 var _quiet := 3.0                # seconds until he may speak
 var _wait := []                  # [what happened, seconds it's still news]
@@ -54,13 +54,12 @@ func hear(kind: String, sim: Node) -> void:
 	match kind:
 		"over":
 			if sim.over == "won" and sim.boar == sim.moss:      # nothing older matters now
-				owed = ""
+				owed = "ruled_watched" if sim.moss_watched else "ruled"        # kept with the win, so quitting on the card doesn't lose it
 				hush = false
 				_wait.clear()
-				_soon("ruled_watched" if sim.moss_watched else "ruled")
 			elif sim.over == "won":
 				_soon("won")
-			else:
+			elif not owed.begins_with("ruled"):
 				owed = "lost"
 		"morning":
 			if owed == "":
@@ -131,7 +130,7 @@ func _now(what: String, sim: Node) -> bool:
 		"near":
 			return not sim.mine and at.distance_to(sim.Map.TREE) < 16.0
 		"boar_seen":
-			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.boar.at) < 11.0
+			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.hog.at) < 11.0
 		"river":
 			return sim.mine and sim.Map.wet(at)
 		"moved":
