@@ -49,6 +49,8 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
+var _give := 0.0                 # how much further back it stands to keep the boar in
+var _tick := 0.0
 var _body := PackedVector3Array()      # the pet, bone by bone, this frame
 var _trauma := 0.0
 var _up := 0.0                     # how high the pet is, as the camera has caught it
@@ -225,6 +227,7 @@ func _begin(from: Dictionary = {}) -> void:
 ## Nothing of the last fight's throws and blows is left in the camera or the air.
 func _clean() -> void:
 	_mo = 0.0
+	_give = 0.0
 	_punch = 0.0
 	_up = 0.0
 	_shoved = Vector3.ZERO
@@ -549,6 +552,7 @@ func add_trauma(a: float) -> void:
 
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
 func _camera(k: float, dt: float) -> void:
+	_tick = dt
 	var gap: Vector3 = sim.boar.at - sim.pet.at
 	var d := gap.length()
 	if d > 0.4:
@@ -620,43 +624,58 @@ func _bones() -> PackedVector3Array:
 ## The camera eases after the pet, and a leap or a dodge is quicker than that (Vig, Dec 30 2026: a tail cut off for a moment in some attacks). It
 ## never falls further behind than this: the whole pet stays on the screen, under the health at the top. Does nothing while it fits, so standing and
 ## walking are framed as they were. Gives how far back to stand and how far to slide what it looks at.
-func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, with_foe := true) -> Array:
+const FLESH := 0.14                    # how much animal there is round a bone
+func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe := 1.0) -> Array:
 	var see := get_viewport().get_visible_rect().size
+	var tilt := upright()
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var out := Vector3(sin(yaw) * cos(high), sin(high), cos(yaw) * cos(high))
-	var up := out.cross(right)
 	var tall := tan(deg_to_rad(fov * 0.5))
+	var thumbs := 0.95 if tilt else 1.0 - 2.0 * 275.0 / maxf(see.x, 1.0)      # where the buttons start
 	var top := 1.0 - 2.0 * (_boar_box().end.y + 8.0) * _hud_k / maxf(see.y, 1.0)
+	# which way, how much is seen, how much of each half your pet may use (the first is toward -), how much the boar may, how far off the middle is
+	var sides := [[right, tall * see.x / maxf(see.y, 1.0), thumbs if pad.left else 0.95, 0.95 if pad.left else thumbs, 0.95, 0.95, 0.0],
+		[out.cross(right), tall, 0.55 if tilt else 0.95, top, 0.90, top, cam.v_offset]]
+	var boar := PackedVector3Array()
+	for way: float in [1.1, -1.1]:
+		boar.append(sim.boar.at + sim.boar.fwd() * way * sim.t.boar_size + Vector3(0, 0.6, 0))
 	var need := dist
-	var thumbs := 0.95 if upright() else 1.0 - 2.0 * 275.0 / maxf(see.x, 1.0)      # where the buttons start
-	var sides := [[right, tall * see.x / maxf(see.y, 1.0), thumbs if pad.left else 0.95, 0.95 if pad.left else thumbs, 0.0], [up, tall, 0.95, top, cam.v_offset]]      # which way, how much is seen, how much of each half is free
+	var both := dist
+	var ends := []
 	for s: Array in sides:
-		var hi := -INF
-		var lo := -INF
-		for p in _body:
-			var a: float = (p - focus).dot(s[0])
-			var b: float = (p - focus).dot(out) * s[1]
-			hi = maxf(hi, a + b * s[3])
-			lo = maxf(lo, -a + b * s[2])
-		need = maxf(need, (hi + lo) / (s[1] * (s[2] + s[3])))
+		var pet := _ends(_body, focus, out, s, s[2], s[3])
+		var it := _ends(boar, focus, out, s, s[4], s[5])
+		ends.append([pet, it])
+		need = maxf(need, (pet[0] + pet[1]) / (s[1] * (s[2] + s[3])))
+		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
 	need = minf(need, dist + 3.0)
+	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
+	_give = lerpf(_give, more, 1.0 - exp(-9.0 * _tick))        # a charge past your pet doesn't jerk the camera
+	need += _give * foe
 	var slide := Vector3.ZERO
-	for s: Array in sides:
-		var from := -INF
-		var to := INF
-		for p in _body:
-			var a: float = (p - focus).dot(s[0]) - s[4]
-			var far: float = (need - (p - focus).dot(out)) * s[1]
-			from = maxf(from, a - far * s[3])
-			to = minf(to, a + far * s[2])
-		var best := 0.0
-		if with_foe:         # what's left over goes to the boar
-			var b: Vector3 = sim.boar.at + Vector3(0, 0.6, 0) - focus
-			var a: float = b.dot(s[0]) - s[4]
-			var far: float = (need - b.dot(out)) * s[1]
-			best = clampf(0.0, minf(a - far * s[3] * 0.9, a + far * s[2] * 0.9), maxf(a - far * s[3] * 0.9, a + far * s[2] * 0.9))
+	for n in 2:
+		var s: Array = sides[n]
+		var pet: Array = ends[n][0]
+		var it: Array = ends[n][1]
+		var from: float = pet[0] - need * s[1] * s[3]
+		var to: float = need * s[1] * s[2] - pet[1]
+		var a: float = it[0] - need * s[1] * s[5]
+		var b: float = need * s[1] * s[4] - it[1]
+		var best := clampf(0.0, minf(a, b), maxf(a, b)) * foe      # what your pet leaves over goes to the boar
 		slide += (s[0] as Vector3) * (clampf(best, from, to) if from <= to else (from + to) * 0.5)
 	return [need, slide]
+
+
+## How far these reach toward the + and the - edge, seen from no distance at all. Standing `far` back takes far * seen * free off each.
+func _ends(points: PackedVector3Array, focus: Vector3, out: Vector3, s: Array, minus: float, plus: float) -> Array:
+	var hi := -INF
+	var lo := -INF
+	for p in points:
+		var a: float = (p - focus).dot(s[0]) - s[6]
+		var b: float = (p - focus).dot(out) * s[1]
+		hi = maxf(hi, a + b * plus + FLESH)
+		lo = maxf(lo, -a + b * minus + FLESH)
+	return [hi, lo]
 
 
 ## An upright screen sees very little to the sides, so it gets a wider lens.
