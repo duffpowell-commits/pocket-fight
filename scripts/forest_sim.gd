@@ -38,11 +38,13 @@ var moss_notice := 0.0
 var moss_met := false            # you've walked in on him before
 var moss_watched := false        # you've seen him make his rounds, and he never knew
 var lifting := false             # it's on his paws, all the way up from the ground
+var _took := 0.0                 # seconds he's been standing at it with his paws out
 var ladder := 1.0                # 1 = up on the boards, 0 = hanging down to the ground
 var _moss_at := 0.0              # where on his round he is, radians from the ladder
 var _moss_left := 0.0            # seconds left of what he's doing
 var _saw_push := false
 const BESIDE_IT := 1.85           # radians: he's side on to the tall grass, a little behind the ladder, so nothing of him covers it
+const TAKES_SECS := 0.50          # to get his paws on it
 const ARMS := 0.50                # and how far from it he stands, for his size: near enough for both paws
 const PUSH_AT := 0.62             # radians: he stops this far short of the ladder and pushes from beside it, so whoever is in the grass sees it go up
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
@@ -374,6 +376,7 @@ func _moss(dt: float) -> void:
 				moss_mood = "push"
 				_moss_left = t.moss_push
 				lifting = true
+				_took = 0.0
 				_saw_push = watching()
 				say("moss_push", {"at": moss.at})
 			else:
@@ -386,12 +389,15 @@ func _moss(dt: float) -> void:
 					ladder = down
 					say("rung", {"at": moss_spot(0.0, 1.3)})
 		"push":
-			_moss_left -= dt
 			_saw_push = _saw_push and watching()
 			var foot := moss_spot(0.0, Map.LADDER_OUT)
 			turn = _turn(moss, _moss_to(foot), 2.6, dt)
 			moss.at = moss.at.move_toward(_at_ladder(), dt * 1.1)
-			var up := smoothstep(0.38, 0.85, 1.0 - _moss_left / t.moss_push)
+			if moss.at.distance_to(_at_ladder()) < 0.001:         # he's there: both paws on the rung first, and only then does it move
+				_took += dt
+			if _took > TAKES_SECS:
+				_moss_left -= dt
+			var up := smoothstep(0.0, 0.75, 1.0 - _moss_left / t.moss_push)
 			if floorf(up * 7.0) > floorf(ladder * 7.0):                       # one heave a rung
 				moss.b._jolt_v["body"] += Vector3(0, 0.55, -0.35)
 				say("rung", {"at": moss.at})
@@ -464,8 +470,8 @@ func _show_moss(dt: float, turn: float) -> void:
 	moss.b.phase = moss.phase
 	moss.b.mood = "" if moss.move != "" else "rise" if moss_mood == "push" and moss.at.distance_to(_at_ladder()) < 0.6 else "" if moss_mood != "sit" or moss.vel.length() > 0.1 else "rest" if night() else "sit"
 	var push := lifting and moss_mood == "push"
-	moss.b.heave = smoothstep(0.0, Map.OVER, ladder) if push else 0.0
-	moss.b.hold = _moss_paws() if push and ladder < 0.98 and moss.vel.length() < 0.1 else {}
+	moss.b.heave = (Map.ladder_grip(minf(ladder, Map.OVER), t.moss_size) / t.moss_size - 0.57) / 0.755 if push else 0.0      # as upright as that rung is high, for his size
+	moss.b.hold = _moss_paws() if push and _took > 0.0 and ladder < 0.95 else {}      # and he lets go as it tips over the edge
 	moss.b.look = pet.at + Vector3(0, 0.5, 0) if moss_mood == "guard" else null
 	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "push", "guard", "sit"] else 0.0, turn)
 
@@ -477,7 +483,7 @@ func _at_ladder() -> Vector3:
 
 ## Where his paws go at the ladder: under the rung he takes it by, and up with it.
 func _moss_paws() -> Dictionary:
-	var at_ := moss_spot(0.0, Map.LADDER_OUT) + Vector3(0, Map.ladder_grip(ladder) - 0.05 * t.moss_size, 0)
+	var at_ := moss_spot(0.0, Map.LADDER_OUT) + Vector3(0, Map.ladder_grip(ladder, t.moss_size) - 0.05 * t.moss_size, 0)
 	return {"FL": at_ + Vector3(0.14, 0, -0.02), "FR": at_ + Vector3(-0.22, 0, -0.02)}
 
 
