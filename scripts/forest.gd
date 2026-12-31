@@ -66,10 +66,7 @@ func _open() -> void:
 			_his_name())
 	narrator.add_child(_bands)
 	narrator.move_child(_bands, 0)
-	var s := Store.new()
-	s.path = forest_path
-	var d := s.read()
-	s.free()
+	var d := _read()
 	_begin(d.get("forest") if d.get("forest") is Dictionary else {})
 
 
@@ -117,6 +114,7 @@ func checkpoint() -> bool:
 	var since := Kept.now()
 	var ok := s.write({"forest": sim.to_dict()})
 	if ok:
+		Kept.hold(forest_path, s.last_text)
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
@@ -162,11 +160,16 @@ func save_words() -> String:
 
 ## Is there a Forest to come back to? (The title asks.)
 static func saved() -> bool:
+	return _read().get("forest") is Dictionary
+
+
+## The save, or what the page held on to if the tab was closed before the browser had put the last one away.
+static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
 	s.free()
-	return d.get("forest") is Dictionary
+	return Kept.newest(forest_path, d)
 
 
 # ---------------------------------------------------------------- one frame
