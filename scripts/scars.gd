@@ -54,18 +54,21 @@ static func bone(place: String, side: int) -> String:
 	return b[0] + "R" + b.substr(2) if side > 0 and b[1] == "L" else b
 
 
-## Where these are on this skin, for the shader: [at + lines, along + half length, out]. `rest` is bone name -> where it is, unposed.
-## A pet grown on the device remembers its rest lying the maker's way round (`turn` brings it back to ours).
+## Where these are on this skin, for the shader: [at + lines, along + half length, out + how much bigger the skin remembers itself]. `rest` is
+## bone name -> where it is, unposed. A pet grown on the device remembers its rest lying the maker's way round (`turn` brings it back to ours), and
+## a big one from before it was made to fit.
 static func lay(scars: Array, mesh: ArrayMesh, rest: Dictionary, turn := Basis.IDENTITY) -> Array:
 	var back := turn.inverse()
 	var at := PackedVector4Array()
 	var along := PackedVector4Array()
 	var out := PackedVector4Array()
 	for s: Dictionary in scars:
-		var p := seat(s.at, s.side, mesh, rest).map(func(v: Vector3) -> Vector3: return back * v)
-		at.append(Vector4(p[0].x, p[0].y, p[0].z, BY[s.by]))
-		along.append(Vector4(p[1].x, p[1].y, p[1].z, PLACES[s.at][4]))
-		out.append(Vector4(p[2].x, p[2].y, p[2].z, 0))
+		var p := seat(s.at, s.side, mesh, rest)
+		var way: Vector3 = back * p[1]
+		var up: Vector3 = back * p[2]
+		at.append(Vector4(p[3].x, p[3].y, p[3].z, BY[s.by]))
+		along.append(Vector4(way.x, way.y, way.z, PLACES[s.at][4]))
+		out.append(Vector4(up.x, up.y, up.z, p[4]))
 	for a: PackedVector4Array in [at, along, out]:
 		a.resize(MOST)
 	return [at, along, out]
@@ -74,7 +77,7 @@ static func lay(scars: Array, mesh: ArrayMesh, rest: Dictionary, turn := Basis.I
 static var _seats := {}           # mesh -> {place and side: where it is}. Looking through the skin once is enough
 
 
-## [the spot on the skin, which way the cut runs along it, which way is out].
+## [the spot on the skin, which way the cut runs along it, which way is out, the spot as the skin remembers it, and how much bigger that is].
 static func seat(place: String, side: int, mesh: ArrayMesh, rest: Dictionary) -> Array:
 	var id := mesh.get_instance_id()
 	var key := place + str(side)
@@ -91,12 +94,16 @@ static func seat(place: String, side: int, mesh: ArrayMesh, rest: Dictionary) ->
 	var best := INF
 	var spot := from
 	var normal := way
+	var was := from
+	var bigger := 1.0
 	for i in mesh.get_surface_count():
 		if not mesh.surface_get_name(i) in ["body", "head"]:
 			continue
 		var a := mesh.surface_get_arrays(i)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+		var step := c.size() / v.size()
 		for k in v.size():
 			var d := v[k] - from
 			var far := d.dot(way)
@@ -108,8 +115,11 @@ static func seat(place: String, side: int, mesh: ArrayMesh, rest: Dictionary) ->
 				best = bad
 				spot = v[k]
 				normal = n[k]
+				was = Vector3(c[k * step], c[k * step + 1], c[k * step + 2])
+				var first := was - Vector3(c[0], c[1], c[2])
+				bigger = first.length() / maxf(spot.distance_to(v[0]), 0.01) if k > 0 else 1.0
 	normal = normal.lerp(way, 0.4).normalized()
 	var along := ((p[3] as Vector3) * turn)
 	along = (along - normal * along.dot(normal)).normalized()
-	_seats[id][key] = [spot, along, normal]
+	_seats[id][key] = [spot, along, normal, was, bigger]
 	return _seats[id][key]

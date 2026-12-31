@@ -1110,6 +1110,28 @@ static func scars_stay(check: Callable, on: Node) -> void:
 	for sc: Dictionary in all:                              # on the skin, on its own side, and the cut runs along it
 		var at := Scars.seat(sc.at, sc.side, skin, s.pet.b._rest)
 		check.call(at[0].x * sc.side > 0.01 and absf(at[1].dot(at[2])) < 0.01 and absf(at[1].length() - 1.0) < 0.01, "%s %d is on it: %s" % [sc.at, sc.side, at])
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Made = preload("res://scripts/pets/made_pet.gd")
+	var grown: Resource = Made.data(Made.Maker.build(Recipe.fresh(["wolf", "croc"], "wolf", "croc"), 1.55))
+	var rest := {}
+	for i in grown.bone_names.size():
+		rest[grown.bone_names[i]] = grown.bone_pos[i]
+	var a: Array = grown.mesh.surface_get_arrays(0)
+	var small: PackedVector3Array = a[Mesh.ARRAY_VERTEX]              # made to fit after it had grown, like the tall ones are
+	for i in small.size():
+		small[i] *= 0.5
+	a[Mesh.ARRAY_VERTEX] = small
+	var fitted := ArrayMesh.new()
+	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))
+	fitted.surface_set_name(0, "body")
+	var half := {}
+	for b: String in rest:
+		half[b] = rest[b] * 0.5
+	var was: Array = Scars.lay(all, grown.mesh, rest, Made.TURN)
+	var now: Array = Scars.lay(all, fitted, half, Made.TURN)
+	for i in all.size():
+		check.call(absf(was[2][i].w - 1.0) < 0.01 and absf(now[2][i].w - 2.0) < 0.02, "%s: the skin knows it was twice as big: %.2f, %.2f" % [all[i].at, was[2][i].w, now[2][i].w])
+		check.call(Vector3(was[0][i].x, was[0][i].y, was[0][i].z).distance_to(Vector3(now[0][i].x, now[0][i].y, now[0][i].z)) < 0.25, "%s: and the scar is still in its place" % all[i].at)
 	s.free()
 
 

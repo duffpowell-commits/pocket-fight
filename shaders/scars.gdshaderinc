@@ -2,12 +2,12 @@
 uniform int scars = 0;
 uniform vec4 scar_at[10];        // where, and how many cuts side by side: a tusk 1, a paw 3
 uniform vec4 scar_along[10];     // which way it runs, and half how long it is
-uniform vec4 scar_out[10];       // away from the body
+uniform vec4 scar_out[10];       // away from the body, and how much bigger the skin remembers itself than it is
 // x the pale ridge, y the ink round it
 vec2 scar(vec3 p, float mark_) {
 	vec2 got = vec2(0.0);
 	for (int i = 0; i < scars; i++) {
-		vec3 d = p - scar_at[i].xyz; float len_ = scar_along[i].w;
+		vec3 d = (p - scar_at[i].xyz) / scar_out[i].w; float len_ = scar_along[i].w;
 		if (dot(d, d) > len_ * len_ * 1.9 || abs(dot(d, scar_out[i].xyz)) > 0.085) continue;
 		vec3 across = cross(scar_out[i].xyz, scar_along[i].xyz); float u = dot(d, scar_along[i].xyz) / len_; float v = dot(d, across) + (u * u - 0.4) * len_ * 0.16;
 		if (scar_at[i].w > 1.5) { float gap = 0.034 * mix(1.0, mark_, 0.6); float n = clamp(floor(v / gap + 0.5), -1.0, 1.0); v -= n * gap; u = u * (1.0 + 0.16 * abs(n)) - n * 0.10; }
