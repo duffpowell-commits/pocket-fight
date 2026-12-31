@@ -57,6 +57,24 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-30 Claude: WHO ARE YOU? and the player maker have an upright layout (a browser window can be held that way): all four in view, and the panel
+  under the person instead of beside them (`upright()` in `who.gd`). Test: `test_player_maker_fits_upright`.
+- 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in two halves at once (`TESTS_HALF` in `tests/run_tests.gd`):
+  CI gives them 120 seconds and one Godot needed 119. A person takes a sixth of a second to leave their stance (`_rests` in `person.gd`), so a hand no
+  longer jumps 14 cm in a frame. The camera test now also limits how long anything may be cut off in a row (Codex, PR 20).
+- 2026-12-31 Claude: Vig's play of build 72. A trunk touching the pet's head left a strip of bark across it, because the dots stop 45 cm short. For the
+  face and the player it's now asked of the whole trunk (`before_them()` in `see_through.gdshaderinc`): nearer than they are, and all of it opens;
+  behind them, none of it. Autoplay counts the hidden pixels of the head behind a trunk: `FOREST TRUNK PASS` (7.8% before, 2.1% now).
+- 2026-12-31 Claude: Vig's play of build 71. On a wide screen SLEEP TILL MORNING is beside PAUSE, above where the camera lets a head go (`_sleep_here()`).
+  Trunks and leaves break up into dots in front of the pet's face and the player too (`see_c`, `see_d` in `see_through.gdshaderinc`; it was the
+  chest and the tail). Test: `test_nothing_covers_a_face_at_home`.
+- 2026-12-31 Claude: Vig's play of build 70. In the Forest the picture is of the two of you: your person walks on whichever side of the pet isn't between it
+  and the camera (`_side` in `forest.gd`), keeps up, and `_hold()` keeps them in the way it keeps the boar in a fight (`_others()`). Stepping back in the
+  row on WHO ARE YOU? threw legs 70 cm sideways: `pose()` gets a negative step there, and the easing ran away with it. Only the stride runs backwards now.
+  Tests: `test_you_stay_in_the_picture_beside_your_pet`, `test_nobody_in_the_row_reaches_the_next`.
+- 2026-12-31 Claude: Codex's review of the player maker. WHO ARE YOU? opens whatever the settings file holds for the player; turning the phone while
+  it's open closes the four up or spreads them out; a script error in either half of the rule tests, a missing test or a half that stops early is a
+  failure (`tools/test_the_tests.sh` breaks a copy on purpose to check that -> TEST THE TESTS PASS).
 - 2026-12-30 Claude: Vig's play of build 59: in some blows the snake's tail left the screen, or its head went behind the boar's health. `_hold()` in
   `brawl.gd` has the last word after `_room_for()`: every bone of the pet, and the end of its tail, stays on the screen, below the health and clear of
   the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of

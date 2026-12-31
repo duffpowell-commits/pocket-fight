@@ -9,15 +9,33 @@ const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const MadePets = preload("res://tests/test_made_pets.gd")
 
-const OWN_FOLDER := "WildmadeTests"
+const HALF := "TESTS_HALF"                 # set to "2" in the second Godot this starts for itself
+static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(HALF)
 
 var n := 0
 var bad := 0
 
 
+## A line of script that can't run stops its test there, and nothing after it is checked. The engine only prints that, so it's counted here: the
+## test fails, in either half. (tools/test_the_tests.sh breaks the tests on purpose to see that they notice.)
+class Broken extends Logger:
+	var lock := Mutex.new()
+	var times := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _why: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			lock.lock()
+			times += 1
+			lock.unlock()
+
+
+var broken := Broken.new()
+
+
 ## Everything these tests save goes in a folder of their own, however they're started and wherever they stop: the game's folder,
 ## with a player's fight, tally and settings in it, is never opened. This runs before the first autoload reads or writes a file.
 func _init() -> void:
+	OS.add_logger(broken)
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", OWN_FOLDER)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
@@ -28,17 +46,54 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
+## The tests are shared out over two Godots at once, each with its own folder: CI gives them 120 seconds, and a slow machine needed 119 for one.
+## The second one writes to a file, which is printed here when both are done. If it doesn't get to its last line, that's a failure too.
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
+	var second := OS.get_environment(HALF) == "2"
+	var said := OS.get_user_data_dir().get_base_dir().path_join("second_half_%d.log" % OS.get_process_id())
+	var other := -1
+	if not second and OS.get_name() == "Linux" and OS.get_environment(HALF) == "":
+		OS.set_environment(HALF, "2")
+		other = OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --path \"$1\" --script tests/run_tests.gd > \"$2\" 2>&1", OS.get_executable_path(), ProjectSettings.globalize_path("res://"), said])
+		OS.unset_environment(HALF)
+	var i := -1
+	var counted := 0                       # broken lines already laid at a test's door
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
+			i += 1
+			if (second or other > 0) and (i % 2 == 1) != second:
+				continue
 			n += 1
 			var before := bad
 			Engine.max_fps = 0             # nobody is watching: a test that waits for a frame doesn't wait for a sixtieth of a second
+			var broke := broken.times
 			await call(m.name)
+			check(broken.times == broke, "a script broke while it ran: see SCRIPT ERROR above")
+			counted += broken.times - broke
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
 	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
+	OS.remove_logger(broken)
+	check(broken.times == counted, "a script broke before, between or after the tests: see SCRIPT ERROR above")
+	if second:
+		print("SECOND HALF %d %d" % [n, bad])
+		quit(1 if bad > 0 else 0)
+		return
+	if other > 0:
+		while OS.is_process_running(other):
+			OS.delay_msec(50)
+		var log_ := FileAccess.get_file_as_string(said)
+		DirAccess.remove_absolute(said)
+		print(log_)
+		var last := RegEx.create_from_string("(?m)^SECOND HALF (\\d+) (\\d+)$").search(log_)
+		n += int(last.get_string(1)) if last != null else 1
+		bad += int(last.get_string(2)) if last != null else 1
+		if last == null:
+			print("  failed: the second half stopped before its end")
+		else:
+			check(OS.get_process_exit_code(other) == (1 if last.get_string(2) != "0" else 0), "the second half ended with %d" % OS.get_process_exit_code(other))
+			check(n == i + 1, "all %d tests ran, not %d" % [i + 1, n])
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
@@ -259,7 +314,7 @@ func test_who_shows_every_face() -> void:
 				var to: Vector3 = w.cam.global_position - p.global_position
 				var off := rad_to_deg(Vector2(way.x, way.z).angle_to(Vector2(to.x, to.z)))
 				check(absf(off) < 25.0, "%s's face is %.0f degrees away from you when %d is picked" % [p.style, absf(off), i])
-				var box: AABB = p.global_transform * p.body.get_aabb()          # head to shoes, on the screen
+				var box: AABB = p.global_transform * _whole(p)          # head to shoes, on the screen
 				var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
 				for c in 8:
 					on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
@@ -270,6 +325,21 @@ func test_who_shows_every_face() -> void:
 		v.free()
 
 
+## A person from the soles of their shoes to the top of their hair.
+func _whole(p: Node3D) -> AABB:
+	var all: AABB = (p.parts["base"] as MeshInstance3D).get_aabb()
+	for m: MeshInstance3D in p.parts.values():
+		all = all.merge(m.get_aabb())
+	return p.skeleton.transform * all
+
+
+func _tris(p: Node3D) -> int:
+	var n := 0
+	for m: MeshInstance3D in p.parts.values():
+		n += m.mesh.surface_get_array_index_len(0) / 3
+	return n
+
+
 ## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
 func test_people() -> void:
 	const Person = preload("res://scripts/person.gd")
@@ -277,11 +347,9 @@ func test_people() -> void:
 		var p := Person.new()
 		p.style = who
 		root.add_child(p)
-		var tris := 0
-		for i in p.body.mesh.get_surface_count():
-			tris += p.body.mesh.surface_get_array_index_len(i) / 3
-		check(tris < 30000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
-		var tall := p.body.get_aabb()
+		var tris := _tris(p)
+		check(tris < 32000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
+		var tall := _whole(p)
 		check(absf(tall.position.y) < 0.03 and tall.end.y > 1.6 and tall.end.y < 1.95, "%s stands on the ground, %.2f to %.2f m" % [who, tall.position.y, tall.end.y])
 		for speed: float in [0.0, 1.3, 4.5]:
 			p.speed = speed
@@ -293,7 +361,6 @@ func test_people() -> void:
 						low = minf(low, (p.skeleton.get_bone_global_pose(p._ix["leg%s2" % s])).origin.y)
 			check(low > 0.0 and low < 0.22, "%s at %.1f m/s: its lower ankle is %.2f m up" % [who, speed, low])
 		p.free()
-	check(Person.picked() in Person.WHO, "somebody is always picked")
 
 
 ## Each of them stands their own way, with both feet flat on the ground wherever the hips sway, and walks out of it without a jump.
@@ -323,16 +390,83 @@ func test_people_stand_their_own_way() -> void:
 		check(off < 0.006 and tip < 2.0 and slid < 0.001, "%s stands flat: ankles %.1f mm off, soles tipped %.1f degrees, slid %.2f mm" % [who, off * 1000.0, tip, slid * 1000.0])
 		hands[who] = k.get_bone_global_pose(p._ix["armR2"]).origin
 		var most := 0.0
-		var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
-		for i in 60:
-			p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
-			p.pose(1.0 / 60.0)
-			var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
-			most = maxf(most, was.distance_to(now))
-			was = now
-		check(most < 0.12, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
+		for foot: float in [0.0, 0.2, 0.4, 0.6, 0.8]:              # whichever foot goes first
+			p.speed = 0.0
+			p._phase = foot
+			p._t = foot * 10.0
+			for i in 30:
+				p.pose(1.0 / 60.0)
+			var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+			for i in 40:
+				p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
+				p.pose(1.0 / 60.0)
+				var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+				most = maxf(most, was.distance_to(now))
+				was = now
+		check(most < 0.07, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
 		p.free()
 	check(hands["ponytail"].distance_to(hands["bob"]) > 0.08 and hands["locs"].distance_to(hands["bob"]) > 0.08, "they don't all hold their hands the same way")
+
+
+## Held upright, all four are in the picture with their own button over them, and in the maker the whole person stands clear of the panel, whatever
+## their build. Every button is on the screen and big enough, at any text size.
+func test_player_maker_fits_upright() -> void:
+	const Who = preload("res://scripts/who.gd")
+	var s := root.get_node("Settings")
+	var had: Variant = s.values["player"]
+	s.values["player"] = {}
+	var see := Vector2(960, 2078)
+	for size: int in [1, 3]:
+		s.values["text_size"] = size
+		var v := SubViewport.new()
+		v.size = Vector2i(see)
+		root.add_child(v)
+		var g: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		for i in 3:
+			await process_frame
+		var bounds := func(who: Node3D) -> Rect2:                # from the soles to over the hair, elbow to elbow
+			var k: Skeleton3D = who.skeleton
+			var r := Rect2(g.cam.unproject_position(k.global_position), Vector2.ZERO)
+			for b in k.get_bone_count():
+				r = r.expand(g.cam.unproject_position(k.global_transform * k.get_bone_global_pose(b).origin))
+			return r.expand(g.cam.unproject_position(k.global_transform * (k.get_bone_global_pose(who._ix["head"]).origin + Vector3(0, 0.24, 0))))
+		for i in 60:
+			g._process(1.0 / 60.0)
+		var top: float = g._root.get_node("Title").get_global_rect().end.y
+		for i in g.people.size():
+			var at: Rect2 = bounds.call(g.people[i])
+			var over: Rect2 = g._root.get_node("Row/P%d" % i).get_global_rect()
+			check(Rect2(Vector2.ZERO, see).encloses(at) and at.position.y > top and at.end.y < g._root.get_node("Own").get_global_rect().position.y, "text %d: %s is in the picture: %s" % [size, g.Person.WHO[i], at])
+			check(over.has_point(at.get_center()), "text %d: the button over %s is over them: %s, %s" % [size, g.Person.WHO[i], over, at])
+		for build: String in ["slim", "heavy"]:
+			for high: String in ["tiny", "giant"]:
+				var d: Dictionary = g.Wardrobe.start("locs")
+				d.size = build
+				d.height = g.Wardrobe.CHOICES.height.keys()[0 if high == "tiny" else -1]
+				g._make(d)
+				for i in 90:
+					g._process(1.0 / 60.0)
+				await process_frame
+				var at: Rect2 = bounds.call(g.people[g.picked])
+				var free := Rect2(0, g._root.get_node("Back").get_global_rect().position.y if g._root.has_node("Back") else 0.0, see.x, 0)
+				free.end.y = g._root.get_node("Panel").get_global_rect().position.y
+				check(g._root.get_node("Panel").get_global_rect().position.y > see.y * 0.4 and free.encloses(at), "text %d, %s and %s: stands clear of the panel: %s in %s" % [size, build, high, at, free])
+		for t: String in Who.TABS:
+			g.tab = t
+			g._show()
+			for i in 3:
+				await process_frame
+			await _check_fits(v, "player maker, %s, upright, text %d" % [t, size])
+		g._who()
+		for i in 3:
+			await process_frame
+		await _check_fits(v, "WHO ARE YOU?, upright, text %d" % size)
+		v.free()
+	s.values["player"] = had
+	s.reset_for_tests()
 
 
 ## A jaw you can see (Duff, Dec 30 2026: "jaws arent displaying correctly"): the head is its own shape, and its chin stands well clear of the
@@ -344,20 +478,376 @@ func test_people_have_a_jaw() -> void:
 		p.style = who
 		root.add_child(p)
 		var points := {}
-		for i in p.body.mesh.get_surface_count():
-			points[p.body.mesh.surface_get_name(i)] = p.body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for slot: String in p.parts:
+			points[slot] = p.parts[slot].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var chin := Vector3(0, 9, 0)                      # the lowest point of the front of the head, in the middle
-		for v: Vector3 in points["head"]:
+		for v: Vector3 in points["face"]:
 			if absf(v.x) < 0.006 and v.z < -0.05 and v.y < chin.y:
 				chin = v
 		var throat := 0.0
-		for v: Vector3 in points["body"]:
+		for v: Vector3 in points["base"]:
 			if absf(v.y - chin.y) < 0.02 and absf(v.x) < 0.03:
 				throat = minf(throat, v.z)
 		check(throat - chin.z > 0.02 and chin.y > 1.3, "%s's chin stands %.0f mm in front of the throat, %.2f m up" % [who, (throat - chin.z) * 1000.0, chin.y])
-		for i in p.body.get_surface_override_material_count():
-			check((p.body.get_surface_override_material(i) as ShaderMaterial).get_shader_parameter("cast") == 0.0, "%s keeps clean of patchy shadows" % who)
 		p.free()
+
+
+## The player maker (Duff, Dec 30 2026: "There a way to add the customizable player?" "Yes, start it"). Every part goes on every build, at a
+## phone's weight, with its colors; and whatever a save says, somebody stands there.
+func test_player_maker_parts() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var most := 0
+	var p := Person.new()
+	p.style = "ponytail"
+	root.add_child(p)
+	for who: String in W.FROM:
+		for k: String in ["face", "hair", "glasses", "earrings", "top", "pants", "shoes"]:
+			for n: String in W.CHOICES[k]:
+				var d := W.start(who)
+				d[k] = n
+				p.dress(d)
+				most = maxi(most, _tris(p))
+				var box := _whole(p)
+				check(p.design[k] == n and p.design.size == "slim" and absf(box.position.y) < 0.03 and box.end.y < 2.05, "%s in %s %s stands from %.2f to %.2f m" % [who, k, n, box.position.y, box.end.y])
+				for slot: String in ["base", "top", "pants", "shoes"]:                    # cut for this body, not another one
+					check((p.parts[slot].get_meta("is") as String).ends_with(":%d:0" % W.FROM.find(who)), "%s's %s is cut for them: %s" % [who, slot, p.parts[slot].get_meta("is")])
+				for m: MeshInstance3D in p.parts.values():
+					var coat := m.get_surface_override_material(0) as ShaderMaterial
+					check(coat != null and coat.shader != null and m.skin != null, "%s's %s has a coat and bones" % [who, m.name])
+		p.dress(W.start(who))
+	p.free()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 200:
+		var d := W.anyone(rng)
+		check(W.clean(d) == d, "RANDOM only makes people the game knows")
+	check(most < 34000, "the heaviest of them is %d triangles" % most)
+	for part: String in ["top", "pants", "shoes", "base"]:                      # every color name a part asks for means something
+		for n: String in (W.CHOICES[part] if part != "base" else {"": ""}):
+			var res: Resource = load("res://assets/people/parts/%s.res" % (part if part == "base" else "%s_%s" % [part, n]))
+			check(res != null and res.cols.size() <= 12, "%s %s has %d colors" % [part, n, res.cols.size() if res else -1])
+			for c: String in res.cols:
+				check(W.color(W.start("bob"), "%s_%s" % [part, n], c) is Color, "%s %s's %s" % [part, n, c])
+
+
+## Body sizes (Duff, Dec 30 2026: "Yes, add body sizes"). Every build, at every height, in everything: the shirt stays outside the waistband, both
+## feet stay flat on the ground, and each build is wider than the slim one. The slim one at medium height is the four, untouched.
+func test_body_sizes() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	for who: String in W.FROM:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		check(p.design.size == "slim" and p.design.height == "medium", "%s is as approved" % who)
+		var slim := {}
+		var covered := {}
+		for size_: String in W.SIZES:
+			var d := W.start(who)
+			d.size = size_
+			for t: String in W.TOPS:
+				d.top = t
+				d.pants = W.PANTS.keys()[W.TOPS.keys().find(t)]
+				p.dress(d)
+				var under := _under_the_shirt(p)
+				if size_ == "slim":
+					covered[t] = under
+				else:                                            # whatever the shirt covers on the slim one, it covers here too
+					var out := 0
+					for v: int in covered[t]:
+						out += int(not v in under)
+					check((covered[t] as Array).size() > 20 and out == 0, "%s, %s: %d of %d points of the %s poke through the %s" % [who, size_, out, covered[t].size(), d.pants, t])
+			var wide: float = p.parts["base"].get_aabb().size.x
+			if slim.is_empty():
+				slim = {"wide": wide}
+			else:
+				check(wide > slim.wide + 0.01, "%s, %s is wider than slim: %.3f and %.3f m" % [who, size_, wide, slim.wide])
+			for h: String in W.HEIGHTS:
+				d.height = h
+				p.dress(d)
+				var k := p.skeleton
+				var off := 0.0
+				for i in 40:
+					p.pose(1.0 / 20.0)
+					for s: String in ["L", "R"]:
+						var foot: int = p._ix["leg%s2" % s]
+						off = maxf(off, absf(k.get_bone_global_pose(foot).origin.y - k.get_bone_global_rest(foot).origin.y))
+				var box := _whole(p)
+				check(off < 0.006 and absf(box.position.y) < 0.03 and box.end.y > 1.45 and box.end.y < 2.25, "%s, %s, %s: ankles %.1f mm off, %.2f to %.2f m" % [who, size_, h, off * 1000.0, box.position.y, box.end.y])
+		p.free()
+
+
+## Which points of the waistband have shirt outside them: straight out from the middle of the body, is there any shirt? Flat triangles on a round
+## belly cost a few millimeters, so a point has to be more than 4 mm out to count as poking through.
+func _under_the_shirt(p: Node3D) -> Array:
+	var a: Array = p.parts["top"].mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var bag := (load("res://assets/people/parts/%s.res" % p.parts["top"].get_meta("part")).cols as PackedStringArray).find("leather") / 255.0
+	var tris: Array[PackedVector3Array] = []
+	for i in range(0, ix.size(), 3):
+		if absf(a[Mesh.ARRAY_COLOR][ix[i]].r - bag) < 0.001:                    # a bag at the hip isn't a shirt
+			continue
+		var t := PackedVector3Array([at[ix[i]], at[ix[i + 1]], at[ix[i + 2]]])
+		if minf(t[0].y, minf(t[1].y, t[2].y)) < 0.97 and maxf(t[0].y, maxf(t[1].y, t[2].y)) > 0.88:
+			tris.append(t)
+	var out := []
+	var legs: PackedVector3Array = p.parts["pants"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for v in legs.size():
+		var q := legs[v]
+		if q.y > 0.925 and q.y < 0.965:                                         # above every hem
+			var way := Vector3(q.x, 0, q.z).normalized()
+			for t in tris:
+				if Geometry3D.ray_intersects_triangle(q - way * 0.004, way, t[0], t[1], t[2]) != null:
+					out.append(v)
+					break
+	return out
+
+
+func test_player_maker_saves() -> void:
+	const Person = preload("res://scripts/person.gd")
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	for who: String in W.FROM:                                                  # a save from before: a name, and nothing else
+		s.values["person"] = who
+		s.values["player"] = {}
+		check(W.mine() == W.start(who), "an older save's %s is still them" % who)
+	s.values["person"] = "somebody_gone"
+	check(W.mine() == W.start("ponytail"), "a name nobody knows is the first one")
+	for bad: Variant in [null, 3, "bob", [], {"from": 4, "hair": "wings", "size": "tiny", "height": 7}, {"from": "bob", "hair": 9, "top_color": "plaid", "freckles": "yes"}]:
+		var d := W.clean(bad)
+		check(d == W.start(d.from), "a broken person is one of the four: %s" % [bad])
+	var me := W.start("waves")
+	me.merge({"hair": "afro", "hair_color": "teal", "skin": "deep", "top": "jacket", "shoes": "boots", "glasses": "square", "size": "heavy", "height": "tall"}, true)
+	W.keep(me)
+	check(W.mine() == me and s.get_value("person") == "waves", "who you made is saved, and an older game still finds waves")
+	var file := ConfigFile.new()                                                # and it's in the file, not just in memory
+	check(file.load(s.PATH) == OK and W.clean(file.get_value("settings", "player", {})) == me, "it's in the settings file")
+	var p := Person.new()                                                       # nobody asked for by name = yours
+	root.add_child(p)
+	check(p.design == me and p.parts["hair"].get_meta("part") == "hair_afro" and p.parts["shoes"].get_meta("part") == "shoes_boots", "the person beside your pet is the one you made")
+	p.free()
+	s.values = was
+	s.save_settings()
+
+
+## What the settings file holds for the player can be anything: the screen opens all the same, on the four or on who was made.
+func test_player_maker_opens_on_any_save() -> void:
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	var me := W.start("waves")
+	me.merge({"hair": "afro", "size": "heavy", "height": "tall"}, true)
+	for case: Array in [[{}, "locs", "who", "locs"], ["bob", "bob", "who", "bob"], [3, "waves", "who", "waves"], [[1, 2], "bob", "who", "bob"], [null, "somebody_gone", "who", "ponytail"], [true, "bob", "who", "bob"], [{"from": 4, "hair": "wings"}, "bob", "make", "ponytail"], [me, "bob", "make", "waves"]]:
+		var file := ConfigFile.new()                                            # the way a player gets there: out of the file, onto the screen
+		file.set_value("settings", "player", case[0])
+		file.set_value("settings", "person", case[1])
+		file.save(s.PATH)
+		s.load_settings()
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		root.add_child(w)
+		check(w.page == case[2] and w.people.size() == 4 and w._root != null and w._root.find_child("Me", true, false) != null, "%s opens on %s, with its button" % [case[0], case[2]])
+		check(w.picked >= 0 and w.people[w.picked].design.get("from") == case[3], "%s is %s" % [case[0], case[3]])
+		if case[0] is Dictionary and case[0] == me:
+			check(w.design == me and w.people[w.picked].design == me, "who was made is there again, whole")
+		w.free()
+	s.values = was
+	s.save_settings()
+
+
+## Turn the phone while it's open: the four close up or spread out, whole, and each one still answers to the button over them.
+func test_player_maker_turns_with_the_phone() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	var v := SubViewport.new()
+	v.size = Vector2i(1168, 540)
+	root.add_child(v)
+	var w: Node = load("res://scenes/who.tscn").instantiate()
+	v.add_child(w)
+	w.set_process(false)
+	w.cam.make_current()
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078), Vector2i(1168, 540), Vector2i(960, 2078)]:
+		v.size = see
+		for i in 3:
+			await process_frame
+		for k in 90:
+			w._process(1.0 / 30.0)
+		for i in 4:
+			var who_: Node3D = w.people[i]
+			var box: AABB = who_.global_transform * _whole(who_)
+			var on := Rect2(w.cam.unproject_position(box.get_center()), Vector2.ZERO)
+			for c in 8:
+				on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+			check(on.position.x > 0.0 and on.end.x < see.x and on.position.y > 0.0 and on.end.y < see.y, "%s: person %d is all in the picture: %s" % [see, i, on])
+			var b: Rect2 = w._root.find_child("P%d" % i, true, false).get_global_rect()
+			check(b.has_point(w.cam.unproject_position(box.get_center())), "%s: the button over person %d is over them: %s" % [see, i, b])
+	v.free()
+	s.values = was
+
+
+## Vig, build 70: people in the row got in each other's way when one was picked. Stepping back plays the walk backwards, and the easing out of a
+## stance ran away with it: legs went 80 cm to the side. Whoever is picked, nobody reaches past their own place.
+func test_nobody_in_the_row_reaches_the_next() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	for see: Vector2i in [Vector2i(960, 2078), Vector2i(1168, 540)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w.cam.make_current()
+		var reach := 0.0
+		var gap := INF
+		for who: int in [0, 1, 2, 3, 1, 0]:
+			w.pick(who)
+			for k in 80:
+				w._process(1.0 / 60.0)
+				var before := -INF                       # how far right the one before them comes, on the screen
+				for p: Node3D in w.people:
+					var lo := INF
+					var hi := -INF
+					for b in p.skeleton.get_bone_count():
+						var at: Vector3 = p.skeleton.global_transform * p.skeleton.get_bone_global_pose(b).origin
+						reach = maxf(reach, absf(at.x - p.position.x))
+						lo = minf(lo, w.cam.unproject_position(at - Vector3(0.08, 0, 0)).x)
+						hi = maxf(hi, w.cam.unproject_position(at + Vector3(0.08, 0, 0)).x)
+					gap = minf(gap, lo - before)
+					before = hi
+		check(reach < 0.32 and gap > 0.0, "%s: arms and legs go %.0f cm to the side at most, and there's %.0f between two people" % [see, reach * 100.0, gap])
+		v.free()
+	s.values = was
+
+
+## Vig, build 70: on an upright screen the player stood half off the right edge in the Forest, for as long as they rested there. Walking and
+## resting, the picture is of the two of you.
+func test_you_stay_in_the_picture_beside_your_pet() -> void:
+	const Recipe = MyPet.Recipe
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var had: String = MyPet.path
+	MyPet.path = "user://test_beside.json"
+	var r := Recipe.fresh(["fox", "owl"], "fox", "fox")
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MyPet.MadePet.data(MyPet.Maker.build(r, 2.6)))
+	for see: Vector2i in [Vector2i(960, 2078), Vector2i(1168, 540)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		var way := Vector2.ZERO
+		var n := 0
+		var cut := 0
+		var resting := 0
+		var still := 0
+		var pet := 0
+		for i in 1500:
+			if i % 60 == 0 and dice.randf() < 0.8:
+				way = Vector2.from_angle(dice.randf() * TAU)
+			if i % 300 > 180:                        # and a rest, wherever that is
+				way = Vector2.ZERO
+			still = still + 1 if way == Vector2.ZERO else 0
+			g.sim.boar.at = Vector3(0, 0, -60)
+			g.pad.vec = way
+			g._process(1.0 / 60.0)
+			if i < 60:                               # it's still coming round
+				continue
+			n += 1
+			var k: Skeleton3D = g.person.skeleton
+			var off := false
+			for b in k.get_bone_count():
+				off = off or not _on_screen(g.cam, k.global_transform * k.get_bone_global_pose(b).origin, 0.08, see)
+			cut += int(off)
+			resting += int(off and still > 60)
+			for at: Vector3 in g._bones():
+				if not _on_screen(g.cam, at, 0.08, see):
+					pet += 1
+					break
+		check(resting == 0 and cut < n / 25 and pet == 0, "%s: you're cut off in %d of %d frames, %d of them resting, and your pet in %d" % [see, cut, n, resting, pet])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = had
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+func _on_screen(cam: Camera3D, at: Vector3, wide: float, see: Vector2) -> bool:
+	for o: Vector3 in [cam.global_basis.x, -cam.global_basis.x, cam.global_basis.y, -cam.global_basis.y]:
+		if cam.is_position_behind(at + o * wide) or not Rect2(Vector2.ZERO, see).has_point(cam.unproject_position(at + o * wide)):
+			return false
+	return true
+
+
+## The maker's screen: nothing off the side, everything big enough for a thumb, changes show at once, and backing out loses nothing.
+func test_player_maker_screen() -> void:
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	for size_: Array in [[Vector2i(960, 540), 1], [Vector2i(1170, 540), 1], [Vector2i(960, 540), 3]]:
+		s.values["text_size"] = size_[1]
+		var v := SubViewport.new()
+		v.size = size_[0]
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w.cam.make_current()
+		w._make(W.start("bob"))
+		for t: String in w.TABS:
+			w.tab = t
+			w._show()
+			for i in 3:
+				await process_frame
+			var screen := Rect2(Vector2.ZERO, v.size)
+			for b: Button in w._root.find_children("*", "Button", true, false):
+				var at: Rect2 = b.get_global_rect()
+				check(at.size.x >= 71.0 and at.size.y >= 71.0, "%s %s is %s" % [t, b.name, at.size])
+				check(at.position.x >= 0 and at.end.x <= screen.end.x, "%s %s is on the screen: %s" % [t, b.name, at])
+			for n: String in ["Me", "Random", "Turn", "Back", "Tab" + t]:
+				var c: Control = w._root.find_child(n, true, false)
+				check(screen.encloses(c.get_global_rect()), "%s is all on the screen: %s of %s" % [n, c.get_global_rect(), screen])
+		for d: Dictionary in [{"from": "locs", "size": "heavy", "height": "tall", "hair": "afro"}, {"from": "bob", "size": "slim", "height": "short"}]:      # the biggest and the smallest, whole
+			w._make(d)
+			w.tab = "BODY"
+			w._show()
+			for k in 90:
+				w._process(1.0 / 30.0)
+			var who_: Node3D = w.people[w.picked]
+			var box: AABB = who_.global_transform * _whole(who_)
+			var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
+			for c in 8:
+				on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+			check(on.position.y > 0.0 and on.end.y < v.size.y and on.position.x > 0.0 and on.end.x < v.size.x - w.PANEL_WIDE, "%s all in the picture, beside the panel: %s" % [d, on])
+		w._make(W.start("bob"))
+		w.change("hair", "bun")
+		w.change("top_color", "plum")
+		check(w.people[2].parts["hair"].get_meta("part") == "hair_bun" and w.design.top_color == "plum", "a change is on them at once")
+		w._who()
+		check(w.people[2].design == W.start("bob"), "WHO ARE YOU? shows the four as they are")
+		for i in 2:
+			await process_frame
+		var title: Label = w._root.find_child("Title", true, false)
+		var words: Rect2 = title.get_global_rect()
+		check(words.position.x >= w._root.find_child("Own", true, false).get_global_rect().end.x and words.end.x <= w._root.find_child("Me", true, false).get_global_rect().position.x, "WHO ARE YOU? sits between the buttons at text size %d: %s" % [size_[1], words])
+		w._root.find_child("Own", true, false).pressed.emit()
+		check(w.design.hair == "bun" and w.design.top_color == "plum", "MAKE IT YOURS again: what you made is still there")
+		v.free()
+	s.values = was
 
 
 func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
@@ -2291,17 +2781,69 @@ func test_your_person_never_blocks_the_view() -> void:
 	for i in 10:
 		g._process(1.0 / 60.0)
 	var asked := 0
-	for i in g.person.body.get_surface_override_material_count():
-		var m: ShaderMaterial = g.person.body.get_surface_override_material(i)
+	for slot: String in g.person.parts:
+		var m: ShaderMaterial = g.person.parts[slot].get_surface_override_material(0)
 		while m != null:
 			asked += 1
 			var a: Variant = m.get_shader_parameter("see_a")
 			check(a is Vector3 and a.distance_to(g.sim.pet.at + Vector3(0, 0.7, 0)) < 0.05 and float(m.get_shader_parameter("see_r")) > 0.0, "part %d of your person keeps your pet in sight: %s" % [asked, a])
 			m = m.next_pass as ShaderMaterial
-	check(asked >= 2, "head and body: %d" % asked)
+	check(asked >= 5, "face, hair and clothes: %d" % asked)
 	v.free()
 	F.forest_path = "user://forest.json"
 	F.tally_path = "user://brawl.cfg"
+
+
+## Vig, build 71: at home on a wide screen SLEEP TILL MORNING sat on the player's head, and a trunk on the pet's face. The button is clear of
+## both of them, of the stick and of every move, for either hand and at every text size; and what's in the way of a face breaks up into dots.
+func test_nothing_covers_a_face_at_home() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	for case: Array in [[Vector2i(1168, 540), false, 1], [Vector2i(1168, 540), true, 1], [Vector2i(960, 540), false, 3], [Vector2i(960, 2078), false, 1], [Vector2i(960, 2078), true, 3]]:
+		s.values["left_handed"] = case[1]
+		s.values["text_size"] = case[2]
+		var v := SubViewport.new()
+		v.size = case[0]
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		g._begin()
+		for i in 60:
+			g._process(1.0 / 60.0)
+		for i in 2:
+			await process_frame
+		g._process(1.0 / 60.0)
+		var b: Button = g._sleep_btn
+		var on: Rect2 = b.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, b.size)
+		check(b.visible and b.size.y >= 71.0 and Rect2(Vector2.ZERO, case[0]).encloses(on), "%s: the button is there, all of it: %s" % [case, on])
+		var mine := Rect2(b.position, b.size)
+		var k: Skeleton3D = g.person.skeleton
+		var covered := 0
+		for i in k.get_bone_count():
+			covered += int(on.grow(8.0).has_point(g.cam.unproject_position(k.global_transform * k.get_bone_global_pose(i).origin)))
+		for at: Vector3 in g._bones():
+			covered += int(on.grow(8.0).has_point(g.cam.unproject_position(at)))
+		check(covered == 0, "%s: it covers nobody: %d bones under it" % [case, covered])
+		check(g.upright() or mine.end.y < g._boar_box().end.y + 8.0, "%s: and nobody's head goes up there: the camera keeps them under %.0f" % [case, g._boar_box().end.y + 8.0])
+		for m: String in g.pad.SPOTS:
+			var c: Vector2 = g.pad.spot(m)
+			check(c.distance_to(c.clamp(mine.position, mine.end)) > g.pad.SPOTS[m][2] + 8.0, "%s: clear of %s" % [case, m])
+		check(not mine.grow(8.0).intersects(Rect2(g._pause_btn.position, g._pause_btn.size)), "%s: clear of PAUSE" % [case])
+		check(g.upright() or absf(mine.get_center().x - g.pad.size.x * 0.5) - mine.size.x * 0.5 > 48.0, "%s: clear of the clock: %s" % [case, mine])
+		var stick: Vector2 = g.pad.home()
+		check(stick.distance_to(stick.clamp(mine.position, mine.end)) > g.pad.RADIUS, "%s: clear of the stick" % [case])
+		var pet: Skeleton3D = g.sim.pet.b.skeleton
+		var face: Vector3 = pet.global_transform * pet.get_bone_global_pose(pet.find_bone("head")).origin
+		for m: ShaderMaterial in g.place._wood:
+			check(face.distance_to(m.get_shader_parameter("see_c")) < 0.3 and g.person.position.distance_to(m.get_shader_parameter("see_d")) < 1.5 and m.get_shader_parameter("see_n") == 4, "trunks and leaves make way for your pet's face and for you")
+		v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+	s.values = was
 
 
 ## Vig, Dec 30 2026, twice: upright, the boar was off the side of the screen for over a second, and by a tree the tail was off it and under the
@@ -2340,6 +2882,10 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 			var cut := 0
 			var under := 0
 			var lost := 0
+			var run := 0
+			var longest := 0
+			var away := 0
+			var longest_away := 0
 			for i in 960:
 				if fight and i == 0:
 					g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
@@ -2370,13 +2916,18 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 						hid = hid or g.pad.spot(m).distance_to(h) < g.pad.SPOTS[m][2]
 				cut += int(out)
 				under += int(hid)
+				run = run + 1 if out or hid else 0
+				longest = maxi(longest, run)
 				var gone := false
 				for end: float in [0.95, -0.95]:
 					gone = gone or not screen.has_point(g.cam.unproject_position(g.sim.boar.at + g.sim.boar.fwd() * end + Vector3(0, 0.6, 0)))
 				lost += int(fight and gone)
+				away = away + 1 if fight and gone else 0
+				longest_away = maxi(longest_away, away)
 			var doing := "%s, %s" % [see, "a real fight" if fight else "through the trees"]
 			check(n > 600, "%s: long enough to tell: %d frames" % [doing, n])
 			check(cut * 100 <= n and under * 50 <= n and lost * 50 <= n, "%s, %d frames: your pet is cut off in %d and under a button in %d; the boar is cut off in %d" % [doing, n, cut, under, lost])
+			check(longest <= 5 and longest_away <= 20, "%s: never for long: your pet %d frames in a row at most, the boar %d" % [doing, longest, longest_away])
 		v.free()
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))

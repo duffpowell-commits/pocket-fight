@@ -19,6 +19,7 @@ var _tries := 0                  # tries since this result first failed to save
 var _in_tally := -1              # how many of the Forest's fights the tally has, as far as we know
 var place: Place
 var person: Person
+var _side := 1.0                         # which side of the pet they walk on
 var life: Life
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
@@ -170,18 +171,49 @@ func _process(dt: float) -> void:
 		var spot: Vector3 = (p.at + sim.boar.at) * 0.5 + (off.normalized() if off.length() > 0.1 else Vector3.RIGHT) * 5.2
 		person.follow(spot, sim.boar.at, 0.4, 4.2, dt)
 	else:
-		person.follow(p.at - p.fwd() * 0.4 + Vector3(cos(p.face), 0, -sin(p.face)) * 1.1, p.at + p.fwd() * 4.0, 0.7, 6.4, dt)
+		var side := Vector3(cos(p.face), 0, -sin(p.face))
+		var far: float = side.dot(cam.global_position - p.at) / maxf(cam.global_position.distance_to(p.at), 0.1)      # is that side of the pet the near one?
+		if far * _side > 0.35:                          # the other one then: between your pet and the picture is where nobody sees them
+			_side = -_side
+		person.follow(p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
 	person.position = Map.push_out(person.position, 0.25)
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
 	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest * 0.7 - p.fwd() * _behind * 0.7      # walking, the tail
-	place.open_to(p.at + chest, foe)
+	place.open_to(p.at + chest, foe, _face(), person.position + Vector3(0, 1.2, 0))
 	person.open_to(p.at + chest, foe if sim.fighting() else p.at + chest)      # beside the tail is where they belong
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot
 		_sfx("step_water" if Map.wet(person.position) else "step_grass", 1.0, -20.0)
 	_sleep_btn.visible = sim.can_sleep() and _sheet == null
+	if _sleep_btn.visible:
+		_sleep_here()
+
+
+## SLEEP TILL MORNING covers nobody (Vig, Dec 30 2026: on a wide screen it sat on the player's head). There it's beside PAUSE, above where the
+## camera lets anybody's head go. Upright there's room under the clock.
+func _sleep_here() -> void:
+	var wide := maxf(340.0, _sleep_btn.get_combined_minimum_size().x)
+	var at := Vector2((pad.size.x - wide) * 0.5, 96.0)
+	if not upright():
+		wide = clampf(pad.size.x * 0.5 - 222.0, _sleep_btn.get_combined_minimum_size().x, 340.0)      # between the clock and PAUSE
+		at = Vector2(162.0 if pad.left else pad.size.x - 162.0 - wide, _pause_btn.offset_top)
+	_sleep_btn.position = at
+	_sleep_btn.size = Vector2(wide, 72.0)
+
+
+var _head_bone := -2
+
+
+## Where your pet's face is, whatever it's doing.
+func _face() -> Vector3:
+	var k: Skeleton3D = sim.pet.b.skeleton
+	if _head_bone == -2 or _head_bone >= k.get_bone_count():
+		_head_bone = k.find_bone("head")
+	if _head_bone < 0:
+		return sim.pet.at + sim.pet.fwd() * _ahead * 0.7 + Vector3(0, 0.9, 0)
+	return k.global_transform * k.get_bone_global_pose(_head_bone).origin + sim.pet.fwd() * 0.12
 
 
 func _camera(k: float, dt: float) -> void:
@@ -211,7 +243,7 @@ func _camera(k: float, dt: float) -> void:
 	var stay := 1.0 if upright() or _behind > 1.4 else m           # a small picture or a long pet: no room to come in
 	var free := _free(_focus, out, _dist, stay)
 	_room = lerpf(_room, free, 1.0 - exp(-(14.0 if free < _room else 3.0) * dt)) if dt < 1.0 else free
-	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m) if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, absf(m * 2.0 - 1.0), "person" if m < 0.5 else "boar") if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
 	_focus += hold[1]
 	if hold[0] > _room:
 		_dist = maxf(_dist, hold[0])
@@ -220,6 +252,14 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+
+
+## Your person from the hips to the head: walking, the picture is of the two of you.
+func _others(who: String) -> PackedVector3Array:
+	if who == "boar":
+		return super(who)
+	var tall: float = person.skeleton.scale.y * 1.6
+	return PackedVector3Array([person.position + Vector3(0, 0.5, 0), person.position + Vector3(0, tall, 0)])
 
 
 ## Walking, a trunk behind the camera brings it in. In a fight it stays where both animals fit: what's in the way there breaks up into dots, and
@@ -246,12 +286,7 @@ func _clear(from: Vector3, out: Vector3, want: float) -> float:
 func _build_hud() -> void:
 	super()
 	_sleep_btn = UI.button("SLEEP TILL MORNING", _sleep)
-	_sleep_btn.anchor_left = 0.5
-	_sleep_btn.anchor_right = 0.5
-	_sleep_btn.offset_left = -170
-	_sleep_btn.offset_right = 170
-	_sleep_btn.offset_top = 96
-	_sleep_btn.offset_bottom = 168
+	_sleep_btn.add_theme_font_size_override("font_size", mini(UI.font_size(22), 26))
 	_sleep_btn.visible = false
 	_hud.add_child(_sleep_btn)
 

@@ -1,14 +1,26 @@
 extends Node3D
-## Your person: one of four, picked by the player (Duff, Dec 24 2026: "hold on to all three", and "Yes, build from her" about the first).
-## Sculpted by docs/people on the art branch, in the locked look. Walks beside the pet, and stands back from its fights.
-## Every joint is moved by code, so any of them can wear any walk.
+## Your person, as the player made them (scripts/people/wardrobe.gd), or one of the four they can start from. The four are locked: "Yes, that's it"
+## (Duff, Dec 30 2026). Put together from parts made on the art branch (docs/people/source/wardrobe.py), which all fit each other. Walks beside
+## the pet, and stands back from its fights. Every joint is moved by code, so anybody can wear any walk.
 
 const Look = preload("res://scripts/look.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
-const PetData = preload("res://scripts/pet_data.gd")
+const Wardrobe = preload("res://scripts/people/wardrobe.gd")
+const Part = preload("res://scripts/people/person_part.gd")
+const Bones = preload("res://scripts/people/people_bones.gd")
 const COAT := preload("res://shaders/person.gdshader")
-const WHO := ["ponytail", "locs", "bob", "waves"]
-const HANG := 0.34               # they were sculpted with their arms a little out: this lets them hang
+const FACE := preload("res://shaders/person_face.gdshader")
+const WHO := Wardrobe.FROM
+const PARTS := "res://assets/people/parts/"
+## What a bigger body changes about how somebody stands. hang: they were sculpted with their arms a little out, and this lets them hang, short of the
+## hips; out, front, up: where a hand finds the side or the front of the body; feet: how much wider they stand. Metres and radians.
+const BODY := {
+	"slim": {"hang": 0.34, "out": 0.0, "front": 0.0, "up": 0.0, "feet": 0.0},
+	"average": {"hang": 0.28, "out": 0.026, "front": 0.032, "up": 0.015, "feet": 0.006},
+	"curvy": {"hang": 0.23, "out": 0.046, "front": 0.022, "up": 0.015, "feet": 0.006},
+	"broad": {"hang": 0.33, "out": 0.018, "front": 0.018, "up": 0.0, "feet": 0.018},
+	"heavy": {"hang": 0.10, "out": 0.074, "front": 0.080, "up": 0.090, "feet": 0.026},
+}
 ## How each of them stands when there's nowhere to go (Duff's coordinator, Dec 30 2026: "a pose of their own each"). `on` is the leg that carries
 ## the weight, L or R. Feet: out to the side, ahead, and how far the toes turn out. Hands: nothing (it hangs), or where the wrist goes, from the hips:
 ## out to its side, up, ahead; then which way the elbow points, and how the hand is turned.
@@ -23,15 +35,17 @@ const STANCE := {
 		"handL": [Vector3(0.130, -0.028, 0.026), Vector3(0.9, 0.0, -0.8), Vector3(0.0, 0.0, 0.2)]},
 }
 
-var style := ""
+var style := ""                  # one of the four, or "" for the player's own
+var design := {}                 # what they're wearing now
 var face := 0.0
 var speed := 0.0
-var detail := 2
+var detail := -1                 # -1 = whatever this phone was given
 var look: Variant = null         # a point in the world to look at, or null
 var skeleton: Skeleton3D
-var body: MeshInstance3D
+var parts := {}                  # slot -> MeshInstance3D: face hair ears earrings glasses base top pants shoes
 var _ix := {}
 var _t := 0.0
+var _rests := -1.0                # how much of its standing pose it's in; under 0 = not posed yet
 var _phase := 0.0
 var _head := Vector2.ZERO
 var _sway := Vector2.ZERO
@@ -39,69 +53,143 @@ var _was := Vector3.INF
 var _tilt := 0.0
 
 
-## The one the player picked.
-static func picked() -> String:
-	var s := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Settings")
-	var who: String = s.get_value("person") if s != null else WHO[0]
-	return who if who in WHO else WHO[0]
-
-
 func _ready() -> void:
 	_t = randf() * 10.0
-	dress(style if style in WHO else picked())
+	dress(Wardrobe.start(style) if style in WHO else Wardrobe.mine())
 
 
-func dress(which: String) -> void:
-	style = which
-	if skeleton != null:
-		skeleton.free()
-	_ix.clear()
-	var folder := "res://assets/people/" + which
-	var d: PetData = load(folder + "/pet.res")
-	skeleton = Skeleton3D.new()
-	add_child(skeleton)
-	for i in d.bone_names.size():
-		skeleton.add_bone(d.bone_names[i])
-		_ix[d.bone_names[i]] = i
-	for i in d.bone_names.size():
-		var p := d.bone_parents[i]
-		var at: Vector3 = d.bone_pos[i] - (d.bone_pos[p] if p >= 0 else Vector3.ZERO)
-		if p >= 0:
-			skeleton.set_bone_parent(i, p)
-		skeleton.set_bone_rest(i, Transform3D(Basis(), at))
-		skeleton.set_bone_pose_position(i, at)
-	body = MeshInstance3D.new()
-	body.mesh = Look.with_rest(d.mesh)
-	body.skin = skeleton.create_skin_from_rest_transforms()
-	skeleton.add_child(body)
-	body.skeleton = NodePath("..")
-	body.extra_cull_margin = 0.5
-	set_detail(Pet.detail_for_tier())
+## Put this person together. Changing only a color or one part leaves the rest as it is, so it's quick enough to do on a tap.
+func dress(d: Dictionary) -> void:
+	d = Wardrobe.clean(d)
+	var build := WHO.find(d.from)
+	var head := WHO.find(d.face)
+	var size: int = Wardrobe.SIZES.keys().find(d.size)
+	var b: Bones = load(PARTS + "bones.res")
+	if skeleton == null or design.is_empty() or design.from != d.from or design.hair != d.hair or design.size != d.size:
+		if skeleton != null:
+			_undress()
+			skeleton.free()
+		parts.clear()
+		_ix.clear()
+		skeleton = Skeleton3D.new()
+		add_child(skeleton)
+		for i in b.names.size():
+			skeleton.add_bone(b.names[i])
+			_ix[b.names[i]] = i
+		for i in b.names.size():
+			var p := b.parents[i]
+			var at := _joint(b, build, size, i) - (_joint(b, build, size, p) if p >= 0 else Vector3.ZERO)
+			if p >= 0:
+				skeleton.set_bone_parent(i, p)
+			skeleton.set_bone_rest(i, Transform3D(Basis(), at))
+			skeleton.set_bone_pose_position(i, at)
+	var tall: float = Wardrobe.HOW_TALL[d.height]
+	skeleton.scale = Vector3.ONE * b.scale[build] * tall
+	skeleton.set_bone_pose_scale(_ix["head"], Vector3.ONE * pow(tall, -0.45))       # a tall person's head isn't that much bigger
+	design = d
+	var bare: bool = not d.hair in Wardrobe.COVERS_EARS
+	_put_on("face", "head_" + d.face, 0, size)
+	_put_on("hair", "hair_" + d.hair, head)
+	_put_on("ears", "ears" if bare else "", head)
+	_put_on("earrings", d.earrings if bare and d.earrings != "none" else "", head)
+	_put_on("glasses", "glasses_" + d.glasses if d.glasses != "none" else "", head)
+	_put_on("base", "base", build, size)
+	_put_on("top", "top_" + d.top, build, size)
+	_put_on("pants", "pants_" + d.pants, build, size)
+	_put_on("shoes", "shoes_" + d.shoes, build, size)
+	for slot: String in parts:
+		_color(slot)
+	set_detail(detail if detail >= 0 else Pet.detail_for_tier())
 	pose(0.0)
 
 
-## 0 LOW, 1 MEDIUM, 2 FULL, like the animals. Their own shader: the same two tones, dots and pen, but smooth and clean.
+static func _joint(b: Bones, build: int, size: int, i: int) -> Vector3:
+	return b.at[build][i] + (b.sizes[size - 1][i] if size > 0 else Vector3.ZERO)
+
+
+func _put_on(slot: String, part: String, fit: int, size := 0) -> void:
+	var m: MeshInstance3D = parts.get(slot)
+	var is_ := "%s:%d:%d" % [part, fit, size]
+	if m != null and m.get_meta("is") == is_:
+		return
+	if m != null:
+		m.set_surface_override_material(0, null)
+		m.free()
+		parts.erase(slot)
+	if part == "":
+		return
+	var p: Part = load(PARTS + part + ".res")
+	m = MeshInstance3D.new()
+	m.name = slot
+	m.set_meta("is", is_)
+	m.set_meta("part", part)
+	m.mesh = p.cut(fit, size)
+	m.skin = skeleton.create_skin_from_rest_transforms()
+	skeleton.add_child(m)
+	m.skeleton = NodePath("..")
+	m.extra_cull_margin = 0.5
+	var coat := ShaderMaterial.new()
+	coat.shader = FACE if slot == "face" else COAT
+	if slot == "hair":
+		coat.set_shader_parameter("marks_tex", load(PARTS + "hair.png"))
+	elif slot in ["base", "top", "pants", "shoes"]:
+		coat.set_shader_parameter("marks_tex", load(PARTS + part + ".png"))
+	coat.set_shader_parameter("dots", 1.0 if slot in ["base", "top", "pants", "shoes"] else 0.0)
+	m.set_surface_override_material(0, coat)
+	parts[slot] = m
+
+
+func _color(slot: String) -> void:
+	var m: ShaderMaterial = (parts[slot] as MeshInstance3D).get_surface_override_material(0)
+	var part: String = (parts[slot] as MeshInstance3D).get_meta("part")
+	var d := design
+	var skin: Array = Wardrobe.SKIN[d.skin]
+	var hair: Array = Wardrobe.HAIR_COLOR[d.hair_color]
+	if slot == "face":
+		for t: String in ["a", "b"]:
+			m.set_shader_parameter("eyes_" + t, load("%seyes_%s_%s.png" % [PARTS, d.eyes, t]))
+		m.set_shader_parameter("mouth_tex", load("%smouth_%s.png" % [PARTS, d.face]))
+		m.set_shader_parameter("marks_tex", load(PARTS + "marks.png"))
+		m.set_shader_parameter("stubble_tex", load(PARTS + "stubble.png"))
+		var eye: Array = Wardrobe.EYE_COLOR[d.eye_color]
+		for c: Array in [["skin", skin[0]], ["shade", skin[1]], ["lip", skin[2]], ["hair", hair[0]], ["brow", hair[2]], ["iris", eye[0]], ["iris2", eye[1]]]:
+			m.set_shader_parameter(c[0], _rgb(Color(c[1])))
+		m.set_shader_parameter("freckles", float(d.freckles))
+		m.set_shader_parameter("stubble", float(d.stubble))
+		m.set_shader_parameter("line_", (load(PARTS + "bones.res") as Bones).hairlines[d.hair])
+		return
+	var cols := PackedVector3Array()
+	if slot == "hair":
+		cols = PackedVector3Array([_rgb(Color(hair[0])), _rgb(Color(hair[1])), _rgb(Color(Wardrobe.PLAIN.gold))])
+	else:
+		for n: String in (load(PARTS + part + ".res") as Part).cols:
+			cols.append(_rgb(Wardrobe.color(d, part, n)))
+	cols.resize(12)
+	m.set_shader_parameter("cols", cols)
+
+
+static func _rgb(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## 0 LOW, 1 MEDIUM, 2 FULL, like the animals.
 func set_detail(n: int) -> void:
 	detail = n
-	for i in body.mesh.get_surface_count():
-		var head: bool = body.mesh.surface_get_name(i) == "head"
-		var m := ShaderMaterial.new()
-		m.shader = COAT
-		m.set_shader_parameter("color_tex", load("res://assets/people/%s/pet_%d_color.png" % [style, int(head)]))
-		m.set_shader_parameter("detail", n)
-		m.set_shader_parameter("dots", 0.0 if head else 1.0)
-		m.set_shader_parameter("cast", 0.0)
+	for slot: String in parts:
+		var m: ShaderMaterial = (parts[slot] as MeshInstance3D).get_surface_override_material(0)
+		if slot != "face":
+			m.set_shader_parameter("detail", n)
+		m.next_pass = null
 		if n > 0:
 			m.next_pass = Look.line(0.0040)
 			(m.next_pass as ShaderMaterial).set_shader_parameter("by_color", true)     # thin round the eyes, nose and mouth
-		body.set_surface_override_material(i, m)
 
 
 ## In the Forest they walk where your pet goes, and sometimes that's between it and you: they break up into dots like a tree does, so you always
 ## see what it's doing. `a` and `b` are the places to keep in sight.
 func open_to(a: Vector3, b: Vector3) -> void:
-	for i in body.get_surface_override_material_count():
-		var m := body.get_surface_override_material(i) as ShaderMaterial
+	for slot: String in parts:
+		var m := (parts[slot] as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
 		while m != null:
 			m.set_shader_parameter("see_a", a)
 			m.set_shader_parameter("see_b", b)
@@ -114,9 +202,14 @@ func open_to(a: Vector3, b: Vector3) -> void:
 
 ## Take the coat off before the body goes: the renderer still asks the body about its materials while it's freed.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(body):
-		for i in body.get_surface_override_material_count():
-			body.set_surface_override_material(i, null)
+	if what == NOTIFICATION_PREDELETE:
+		_undress()
+
+
+func _undress() -> void:
+	for m: Variant in parts.values():
+		if is_instance_valid(m):
+			(m as MeshInstance3D).set_surface_override_material(0, null)
 
 
 ## Walk toward `to`, not closer than `gap`, at the pet's pace or a bit faster when it's behind.
@@ -142,6 +235,7 @@ func pose(dt: float) -> void:
 	_tilt = 0.0
 	var run := clampf((speed - 2.0) / 2.5, 0.0, 1.0)
 	_phase = fposmod(_phase + speed * dt / lerpf(1.35, 2.5, run), 1.0)
+	dt = absf(dt)                    # stepping back plays the walk backwards; everything that eases still goes forward
 	var k := clampf(speed / 1.2, 0.0, 1.0)
 	var w := _phase * TAU
 	var breath := sin(_t * 1.7)
@@ -162,10 +256,12 @@ func pose(dt: float) -> void:
 		_turn("leg%s1" % side[0], Vector3(-knee, 0, 0))
 		_turn("leg%s2" % side[0], Vector3(clampf(knee - swing - 0.10 * k, -0.5, 0.6) * 0.75 * k - maxf(0.0, -sin(p)) * maxf(0.0, -cos(p)) * 0.5 * k, 0, 0))
 		# arms go against the legs, and bend as it speeds up
-		_turn("arm%s0" % side[0], Vector3(-sin(p) * lerpf(0.42, 0.75, run) * k + breath * 0.012, 0, out * (HANG - 0.05 * run + breath * 0.008)))
+		_turn("arm%s0" % side[0], Vector3(-sin(p) * lerpf(0.42, 0.75, run) * k + breath * 0.012, 0, out * (BODY[design.size].hang - 0.05 * run + breath * 0.008)))
 		_turn("arm%s1" % side[0], Vector3(0.14 + 0.22 * k + 1.15 * run - sin(p) * 0.16 * k, 0, out * 0.06))
 		_turn("arm%s2" % side[0], Vector3(0.05, 0, out * 0.05))
-	_stand(1.0 - smoothstep(0.0, 0.35, speed), breath)
+	var rests := 1.0 - smoothstep(0.0, 0.35, speed)
+	_rests = rests if _rests < 0.0 else move_toward(_rests, rests, dt * 6.0)      # a sixth of a second out of a stance, so a hand never jumps
+	_stand(_rests, breath)
 	_look_at_it(dt, run, w, k)
 	_swing_hair(dt)
 
@@ -175,9 +271,10 @@ func pose(dt: float) -> void:
 func _stand(much: float, breath: float) -> void:
 	if much <= 0.001:
 		return
-	var s: Dictionary = STANCE[style]
+	var s: Dictionary = STANCE[design.from]
 	var w := -1.0 if s.on == "L" else 1.0            # their left is -x
 	var tall := skeleton.get_bone_global_rest(_ix["head"]).origin.y / 1.47
+	var body: Dictionary = BODY[design.size]
 	_mix("hips", Vector3(-0.02, s.turn, w * s.roll), much)
 	_put("hips", skeleton.get_bone_pose_position(_ix["hips"]).lerp(skeleton.get_bone_rest(_ix["hips"]).origin + Vector3(w * s.hip, -0.016 + breath * 0.0012, 0), much) - skeleton.get_bone_rest(_ix["hips"]).origin)
 	_mix("spine", Vector3(0.02, -s.turn * 0.5, -w * s.roll * 1.15), much)
@@ -186,11 +283,12 @@ func _stand(much: float, breath: float) -> void:
 	var hips := skeleton.get_bone_global_pose(_ix["hips"])
 	for side: Array in [["L", -1.0], ["R", 1.0]]:
 		var f: Array = s[side[0]]
-		var ankle := Vector3(side[1] * f[0] * tall, skeleton.get_bone_global_rest(_ix["leg%s2" % side[0]]).origin.y, -f[1] * tall)
+		var ankle := Vector3(side[1] * (f[0] * tall + body.feet), skeleton.get_bone_global_rest(_ix["leg%s2" % side[0]]).origin.y, -f[1] * tall)
 		_reach("leg%s" % side[0], ankle, Vector3(side[1] * f[2], 0, -1), Basis(Vector3.UP, -side[1] * f[2]), much)
 		var h: Variant = s.get("hand" + side[0])
 		if h != null:
 			var at: Vector3 = h[0]
+			at += Vector3(body.out, 0, 0) if at.x > 0.1 else Vector3(0, body.up, body.front)       # on the side, or in front
 			var pole: Vector3 = h[1]
 			var turned: Vector3 = h[2]
 			_reach("arm%s" % side[0], hips * (Vector3(side[1] * at.x, at.y, -at.z) * tall), hips.basis * Vector3(side[1] * pole.x, pole.y, -pole.z), null, much)

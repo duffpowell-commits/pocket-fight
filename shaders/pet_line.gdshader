@@ -11,6 +11,7 @@ uniform bool near_too = false;     // and it goes when it is right up to the cam
 uniform bool by_color = false;      // a person: the skin says where no line goes (vertex color alpha), round the eyes and beside the nose
 #include "res://shaders/see_through.gdshaderinc"
 varying vec3 world;
+varying flat vec2 before;
 varying vec3 at;
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) { vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -20,5 +21,6 @@ void vertex() {
 	float w = 1.0 + low * (under * 2.0 - 0.7) + rough * (n3(at * 14.0) * 2.0 - 1.0);
 	VERTEX += NORMAL * (by_color ? COLOR.a : 1.0) * width * max(w, 0.15) * mix(1.0, d * 0.35, 0.8);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	before = before_them(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
 }
-void fragment() { if (in_the_way(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) || (near_too && too_close(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy))) discard; if (grain > 0.0 && n3(at * 120.0) < grain) discard; ALBEDO = ink; }
+void fragment() { if (in_the_way(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, before) || (near_too && too_close(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy))) discard; if (grain > 0.0 && n3(at * 120.0) < grain) discard; ALBEDO = ink; }
