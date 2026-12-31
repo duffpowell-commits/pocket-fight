@@ -1,33 +1,26 @@
 extends Node3D
-## Who else lives in the Forest: an otter in the stream, a bat over the trees at night, and Old Moss, asleep under a rotted treehouse.
-## They're there to be watched. Nobody fights them yet. forest.gd calls live() once a frame; what's far away or asleep isn't drawn.
+## Who else lives in the Forest: an otter in the stream and a bat over the trees at night. They're there to be watched. Nobody fights them yet.
+## And the rotted treehouse, with the rope ladder Old Moss keeps pushing back up (forest_sim.gd moves him) and what's cut into its post.
+## forest.gd calls live() once a frame; what's far away or asleep isn't drawn.
 
 const Pet = preload("res://scripts/pet_3d.gd")
 const Look = preload("res://scripts/look.gd")
 const Map = preload("res://scripts/forest_map.gd")
 const FAR := 24.0                            # further than this from the camera, the otter and the bat aren't drawn
-const LIES := {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.25, 0.10), "head": Vector3(-0.10, 0, 0.08), "flat": 0.7, "tail": -0.6, "front": Vector3(0, 0.02, -0.16), "hind": Vector3(0, 0.02, 0.10)}
-const STANDS := {"body": Vector3(0, 0.02, 0.04), "neck": Vector3(0.12, 0, 0), "head": Vector3(0.05, 0, 0), "flat": -0.1}
 const FLIES := {"front": Vector3(0, 0.20, 0.14), "hind": Vector3(0, 0.22, 0.16), "neck": Vector3(0.25, 0, 0), "pitch": 0.10, "tail": -0.5}
 const SWIMS := {"neck": Vector3(0.42, 0, 0), "head": Vector3(-0.10, 0, 0), "tail": 0.4}
 
-signal woke                                   # Old Moss has seen you
-
 var otter: Pet
 var bat: Pet
-var moss: Pet
 var _t := 0.0
 var _swim := 1.0                              # which way the otter is going
 var _wait := 3.0
-var _awake := 0.0                             # how long Old Moss has had an eye on you
-var _up := false
+var _rungs: Array[MeshInstance3D] = []        # the rope ladder, top rung first
+var _ropes: Array[MeshInstance3D] = []
+var _down := -1.0                             # how far down it hangs now, 0..1
 
 
 func _ready() -> void:
-	moss = _add("old_moss", 1.35)
-	moss.position = Map.MOSS
-	moss.rotation.y = PI * 0.80
-	_pose_to(moss, LIES, 1.0)
 	otter = _add("otter", 0.80)
 	otter.position = Vector3(-6.0, 0, Map.stream(-6.0))
 	bat = _add("bat", 0.72)
@@ -47,7 +40,7 @@ func _add(which: String, size: float) -> Pet:
 
 
 func set_detail(n: int) -> void:
-	for p: Pet in [otter, bat, moss]:
+	for p: Pet in [otter, bat]:
 		if p.detail != n:
 			p.set_detail(n)
 
@@ -55,34 +48,15 @@ func set_detail(n: int) -> void:
 ## `pet` is where the player's animal is, `eye` the camera.
 func live(dt: float, pet: Vector3, eye: Vector3, night: bool, hour: float) -> void:
 	_t += dt
-	_moss(dt, pet)
 	_otter(dt, pet)
 	otter.visible = otter.position.distance_to(eye) < FAR
 	_bat(dt, night, hour)
 	bat.visible = night and bat.position.distance_to(eye) < FAR
 
 
-## Asleep until you come close. Then he gets up and watches you, and lies down again when you've gone.
-func _moss(dt: float, pet: Vector3) -> void:
-	var d := pet.distance_to(moss.position)
-	var up := d < (7.5 if _up else 5.5)
-	if up and not _up:
-		woke.emit()
-	_up = up
-	_awake = move_toward(_awake, 1.0 if up else 0.0, dt * (0.9 if up else 0.4))
-	_pose_to(moss, STANDS if up else LIES, 1.0 - exp(-(2.6 if up else 1.4) * dt))
-	moss.look = pet + Vector3(0, 0.5, 0) if up else null
-	if up:                                       # a slow turn, never his back to you
-		var to := pet - moss.position
-		var a := wrapf(atan2(-to.x, -to.z) - moss.rotation.y, -PI, PI)
-		var turn := clampf(a, -1.0, 1.0) * 0.7 * _awake
-		moss.rotation.y += turn * dt
-		moss._turn = lerpf(moss._turn, turn, 0.1)
-		moss._pace = move_toward(moss._pace, 0.45 if absf(a) > 0.25 else 0.0, dt * 1.5)
-		moss._phase = fposmod(moss._phase + moss._pace * dt * 0.8, 1.0)
-	else:
-		moss._pace = move_toward(moss._pace, 0.0, dt)
-	_step(moss, dt)
+## How far off each of them is, for the narrator.
+func near(p: Vector3) -> Dictionary:
+	return {"otter": otter.position.distance_to(p), "bat": (bat.position * Vector3(1, 0, 1)).distance_to(p) if bat.visible else INF}
 
 
 ## Up and down the stream with its chin up. It keeps clear of you, and stops to look when you're not too near.
@@ -145,7 +119,7 @@ func _pose_to(p: Pet, to: Dictionary, k: float) -> void:
 func _treehouse() -> void:
 	var h := Node3D.new()
 	h.name = "Treehouse"
-	h.position = Map.MOSS + Vector3(1.7, 0, 2.3)
+	h.position = Map.TREE
 	add_child(h)
 	var trunk := CylinderMesh.new()
 	trunk.top_radius = 0.42
@@ -166,10 +140,6 @@ func _treehouse() -> void:
 	for i in 4:                                  # what's left of a wall
 		_put(h, _board(1.5 - 0.22 * i, 0.10, 0.26), Vector3(-0.35 - 0.10 * i, 3.0 + 0.29 * i, -0.98), "7d5c40", Vector3(0, 0, 0.05 * (i % 2)))
 	_put(h, _board(1.9, 1.5), Vector3(-0.2, 4.25, 0.1), "6f7a3a", Vector3(0.10, 0, 0.38))                     # half a roof, gone green
-	for i in 6:                                  # a ladder with a rung hanging
-		_put(h, _board(0.52, 0.07, 0.06), Vector3(-0.72, 0.42 + 0.42 * i, 1.12 - 0.045 * i), "8d6a48", Vector3(0, 0, 0.7 * float(i == 3)))
-	for side: float in [-0.24, 0.24]:
-		_put(h, _board(0.07, 0.07, 2.8), Vector3(-0.72 + side, 1.4, 1.02), "7d5c40", Vector3(-0.10, 0, 0))
 	for i in 9:                                  # moss on the edges
 		var s := SphereMesh.new()
 		s.radius = 0.16 + 0.05 * (i % 3)
@@ -183,7 +153,9 @@ func _treehouse() -> void:
 	ball.radial_segments = 10
 	ball.rings = 6
 	_put(h, ball, Vector3(-1.9, 0.12, 1.0), "c9572b", Vector3.ZERO)
+	_marks(h)
 	_join(h)
+	_rope(h)
 
 
 static func _board(w: float, d: float, tall := 0.07) -> BoxMesh:
@@ -212,3 +184,86 @@ func _join(on: Node3D) -> void:
 		m.material_override = Look.thing(Color(color), 0.008)
 		on.add_child(m)
 	_boards.clear()
+
+
+# ---------------------------------------------------------------- what's cut into the post
+
+## A child's height, birthday by birthday. And beside it a second row that starts lower and ends far higher. Nobody explains it (scope doc, section 6).
+const CHILD := [0.96, 1.03, 1.10, 1.16, 1.21]
+const OTHER := [0.34, 0.50, 0.74, 1.05, 1.43, 1.85, 2.27]
+const FACES := -1.95                          # which way round the trunk they are, radians from +z: toward whoever comes from home
+
+
+func _marks(h: Node3D) -> void:
+	var pale := "e9cf9a"
+	for high: float in CHILD:
+		_cut(h, -0.17, high, 0.17, 0.0, pale)
+	for high: float in OTHER:
+		_cut(h, 0.16, high, 0.22, 0.0, pale)
+	# Over the first row somebody small, as a child draws them. Over the second an ear, an ear and a nose.
+	_cut(h, -0.17, 1.47, 0.10, 0.0, pale)
+	_cut(h, -0.17, 1.37, 0.10, 0.0, pale)
+	_cut(h, -0.22, 1.42, 0.10, PI / 2, pale)
+	_cut(h, -0.12, 1.42, 0.10, PI / 2, pale)
+	_cut(h, 0.10, 2.52, 0.15, 1.05, pale)
+	_cut(h, 0.23, 2.52, 0.15, -1.05, pale)
+	_cut(h, 0.165, 2.42, 0.05, 0.0, pale)
+
+
+## One cut of the knife: this far round from the middle of the side they're on, this high, this long, tilted.
+func _cut(h: Node3D, along: float, high: float, long: float, tilt: float, color: String) -> void:
+	var r := lerpf(0.62, 0.42, high / 7.5) * 0.985
+	var a := FACES + along / r
+	_put(h, _board(long, 0.035, 0.030), Vector3(sin(a) * r, high, cos(a) * r), color, Vector3(0, a, tilt))
+
+
+# ---------------------------------------------------------------- the rope ladder
+
+const RUNGS := 7
+
+
+func _rope(h: Node3D) -> void:
+	var at := Node3D.new()
+	at.name = "Ladder"
+	at.position = Map.LADDER_WAY * 1.54 + Vector3(0, 2.80, 0)
+	h.add_child(at)
+	for i in RUNGS:
+		_rungs.append(_piece(at, _board(0.60, 0.065, 0.06), "a9825a"))
+		for side in 2:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.018
+			c.bottom_radius = 0.018
+			c.height = 1.0
+			c.radial_segments = 5
+			_ropes.append(_piece(at, c, "d8c08c"))
+	set_ladder(1.0)
+
+
+func _piece(on: Node3D, mesh: Mesh, color: String) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = Look.thing(Color(color), 0.006)
+	on.add_child(m)
+	return m
+
+
+## 1 = pushed up in a heap on the edge of the boards, 0 = hanging to the ground. The bottom rung goes first.
+func set_ladder(up: float) -> void:
+	var down := 1.0 - clampf(up, 0.0, 1.0)
+	if is_equal_approx(down, _down):
+		return
+	_down = down
+	var last := Vector3(0, 0.02, -0.10)
+	for i in RUNGS:
+		var heap := clampf(i + 1 - down * RUNGS, 0.0, 1.0)                 # 0 hanging in its place, 1 in the heap
+		var to := Vector3(sin(i * 2.4) * 0.05 * heap, lerpf(-0.36 * (i + 1), 0.03 + 0.05 * (i % 3), heap), lerpf(0.0, -0.20 - 0.05 * (i % 4), heap))
+		_rungs[i].position = to
+		_rungs[i].rotation = Vector3(0, sin(i * 1.7) * 0.25 * heap, 0.6 * float(i == 3) * (1.0 - heap) + sin(i * 3.1) * 0.12 * heap)
+		for side in 2:
+			var m := _ropes[i * 2 + side]
+			var x := Vector3(-0.26 if side == 0 else 0.26, 0, 0)
+			var way := to - last
+			m.visible = way.length() > 0.02
+			if m.visible:
+				m.transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())).scaled(Vector3(1, way.length(), 1)), last + way * 0.5 + x)
+		last = to

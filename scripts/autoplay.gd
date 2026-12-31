@@ -1044,6 +1044,35 @@ func _head_behind(g: Node, tree: int, face: float, along: float) -> float:
 	return 100.0 * hidden / all if all > 100 else 100.0
 
 
+## Watch him from the tall grass, then walk out of it, straight up to him.
+func _old_moss(g: Node, go: Callable) -> void:
+	g.sim.pet.at = Vector3(14.9, 0, -6.0)
+	g.sim.pet.face = -0.65
+	g._yaw = -0.45
+	g._settle()
+	g.sim.story._quiet = 0.0
+	g.sim.story.said["near"] = 1
+	g.sim._moss_calm(0.84)
+	go.call(Vector2.ZERO, 2.6)
+	var began: String = g.narrator.showing()
+	go.call(Vector2.ZERO, 3.2)
+	await _shot("forest_watching")
+	go.call(Vector2.ZERO, 6.0)
+	await _shot("forest_watched")
+	_check(began == g.sim.story.SAYS["rounds"][0] and g.sim.moss_watched and g.sim.story.hush and g.sim.ladder == 1.0, "WATCH PASS (Old Moss pushed the ladder up and sat down under it, and the narrator stopped talking)")
+	for i in 90:
+		var to: Vector3 = g.sim.moss.at - g.sim.pet.at
+		g._bot_stick = Vector2(to.x, to.z).normalized().rotated(g._yaw)
+		g._process(1.0 / 30.0)
+		if g.sim.moss_mood == "guard":
+			break
+	go.call(Vector2.ZERO, 1.6)
+	await _shot("forest_old_moss")
+	var his: bool = g.sim.moss_mood == "guard" and g._showing() > 0.9 and g.cam.global_position.distance_to(g.sim.moss.at) < 9.0
+	go.call(Vector2.ZERO, 3.0)
+	_check(his and g._showing() == 0.0 and g._hud.modulate.a == 1.0, "OLD MOSS PASS (you walked in on him: the roar, his name, and the picture back to you)")
+
+
 func _forest_checks() -> void:
 	await _click("BACK TO THE FOREST")
 	await _wait_scene("Forest")
@@ -1058,6 +1087,9 @@ func _forest_checks() -> void:
 	await _shot("forest_home")
 	var home: Vector3 = g.sim.pet.at
 	_check(g._sleep_btn.visible, "FOREST HOME PASS (day %d, and you can sleep)" % g.sim.day)
+	go.call(Vector2.ZERO, 5.6)
+	await _shot("forest_narrator")
+	_check(g.narrator.showing() == g.sim.story.SAYS["wake"][0] and g.narrator.written() == g.narrator.showing().length(), "NARRATOR PASS (\"%s\")" % g.narrator.showing())
 	go.call(Vector2(0, -1), 3.0)
 	await _shot("forest_walk")
 	var walked: float = home.distance_to(g.sim.pet.at)
@@ -1067,6 +1099,7 @@ func _forest_checks() -> void:
 	for spot: Array in [[5, -PI / 2, -0.16], [5, -PI / 2, 0.0], [31, -PI / 2, -0.32], [31, -PI / 2, -0.16]]:
 		most = maxf(most, await _head_behind(g, spot[0], spot[1], spot[2]))
 	_check(most < 3.5, "FOREST TRUNK PASS (%.1f%% of your pet's head hidden at most, right behind a trunk)" % most)
+	await _old_moss(g, go)
 	g.sim.pet.at = Vector3(4.6, 0, -5.0)
 	g.sim.pet.face = 0.55
 	g._yaw = 0.55

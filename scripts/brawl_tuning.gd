@@ -24,6 +24,8 @@ const TUNE := {
 	"forest_edge": [15.0, 40.0], "roam_run": [1.0, 2.0], "creep_at": [0.1, 0.95], "see_far": [3.0, 18.0], "see_asleep": [0.3, 4.0], "hear_near": [0.5, 6.0],
 	"notice_secs": [0.2, 4.0], "lose_far": [6.0, 25.0], "lose_secs": [1.0, 12.0], "ambush_dmg": [0.0, 60.0], "ambush_stun": [0.0, 3.0], "crash_stun": [0.0, 4.0],
 	"wet_heavy": [0.2, 1.0], "wet_light": [0.3, 1.0], "day_minutes": [1.0, 30.0], "boar_stroll": [0.2, 2.0],
+	"moss_size": [1.0, 2.6], "moss_round": [2.2, 5.0], "moss_walk": [0.3, 3.0], "moss_push": [1.5, 8.0], "moss_sit": [4.0, 60.0], "moss_roar": [0.8, 4.0],
+	"moss_see": [3.0, 16.0], "moss_hear": [1.0, 8.0], "moss_notice_secs": [0.2, 4.0], "moss_watch": [6.0, 16.0], "moss_far": [8.0, 24.0], "moss_lose_secs": [1.0, 12.0],
 }
 
 var pet_hp := 72.0
@@ -153,3 +155,16 @@ var wet_heavy := 0.45            # the stream slows the boar to this
 var wet_light := 0.80            # and your pet to this
 var day_minutes := 8.0           # one day and one night
 var boar_stroll := 0.75
+# Old Moss, by his treehouse.
+var moss_size := 1.75
+var moss_round := 3.3            # how wide a circle he walks
+var moss_walk := 1.05
+var moss_push := 4.2             # seconds he takes to get the ladder up
+var moss_sit := 13.0             # and how long he sits under it
+var moss_roar := 2.4
+var moss_see := 8.5              # he sees you this far ahead of him, unless you're in the tall grass...
+var moss_hear := 3.6             # ...and hears you this close, unless you creep
+var moss_notice_secs := 0.8
+var moss_watch := 11.0           # in the grass this close, you can see what he does
+var moss_far := 13.0             # this far from the tree...
+var moss_lose_secs := 4.0        # ...for this long, and he leaves it at that

@@ -1,0 +1,245 @@
+extends RefCounted
+## Rule tests for the Forest's story: Old Moss's rounds, watching him or walking in on him, and what the narrator says. Run by run_tests.gd.
+
+const Map = preload("res://scripts/forest_map.gd")
+const Story = preload("res://scripts/forest_story.gd")
+const Narrator = preload("res://scripts/narrator.gd")
+const UI = preload("res://scripts/ui.gd")
+const TICK := 1.0 / 60.0
+const GRASS := Vector3(14.8, 0, -6.2)          # the tall grass by the treehouse
+
+
+static func forest(on: Node) -> Node:
+	var s: Node = load("res://scripts/forest_sim.gd").new()
+	on.add_child(s)
+	s.rng.seed = 4
+	s.reset()
+	s.boar.at = Vector3(-14, 0, -14)
+	return s
+
+
+## Let it run. Gives everything that happened, in order.
+static func run(s: Node, secs: float, stick := Vector2.ZERO) -> Array:
+	var out := []
+	for i in int(secs / TICK):
+		s.stick = stick
+		s.boar_mood = "doze" if s.boar_mood != "gone" else "gone"          # the boar isn't in this
+		s.notice = 0.0
+		s.boar.at = Vector3(-14, 0, -14)
+		s.step(TICK)
+		out.append_array(s.events)
+		s.events.clear()
+	return out
+
+
+static func lines(got: Array) -> Array:
+	return got.filter(func(e: Dictionary) -> bool: return e.kind == "narrator").map(func(e: Dictionary) -> String: return e.line)
+
+
+static func kinds(got: Array) -> Array:
+	return got.map(func(e: Dictionary) -> String: return e.kind)
+
+
+## Round the tree, push the ladder up, sit under it, and again. Nobody has to be there.
+static func rounds(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s._moss_calm(0.02)
+	var moods := []
+	var low := 1.0
+	var widest := 0.0
+	var half := false
+	for i in int(75.0 / TICK):
+		run(s, TICK)
+		if moods.is_empty() or moods[-1] != s.moss_mood:
+			moods.append(s.moss_mood)
+			if s.moss_mood == "sit":
+				check.call(s.ladder == 1.0 and low < 0.05, "the ladder had come all the way down (%.2f) and is up again (%.2f)" % [low, s.ladder])
+				check.call(s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
+				low = 1.0
+		half = half or s.moss_mood == "push" and s.ladder > 0.3 and s.ladder < 0.7
+		low = minf(low, s.ladder)
+		widest = maxf(widest, absf(s.moss.at.distance_to(Map.TREE) - s.t.moss_round))
+	check.call(moods.slice(0, 5) == ["round", "push", "sit", "round", "push"], "round, push, sit, round, push: %s" % [moods])
+	check.call(half, "and it goes up bit by bit")
+	check.call(widest < s.t.moss_round * 0.3, "he stays by his tree, %.2f m off his circle at most" % widest)
+	check.call(s.moss_out(s.moss.at + Vector3(0.1, 0, 0), 0.3).distance_to(s.moss.at) > 0.8, "nobody walks through him")
+	s.free()
+
+
+## In the tall grass you can watch him do it. The narrator stops in the middle of a sentence and says nothing until you're home.
+static func watched(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s.story.said = {"wake": 1, "hide": 1}
+	s.pet.at = GRASS
+	s._moss_calm(0.3)
+	var got := run(s, 28.0)
+	var at := kinds(got).find("watched")
+	check.call(at >= 0 and s.moss_watched and s.moss_mood != "guard", "you saw it, and he never knew")
+	check.call(lines(got) == [Story.SAYS["near"][0], Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
+	check.call(not Story.SAYS["rounds"][0].right(1) in [".", "?", "!"], "it really has no end")
+	s.pet.at = Vector3(1.0, 0, 6.0)
+	s.hour = 21.0                                  # the stream, the night: any other day he'd have something to say
+	s.story.near = {"otter": 2.0, "bat": 2.0}
+	check.call(lines(run(s, 20.0)).is_empty(), "not a word on the way back")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.free()
+	s = forest(on)
+	s.from_dict(kept)
+	check.call(s.moss_watched and s.story.hush, "closing the app doesn't make him forget")
+	check.call(lines(run(s, 5.0)).is_empty(), "still not a word")
+	s.pet.at = Map.HOME
+	check.call(lines(run(s, 2.0)) == ["No notes today."], "and then only that")
+	s.free()
+	# Walking off before he has sat down, or being out in the open, isn't watching.
+	s = forest(on)
+	s.pet.at = GRASS
+	s._moss_calm(0.9)
+	run(s, 5.0)
+	s.pet.at = Vector3(0, 0, 10)
+	run(s, 1.0)
+	s.pet.at = GRASS
+	run(s, 11.0)
+	check.call(s.moss_mood == "sit" and not s.moss_watched and not s.story.hush, "missing a bit of it doesn't count: %s" % s.moss_mood)
+	s.free()
+
+
+## Walk straight in and you get the roar, once. He stays between you and the tree, and lets it go when you've gone.
+static func walked_in(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s.story.said = {"wake": 1, "near": 1}
+	s._moss_calm(0.02)
+	s.moss_mood = "sit"
+	s._moss_left = 60.0
+	s.moss.at = s.moss_spot(0.0, 2.6)
+	s.moss.face = atan2(-Map.LADDER_WAY.x, -Map.LADDER_WAY.z)
+	s.pet.at = Map.TREE + Vector3(-9.0, 0, 8.0)
+	var got := run(s, 6.0, Vector2(0.75, -0.66))
+	check.call(kinds(got).count("ruler") == 1 and kinds(got).count("roar") == 1 and s.moss_met, "he roars, once: %s" % [kinds(got)])
+	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler")[0].first, "and it's the first time")
+	check.call(lines(got).is_empty() or lines(got) == [Story.SAYS["hide"][0]], "the narrator keeps out of it")
+	for way: Vector2 in [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)]:
+		var deep := 0.0
+		s.pet.at = s.moss.at + s.moss.fwd() * 5.0
+		for i in 150:                              # straight at him, however he turns
+			var at_him: Vector3 = s.moss.at - s.pet.at
+			run(s, TICK, Vector2(at_him.x, at_him.z).normalized())
+			deep = maxf(deep, s.moss_out(s.pet.at, 0.25).distance_to(s.pet.at))
+		check.call(deep < 0.08, "not through him: %.2f m" % deep)
+		var to: Vector3 = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
+		run(s, 0.5, way)
+		run(s, 2.5)
+		to = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
+		check.call(s.moss_mood != "guard" or s.moss.fwd().dot(to.normalized()) > 0.8, "he keeps his eyes on you")
+	s.pet.at = Vector3(0, 0, 8.0)
+	got = run(s, 16.0)
+	check.call("ruler_calm" in kinds(got) and s.moss_mood != "guard", "you've gone, so he goes back to it")
+	check.call(Story.SAYS["ran"][0] in lines(got), "and the narrator noticed: %s" % [lines(got)])
+	s._moss_calm(0.5)
+	s.pet.at = s.moss.at + s.moss.fwd() * 4.0
+	s.story.said["ran"] = 1
+	got = run(s, 3.0)
+	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler").map(func(e: Dictionary) -> bool: return e.first) == [false], "the next time isn't the first")
+	s.free()
+
+
+## Creep up behind him and he doesn't know. Run up behind him and he does.
+static func behind_him(check: Callable, on: Node) -> void:
+	for loud: bool in [false, true]:
+		var s := forest(on)
+		s._moss_calm(0.2)
+		var seen := false
+		for i in 180:
+			s.pet.at = s.moss.at - s.moss.fwd() * 3.2
+			run(s, TICK, Vector2(0, -1.0 if loud else -0.3))
+			seen = seen or s.moss_mood == "guard"
+		check.call(seen == loud, "%s behind him: %s" % ["running" if loud else "creeping", "noticed" if seen else "not noticed"])
+		s.free()
+
+
+## Every line once, none in a fight, all of it kept in the save, and what must stay unsaid stays unsaid.
+static func narrator_rules(check: Callable, on: Node) -> void:
+	for what: String in Story.SAYS:
+		for l: String in Story.SAYS[what]:
+			check.call(l.split(" ").size() <= 20, "almost no words: %s" % l)
+			for not_ever: String in ["lens", "camera cap", " cap", "mark", "height", "Pip", "Moss", "treehouse", "your pet", "—"]:
+				check.call(not not_ever in l, "he'd never say \"%s\": %s" % [not_ever, l])
+	var s := forest(on)
+	check.call(lines(run(s, 9.0)) == Story.SAYS["wake"], "the first morning")
+	check.call(lines(run(s, 30.0)).is_empty(), "once")
+	s.pet.at = Vector3(1.0, 0, Map.stream(1.0))
+	s.boar_mood = "fight"
+	s.pet.f.hp = 9999.0
+	var got := []
+	for i in 300:
+		s.boar.safe = 1.0
+		s.pet.safe = 1.0
+		s.boar_mood = "fight"
+		s._lost = 0.0
+		s.step(TICK)
+		got.append_array(s.events)
+		s.events.clear()
+	check.call(lines(got).is_empty(), "not a word in a fight")
+	s.boar_mood = "doze"
+	s.pet.at = Vector3(1.0, 0, Map.stream(1.0))
+	check.call(lines(run(s, 2.0)) == Story.SAYS["stream"], "the stream, after it")
+	# Beaten, and the phone closes the app before the morning: he still has something to say about it, and only then.
+	s.over = "lost"
+	s.say("over", {"won": false})
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.free()
+	s = forest(on)
+	s.from_dict(kept)
+	check.call(s.story.said.get("wake") == 1 and s.story.said.get("stream") == 1, "what's been said is kept")
+	check.call(lines(run(s, 6.0)) == [Story.SAYS["lost"][0]], "the morning after")
+	s.sleep()
+	check.call(lines(run(s, 20.0)) == Story.SAYS["slept"], "a night's sleep")
+	s.say("over", {"won": false})
+	s.sleep()
+	check.call(lines(run(s, 20.0)) == [Story.SAYS["lost"][1]], "the second time he says something else")
+	s.say("over", {"won": false})
+	s.sleep()
+	check.call(lines(run(s, 20.0)).is_empty(), "and after that nothing")
+	# A save from before there was a story, or one with nonsense in it.
+	kept["forest"].erase("story")
+	kept["forest"].erase("moss_met")
+	check.call(s.from_dict(kept) and s.story.said.is_empty() and not s.moss_met and s.day == kept.forest.day, "an older save opens, and he starts at the beginning")
+	kept["forest"]["story"] = {"said": {"wake": "x", "won": 99, "nobody": 3}, "hush": 5, "owed": "zebra"}
+	check.call(s.from_dict(kept) and s.story.said == {"won": 2} and not s.story.hush and s.story.owed == "", "nonsense is left out")
+	s.free()
+
+
+## His strip stays between the thumbs, or above them held upright, whole, with the biggest letters too, and no word moves while it's written.
+static func strip_fits(check: Callable, on: Node) -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var settings: Node = on.get_node("/root/Settings")
+	var size_was: Variant = settings.get_value("text_size")
+	for see: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		on.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		for left: bool in [false, true]:
+			for big: int in [0, settings.TEXT_SCALES.size() - 1]:
+				settings.values["text_size"] = big
+				settings.values["left_handed"] = left
+				g._build_hud()
+				for what: String in Story.SAYS:
+					for l: String in Story.SAYS[what]:
+						g.narrator.say(l)
+						g._narrate(TICK)
+						var r: Rect2 = g.narrator.rect()
+						var clear: bool = Rect2(Vector2.ZERO, Vector2(see)).encloses(r) and r.size.y < 180.0 * g._hud_k
+						for m: String in g.pad.SPOTS:
+							var c: Vector2 = g.pad.spot(m) * g._hud_k
+							var rad: float = g.pad.SPOTS[m][2] * g._hud_k
+							clear = clear and c.distance_to(c.clamp(r.position, r.end)) >= rad
+						if not clear:
+							check.call(false, "%s%s, letters %d: %s is at %s" % [see, " left-handed" if left else "", big, what, r])
+						check.call(" ".join(g.narrator._rows) == l, "every word is there")
+		settings.values["text_size"] = size_was
+		settings.values["left_handed"] = false
+		v.free()
+	on.get_node("/root/Subs").lift(0.0)

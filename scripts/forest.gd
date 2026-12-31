@@ -7,6 +7,7 @@ const Place = preload("res://scripts/forest_place.gd")
 const Person = preload("res://scripts/person.gd")
 const Map = preload("res://scripts/forest_map.gd")
 const Life = preload("res://scripts/forest_life.gd")
+const Narrator = preload("res://scripts/narrator.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
@@ -21,6 +22,11 @@ var place: Place
 var person: Person
 var _side := 1.0                         # which side of the pet they walk on
 var life: Life
+var narrator: Narrator
+const SHOW := 3.4                        # seconds: the first time Old Moss sees you, the picture is his
+var _show := 0.0                         # seconds of that left
+var _his_side := INF                     # which way round him that picture is taken from
+var _bands: Control                      # black above and below while it lasts, and his name
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
@@ -45,10 +51,19 @@ func _open() -> void:
 	life = Life.new()
 	add_child(life)
 	place.see_past(life.get_node("Treehouse"))
-	life.woke.connect(func() -> void:
-		if not sim.fighting() and sim.over == "":
-			_say("OLD MOSS", "", 2.4)
-			_sfx("beast_grunt", 0.55, 0.0))
+	narrator = Narrator.new()
+	add_child(narrator)
+	_bands = Control.new()
+	_bands.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bands.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bands.draw.connect(func() -> void:
+		var k := _showing() * 0.11 * _bands.size.y
+		_bands.draw_rect(Rect2(0, 0, _bands.size.x, k), Color.BLACK)
+		_bands.draw_rect(Rect2(0, _bands.size.y - k, _bands.size.x, k), Color.BLACK)
+		if k > 0.0:
+			_his_name())
+	narrator.add_child(_bands)
+	narrator.move_child(_bands, 0)
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
@@ -153,6 +168,11 @@ static func saved() -> bool:
 # ---------------------------------------------------------------- one frame
 
 func _process(dt: float) -> void:
+	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
+		_show = maxf(0.0, _show - minf(dt, 0.05)) if not sim.fighting() else 0.0
+		pad.let_go()
+		_bands.queue_redraw()
+		_hud.modulate.a = 1.0 - _showing()
 	super(dt)
 	_wake()
 	if paused:
@@ -176,8 +196,11 @@ func _process(dt: float) -> void:
 		if far * _side > 0.35:                          # the other one then: between your pet and the picture is where nobody sees them
 			_side = -_side
 		person.follow(p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
-	person.position = Map.push_out(person.position, 0.25)
+	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
+	life.set_ladder(sim.ladder)
+	sim.story.near = life.near(p.at)
+	_narrate(dt)
 	var chest := Vector3(0, 0.7 + p.air, 0)
 	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest * 0.7 - p.fwd() * _behind * 0.7      # walking, the tail
 	place.open_to(p.at + chest, foe, _face(), person.position + Vector3(0, 1.2, 0))
@@ -189,6 +212,34 @@ func _process(dt: float) -> void:
 	_sleep_btn.visible = sim.can_sleep() and _sheet == null
 	if _sleep_btn.visible:
 		_sleep_here()
+
+
+func press(move: String) -> void:
+	if _show <= 0.0:
+		super(move)
+
+
+## 0 the usual picture, 1 all his.
+func _showing() -> float:
+	return smoothstep(0.0, 0.45, SHOW - _show) * smoothstep(0.0, 0.6, _show) if _show > 0.0 else 0.0
+
+
+## The narrator's strip sits between the thumbs, or above them on an upright screen. The end card has the screen to itself.
+func _narrate(dt: float) -> void:
+	narrator.step(dt)
+	narrator.visible = _sheet == null
+	var see := get_viewport().get_visible_rect().size
+	var room := minf(see.x - 590.0, 640.0)
+	var low := 14.0
+	var at := (see.x - room) * 0.5
+	if upright():
+		room = see.x - 40.0
+		at = 20.0
+		low = 330.0 * _hud_k
+	else:                                               # five buttons on one side, a stick on the other
+		at = 262.0 + (see.x - 590.0 - room) * 0.5 if not pad.left else 328.0 + (see.x - 590.0 - room) * 0.5
+	narrator.place(at, room, low, _hud_k)
+	get_node("/root/Subs").lift(narrator.rect().size.y + 8.0 if narrator.showing() != "" and narrator.visible and not upright() else 0.0)
 
 
 ## SLEEP TILL MORNING covers nobody (Vig, Dec 30 2026: on a wide screen it sat on the player's head). There it's beside PAUSE, above where the
@@ -252,6 +303,38 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+	if _show > 0.0:
+		_his_picture(_showing())
+
+
+## Low on the left, as big as the screen has room for.
+func _his_name() -> void:
+	var see := _bands.size
+	var k := smoothstep(0.35, 0.7, SHOW - _show) * smoothstep(0.0, 0.5, _show)
+	var big := UI.fit_size("OLD MOSS", int(104 * _hud_k), Vector2(see.x * (0.86 if upright() else 0.62), 400))
+	var at := Vector2(see.x * 0.055 - 40.0 * (1.0 - smoothstep(0.35, 0.9, SHOW - _show)), see.y * 0.80)
+	for w: Array in [["OLD MOSS", at, UI.DISPLAY, big, UI.ACCENT], ["Ruler of the Forest", at + Vector2(3, big * 0.36), UI.word_font(), int(UI.font_size(27) * _hud_k), UI.INK]]:
+		_bands.draw_string_outline(w[2], w[1], w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[3], 14, Color(UI.PAPER_INK, k))
+		_bands.draw_string(w[2], w[1], w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[3], Color(w[4], k))
+
+
+## The first time he sees you: from low down on your side, looking up at all of him. Not through the tall grass, and not from behind a trunk.
+func _his_picture(k: float) -> void:
+	var to: Vector3 = sim.moss.at + Vector3(0, 1.25 * sim.t.moss_size, 0)
+	var way: Vector3 = (sim.pet.at - sim.moss.at) * Vector3(1, 0, 1)
+	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
+	var far := 6.4 if not upright() else 8.6
+	if _his_side == INF:
+		_his_side = 0.42
+		for a: float in [0.42, -0.42, 0.75, -0.75, 1.1, -1.1, 1.5, -1.5]:
+			var p: Vector3 = sim.moss.at + way.rotated(Vector3.UP, a) * far
+			if not Map.in_grass(p) and not Map.in_grass(p - way.rotated(Vector3.UP, a) * 1.2) and Map.push_out(p, 0.5).is_equal_approx(p) and _clear(sim.moss.at, way.rotated(Vector3.UP, a), far) >= far:
+				_his_side = a
+				break
+	var from: Vector3 = sim.moss.at + way.rotated(Vector3.UP, _his_side) * far + Vector3(0, 0.75, 0)
+	var his := Transform3D(Basis(), from).looking_at(to, Vector3.UP)
+	cam.global_transform = cam.global_transform.interpolate_with(his, k)
+	cam.v_offset *= 1.0 - k
 
 
 ## Your person from the hips to the head: walking, the picture is of the two of you.
@@ -353,6 +436,45 @@ func _react(e: Dictionary) -> void:
 			get_node("/root/Feel").buzz(60)
 		"new_boar":
 			checkpoint()
+		"narrator":
+			narrator.say(e.line)
+		"moss_push":                      # he stops talking in the middle of a sentence, and so does the music
+			if sim.watching():
+				narrator.stop()
+				get_node("/root/Audio").duck(sim.t.moss_push + 5.0)
+			if sim.pet.at.distance_to(e.at) < 14.0:
+				_sfx("beast_grunt", 0.55, -12.0)
+		"rung":
+			if sim.pet.at.distance_to(e.at) < 14.0:
+				_sfx("step_wood", 0.8, -8.0)
+		"watched":
+			checkpoint()
+		"ruler":
+			_meet_moss(e)
+		"roar":
+			_sfx("beast_roar", 0.50, 3.0)
+			_sfx("beast_roar", 0.72, -4.0)
+			_cue("[Old Moss roars]")
+			get_node("/root/Feel").buzz(160)
+			add_trauma(1.0)
+			_dust(e.at, 18, 1.6)
+		"ruler_calm":
+			get_node("/root/Audio").set_intensity(0.0)
+
+
+## You walked in on him: the roar, his name and the music. The first time the picture is his as well.
+func _meet_moss(e: Dictionary) -> void:
+	narrator.stop()
+	if not e.first:
+		_say("OLD MOSS", "Ruler of the Forest", 2.4)
+		_banner.add_theme_color_override("font_color", UI.ACCENT)
+	_sfx("beast_grunt", 0.45)
+	get_node("/root/Audio").set_intensity(1.0)
+	if e.first:
+		_say("", "", 0.0)
+		_show = SHOW
+		_his_side = INF
+	checkpoint()
 
 
 func _enter_fight() -> void:
@@ -369,6 +491,8 @@ func _dress() -> void:
 		person.set_detail(sim.pet.b.detail)
 	if life != null:
 		life.set_detail(sim.pet.b.detail)
+	if sim.moss.b.detail != sim.pet.b.detail:
+		sim.moss.b.set_detail(sim.pet.b.detail)
 
 
 # ---------------------------------------------------------------- after a fight

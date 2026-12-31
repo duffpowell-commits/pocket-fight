@@ -4,7 +4,7 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (2026-12-29)
+## Current state (2026-12-31)
 - **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
   plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
 - On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
@@ -13,7 +13,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
 - Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
-## This branch: the first playable Forest (#17 and #18 are merged)
+## The Forest (on main)
 - `scenes/forest.tscn`: `forest.gd` (the screen, extends `brawl.gd`), `forest_sim.gd` (rules, no drawing, extends `brawl_sim.gd`),
   `forest_map.gd` (the shapes: trees, grass, stream, home, the boar's bed), `forest_place.gd` (draws them, light by the hour, trees you can see
   through), `person.gd` (the plain stand-in for the player's avatar).
@@ -22,10 +22,19 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
-- Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
+- Not in it yet: the Old Moss fight, scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
 - Browser check: `tools/web_save_check.mjs forest`.
 
-## This branch: a new game starts with the interview (goes up after the Forest merges)
+## This branch: the Forest's story, first piece (Duff, Dec 31, 2026: "Ok, sounds like its time to add the story to wildmade")
+- `forest_story.gd`: every line the narrator says in the Forest and when. No drawing, saved in `user://forest.json`. Each line once, none in a fight.
+  `narrator.gd` writes them on a strip of paper between the thumbs. Never let him mention the lens cap, the marks on the post or your pet's name.
+- Old Moss is a body in `forest_sim.gd` now (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
+- Watch him from the tall grass until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
+  and it's the roar, his name and the music; then he stands between you and the tree. He can't be fought yet. **Next piece: that fight**, a different
+  line after it if you had watched, and the Forest changing once it's yours. Beaten, he isn't dead: he goes on doing his rounds (builder's pick).
+- The marks on the post are in `forest_life.gd` (`CHILD`, `OTHER`). Pictures and films: `tools/story_shot.gd`, `tools/story_film.gd`. Tests: `tests/test_story.gd`.
+
+## A new game starts with the interview (on main)
 - Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, MORE (START OVER lives there).
 - `scenes/new_pet.tscn` + `new_pet.gd`: ten questions, the pet they lead to, the hand edit, colors, a name, KEEP. `NewPet.own = true` opens the
   pet you have: only its name, colors and moves can change. How the maker works: `docs/PET_MAKER.md`.
@@ -35,11 +44,11 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
 
 ## Next, in order
-1. A playable Forest (this branch): free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
-   living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
-2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
-3. The pet maker, the quiz and the hand edit (this branch): each animal's own move, then the writing review.
-4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
+1. The Old Moss fight (antlers, front legs, throat), the two lines after it, and the Forest once it's yours.
+2. Lasting scars and the walk home, powers from what you beat, lost ground, then fights with the otter and the bat.
+3. The challenger, your pet grown up, and the one night as your myth (scope doc, section 6).
+4. Each animal's own move, and a writing review of the quiz's narrator lines.
+5. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
 
 ## Waiting on Duff
 - His SPEED TEST card for the locked look, what the avatar looks like, and the narrator's lines after their writing review.
@@ -57,6 +66,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-31 Claude: the Forest's story, first piece: the narrator, Old Moss's rounds, watching him or walking in on him, and what's cut into the post.
+  Tests: `tests/test_story.gd` (each seen red on a broken copy). Autoplay: `NARRATOR PASS`, `WATCH PASS`, `OLD MOSS PASS`.
 - 2026-12-30 Claude: WHO ARE YOU? and the player maker have an upright layout (a browser window can be held that way): all four in view, and the panel
   under the person instead of beside them (`upright()` in `who.gd`). Test: `test_player_maker_fits_upright`.
 - 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in two halves at once (`TESTS_HALF` in `tests/run_tests.gd`):
