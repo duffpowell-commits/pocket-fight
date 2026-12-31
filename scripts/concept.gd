@@ -8,6 +8,7 @@ const UI = preload("res://scripts/ui.gd")
 const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const Stage = preload("res://scripts/pets/pet_stage.gd")
 const MyPet = preload("res://scripts/pets/my_pet.gd")
+const SaveFile = preload("res://scripts/save_game.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const SCENE := "res://scenes/concept.tscn"
 const LOGO := preload("res://assets/art/logo.png")
@@ -144,20 +145,30 @@ func quiz() -> void:
 	get_tree().change_scene_to_file("res://scenes/new_pet.tscn")
 
 
-## The myth maker again, on the animal you have.
+## The myth maker again, on the animal you have. BACK comes straight back here, and nothing changes until it's kept.
 func change() -> void:
 	_new_pet().straight = true
-	load("res://scripts/brawl.gd").forget_fight()
 	quiz()
 
 
+## Your animal goes when a new one starts, so ask first.
 func another() -> void:
-	var s: Node = load("res://scripts/save_game.gd").new()
-	for p: String in [MyPet.path, _new_pet().DRAFT]:
-		s.path = p
-		s.clear()
-	s.free()
-	load("res://scripts/brawl.gd").forget_fight()
+	var r := MyPet.recipe()
+	var box := UI.sheet(_screen, 560)
+	box.add_child(UI.label("MAKE ANOTHER ANIMAL?", 28, UI.ACCENT))
+	box.add_child(UI.label("%s makes room for the new one, so it will be gone." % (r.name if r.get("name", "") != "" else "This one"), 22))
+	box.add_child(UI.button("KEEP %s" % (r.name.to_upper() if r.get("name", "") != "" else "THIS ONE"), func(): UI.close_sheet(box), 88))
+	box.add_child(UI.button("YES, A NEW ONE", func(): UI.close_sheet(box); fresh()))
+
+
+## All of the old one goes, or none of it: a new quiz never starts on top of half an old animal or its fight.
+func fresh() -> void:
+	if not SaveFile.clear_all([_new_pet().DRAFT, MyPet.path, load("res://scripts/brawl.gd").save_path]):
+		var box := UI.sheet(_screen, 560)
+		box.name = "Sorry"
+		box.add_child(UI.label("Your phone couldn’t clear the old animal, so nothing has changed. Close the game, open it and try again.", 22, UI.key("warn")))
+		box.add_child(UI.button("OK", func(): UI.close_sheet(box), 88))
+		return
 	MyPet.let_go()
 	quiz()
 

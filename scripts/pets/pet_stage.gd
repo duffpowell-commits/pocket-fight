@@ -17,6 +17,7 @@ var shift := 0.0                 # how far the pet sits left of the middle, in s
 var walk := false
 var full := false                # what's on screen is the real body, not the quick rough one
 var shown := 0                   # which body that is (Recipe.body_of)
+var sliced := not OS.has_feature("threads")      # no spare thread (a browser): a pet grows a slice at a time between frames
 var _wish := {}
 var _busy := false
 var _thread: Thread
@@ -50,7 +51,7 @@ func show_pet(recipe: Dictionary) -> void:
 
 func _next(coarse: float) -> void:
 	var want := _wish; _busy = true
-	if OS.has_feature("threads"):
+	if not sliced:
 		_thread = Thread.new(); _thread.start(func() -> Dictionary: return Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse))
 		while _thread.is_alive():
 			await get_tree().process_frame
@@ -58,15 +59,20 @@ func _next(coarse: float) -> void:
 		_out = _thread.wait_to_finish()
 	else: # a browser has no spare thread: let the screen draw once, then grow
 		await get_tree().process_frame; await get_tree().process_frame
-		if Maker.by_hand(want): _out = await Maker._hand().slowly(want, coarse, get_tree())
+		if Maker.by_hand(want): _out = await Maker._hand().slowly(want, coarse, get_tree(), _wanted.bind(Recipe.body_of(want)))
 		else: _out = Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse)
 		if not is_inside_tree(): return
+		if _out.is_empty(): _next(1.55); return      # another animal was picked while this one grew
 	_busy = false
 	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
 	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
 	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
 	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; full = coarse == 1.0; shown = Recipe.body_of(want); grew.emit(full)
 	if coarse > 1.0: _next(1.0)
+
+
+## Is anybody still waiting for this body? Not when the screen has gone, or another animal was picked.
+func _wanted(body: int) -> bool: return is_inside_tree() and Recipe.body_of(_wish) == body
 
 
 func _process(dt: float) -> void:

@@ -16,8 +16,8 @@ const PARTS := 3                           # Godots at once
 ## What the slow ones cost, in tenths of a second. They're dealt out heaviest first, each to the part with the least to do; the rest go round.
 ## A new test over two seconds goes in here, or one part has everybody waiting for it.
 const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117,
-	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_concept_the_whole_way": 75,
-	"test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 60,
+	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_concept_the_whole_way": 75, "test_concept_back_and_forth": 105,
+	"test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 75,
 	"test_hand_shaped_every_one_grows": 60, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46,
 	"test_a_leap_stays_in_the_picture": 43, "test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40,
 	"test_brawl_bodies_never_share_a_spot": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35, "test_hand_shaped_stay_above_ground": 35,
@@ -303,9 +303,11 @@ func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
 func test_hand_shaped_every_one_grows() -> void: HandPets.every_one_grows(check)
 func test_hand_shaped_stay_above_ground() -> void: HandPets.they_stay_above_ground(check, self)
 func test_concept_the_whole_way() -> void: ConceptTest.whole_way(check, self)
+func test_concept_back_and_forth() -> void: await ConceptTest.back_and_forth(check, self)
 func test_a_fan_closes_for_a_fight() -> void: HandPets.a_fan_closes_for_a_fight(check, self)
 func test_wings_fold_when_its_out() -> void: HandPets.wings_fold_when_its_out(check, self)
 func test_browser_grows_the_same_pet() -> void: HandPets.browser_grows_the_same_pet(check)
+func test_change_your_mind_while_it_grows() -> void: await HandPets.change_your_mind_while_it_grows(check, self)
 func test_old_pets_stay_as_they_were() -> void: HandPets.old_pets_stay_as_they_were(check)
 func test_moss_rounds() -> void: Story.rounds(check, root)
 func test_moss_watched() -> void: Story.watched(check, root)
@@ -1956,6 +1958,10 @@ func test_every_shaped_pet_can_hit() -> void:
 				s.press(want[0])
 				var got: String = _first_hit(s).get("part", "miss")
 				check(got == want[1] or want[1] == "" and got != "miss", "a %s's %s from %.1f: %s" % [k, want[0], angle, got])
+		for far: Array in [["bite", 4.4], ["strike", 4.9], ["pounce", 6.2], ["dive", 7.4]]:       # and no further than the pets before them (4.0, 4.45, 5.7 and 6.9 m)
+			_pose_fight(s, far[1], 0.0)
+			s.press(far[0])
+			check(_first_hit(s).is_empty(), "a %s's %s falls short from %.1f m" % [k, far[0], far[1]])
 		s.free()
 		MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))

@@ -30,6 +30,7 @@ var _dim: ColorRect
 var _left: Control
 var _panel: PanelContainer
 var _box: VBoxContainer
+var direct := false              # came straight to the hand edit: BACK leaves, there's no interview behind it
 var _pick := ""                  # which part, or a number for an animal's place
 var _group := "fur"
 var _scroll := 0
@@ -54,15 +55,14 @@ func _open() -> void:
 	for l in (d.get("log") if d.get("log") is Array else []): # only as far as the answers still make sense
 		if log.size() >= Quiz.TOTAL or not l is Array or l.size() != 2 or int(l[0]) != Quiz.next(log) or int(l[1]) < 0 or int(l[1]) > 3: break
 		log.append([int(l[0]), int(l[1])])
-	held = d.get("held") if d.get("held") is Dictionary else {}
-	if log.size() < Quiz.TOTAL:
-		var had: Dictionary = Recipe.kept(MyPet.path) if straight else {}      # its answers are gone, but the animal isn't
-		if had.is_empty(): straight = false; ask(); return
-		straight = false; pet = had; born = had.duplicate(true); stage.show_pet(pet); edit(); return
-	born = Quiz.pet(log); var e := Recipe.clean(d.get("pet")); pet = e if not e.is_empty() else born.duplicate(true); stage.show_pet(pet)
-	if not _changed() and not straight: meet()
-	else: edit()
-	straight = false
+	held = d.get("held") if d.get("held") is Dictionary else {}; direct = straight; straight = false; var e := Recipe.clean(d.get("pet"))
+	if log.size() == Quiz.TOTAL: born = Quiz.pet(log)
+	else:
+		born = Recipe.kept(MyPet.path) if direct else {}      # its answers are gone, but the animal isn't
+		if born.is_empty(): direct = false; ask(); return
+	pet = e if not e.is_empty() else born.duplicate(true); stage.show_pet(pet)
+	if direct or _changed(): edit()
+	else: meet()
 
 
 ## A phone with no room left: say so once, where it can be read, and carry on.
@@ -92,7 +92,9 @@ func back() -> void:
 			if log.is_empty(): _leave()
 			else: log.pop_back(); ask()
 		"meet": held = {"born": born, "pet": pet}; log.pop_back(); pet = {}; ask()
-		"edit": meet()
+		"edit":
+			if direct: _leave()
+			else: meet()
 		"mine": _leave()
 		"pick", "sure", "colors": edit()
 		"done": _leave()
@@ -180,7 +182,7 @@ func edit() -> void:
 	var many: bool = pet.names.size() > Recipe.FIGHT
 	if not Concept.on(): v.add_child(_text("Moves" + (", %d of %d" % [Recipe.fighters(pet).size() if pet.fight.is_empty() else pet.fight.size(), Recipe.FIGHT] if many else ""), 21, UI.ACCENT)); _moves(v)      # the boar fight has the same moves for everyone so far, so the concept test doesn't promise others
 	v.add_child(_text("Name", 21, UI.ACCENT)); v.add_child(_name_box())
-	if _changed(): var u := UI.button("PUT IT BACK HOW THE QUIZ MADE IT", func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
+	if _changed(): var u := UI.button("PUT IT BACK HOW %s" % ("THE QUIZ MADE IT" if log.size() == Quiz.TOTAL else "IT WAS"), func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
 	var ok := UI.button("THIS IS MY ANIMAL", sure); ok.name = "Lock"; _box.add_child(ok); keep_draft(); _to(y)
 
 
@@ -298,11 +300,16 @@ func sure() -> void:
 
 
 func keep() -> void:
-	var r := Recipe.clean(pet)
-	if r.is_empty() or not Recipe.store(r, MyPet.path): # a full phone: say so and lose nothing
+	var r := Recipe.clean(pet); var was := Recipe.kept(MyPet.path); var ok := not r.is_empty() and Recipe.store(r, MyPet.path)
+	if ok and Concept.on() and not load("res://scripts/brawl.gd").forget_fight(): # never the new animal in the old one's fight
+		ok = false
+		if not was.is_empty(): Recipe.store(was, MyPet.path)
+	if not ok: # a full phone: say so and lose nothing
 		_box.add_child(_text("Your phone couldn’t save it. Free some space, then try again.", 18, UI.key("warn"))); return
-	pet = r; _clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
-	if not Concept.on(): s.clear()                  # the concept test lets you go back and change it
+	pet = r
+	if Concept.on(): keep_draft()                   # the concept test lets you go back and change it, name and all
+	_clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
+	if not Concept.on(): s.clear()
 	s.free(); stage.walk = true; stage.shift = 0.46; var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); _box.add_child(v)
 	v.add_child(_text(r.name if r.name != "" else "No name yet", 40, UI.ACCENT)); v.add_child(_text(_first(Recipe.listed(r.names.map(_low))) + ". One animal.", 20))
 	if not Concept.on(): v.add_child(_text("First fight: %s." % Recipe.listed(Recipe.fighters(r).map(func(k: String) -> String: return Recipe.move(r, k).name)), 18, UI.DIM))

@@ -34,19 +34,24 @@ static func _wider(g: Dictionary, c: float) -> float: return c * sqrt(g.I.size()
 
 ## The same pet, for a browser: no spare thread there, so it grows a slice at a time between frames, and the page never stands still for long.
 ## `coarse` 1 = whole(), anything else = one build().
-static func slowly(recipe: Dictionary, coarse: float, tree: SceneTree) -> Dictionary:
-	if coarse != 1.0: return await _between(recipe, coarse, tree)
-	var g: Dictionary = await _between(recipe, 3.0, tree); var c := _first(g); g = await _between(recipe, c, tree)
+## `still` says whether anybody is waiting for it: when nobody is, it stops at the next slice and gives {}.
+static func slowly(recipe: Dictionary, coarse: float, tree: SceneTree, still := Callable()) -> Dictionary:
+	if coarse != 1.0: return await _between(recipe, coarse, tree, still)
+	var g: Dictionary = await _between(recipe, 3.0, tree, still)
+	if g.is_empty(): return g
+	var c := _first(g); g = await _between(recipe, c, tree, still)
 	for again in 3:
-		if _tris(g) <= Base.BUDGET: break
-		c = _wider(g, c); g = await _between(recipe, c, tree)
+		if g.is_empty() or _tris(g) <= Base.BUDGET: break
+		c = _wider(g, c); g = await _between(recipe, c, tree, still)
 	return g
-static func _between(recipe: Dictionary, coarse: float, tree: SceneTree) -> Dictionary:
+static func _between(recipe: Dictionary, coarse: float, tree: SceneTree, still: Callable) -> Dictionary:
 	var f := {"ask": true}; build(recipe, coarse, false, f); f.erase("ask"); f.layers = []; await tree.process_frame; var t := Time.get_ticks_msec()
 	for z: int in f.bz:
+		if not _go_on(still): return {}
 		f.layers.append(Base._layer(f.flat, f.lo, f.g, f.bx, f.by, z, f.sure))
 		if Time.get_ticks_msec() - t > 24: await tree.process_frame; t = Time.get_ticks_msec()
-	await tree.process_frame; return build(recipe, coarse, false, f)
+	await tree.process_frame; return build(recipe, coarse, false, f) if _go_on(still) else {}
+static func _go_on(still: Callable) -> bool: return still.is_null() or still.is_valid() and still.call()
 
 
 ## `field`: the slow half, worked out beforehand (slowly). With "ask" in it, it only gets told what there is to work out.

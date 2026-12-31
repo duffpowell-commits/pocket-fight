@@ -125,6 +125,21 @@ static func browser_grows_the_same_pet(check: Callable) -> void:
 	var b: Dictionary = H.build(r, 2.4, false, f); check.call(a.P == b.P and a.I == b.I and a.marks.P == b.marks.P and a.A.w == b.A.w, "slice by slice makes the same animal")
 
 
+## Pick another animal, or leave, while one grows in a browser: the old one is dropped at the next slice, never shown, and nothing runs on behind
+## the next screen (Codex, PR 24, Dec 31 2026).
+static func change_your_mind_while_it_grows(check: Callable, tree: SceneTree) -> void:
+	var H: GDScript = Maker._hand(); var S: GDScript = load("res://scripts/pets/pet_stage.gd"); var a := Recipe.fresh(["elephant", "fox"], "elephant", "elephant"); var b := Recipe.fresh(["snake", "owl"], "snake", "snake")
+	var s: Node3D = S.new(); s.sliced = true; tree.root.add_child(s); var seen := []; s.grew.connect(func(_real: bool) -> void: seen.append(s.shown)); s.show_pet(a)
+	for i in 5: await tree.process_frame
+	check.call(seen.is_empty() and s._busy, "the elephant is still growing"); s.show_pet(b); var t := Time.get_ticks_msec()
+	while seen.is_empty() and Time.get_ticks_msec() - t < 30000: await tree.process_frame
+	check.call(seen == [Recipe.body_of(b)] and s.shown == Recipe.body_of(b), "only the one you picked last is ever shown: %s" % [seen])
+	s.show_pet(a); await tree.process_frame; s.free(); await tree.process_frame; await tree.process_frame      # gone with the elephant half grown: a script error here fails the test
+	var asked := [0]; var g: Dictionary = await H.slowly(a, 1.55, tree, func() -> bool: asked[0] += 1; return asked[0] < 3)
+	check.call(g.is_empty() and asked[0] == 3, "nobody waiting: it stops there and then, after %d looks" % asked[0])
+	asked[0] = 0; t = Time.get_ticks_msec(); g = await H.slowly(a, 1.0, tree, func() -> bool: asked[0] += 1; return asked[0] < 3); check.call(g.is_empty() and asked[0] == 3, "the full-size one too")
+
+
 ## A fan as wide as the screen stood between you and the boar. It closes for a fight and goes up again when you've won.
 static func a_fan_closes_for_a_fight(check: Callable, tree: SceneTree) -> void:
 	var g := Maker.build(Recipe.fresh(["peacock", "fox"], "peacock", "peacock"), 2.6); var b: Node3D = load("res://scripts/beast.gd").new(); b.made = Made.data(g); tree.root.add_child(b)
