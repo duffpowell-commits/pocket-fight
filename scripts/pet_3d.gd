@@ -48,6 +48,8 @@ var reach_k := 0.0               # 0 not at all, 1 all the way
 var reach_most := 0.4            # how much longer the neck may get for it
 var run := 0.0                   # 0 walk, 1 full gallop: longer steps, pairs of feet together
 var paw := {}                    # leg name -> how far that one foot is from where the walk wants it
+var hold := {}                   # leg name -> the spot in the world that paw is on, whatever the body does
+var _held := {}                  # leg name -> [that spot, 0..1 how far the paw has got there]
 var limp := {}                   # leg name -> 0..1, how much that foot stays off the ground
 
 var look: Variant = null
@@ -287,6 +289,8 @@ func _pose(dt: float) -> void:
 	_turn_bone("earL", Vector3(ch("flat"), 0, sin(_ear * PI) * 0.25))
 	_turn_bone("earR", Vector3(ch("flat") - g * 0.05, 0, sin(_ear * PI * 2.0) * 0.08))
 	for l in LEGS:
+		var h: Array = _held.get(l, [Vector3.ZERO, 0.0])
+		_held[l] = [hold.get(l, h[0]), move_toward(h[1], 1.0 if hold.has(l) else 0.0, dt * 3.4)]
 		_leg(l, g)
 	_tail_off_ground()
 	if _guard != null:
@@ -369,9 +373,16 @@ func _leg(l: String, g: float) -> void:
 	if ch3("splay").x != 0.0:                                 # feet apart: a braced, wide stance
 		foot.x += signf(ft.x) * ch3("splay").x
 	var fold := curl * g * (0.75 if l[0] == "F" else 0.55)
-	var hock := foot + _rx(ho - ft, -fold if l[0] == "F" else -fold * 0.55)
 	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_ix[l + "0"]))
 	var top := par * (j - (_rest["chest" if l[0] == "F" else "hips"] as Vector3))
+	var aside := Quaternion.IDENTITY                          # a paw that holds on to something leaves the leg's own plane
+	if _held[l][1] > 0.0:
+		foot = foot.lerp(skeleton.global_transform.affine_inverse() * (_held[l][0] as Vector3), smoothstep(0.0, 1.0, _held[l][1]))
+		var to := foot - top
+		var flat := Vector3(0, to.y, to.z).normalized() * to.length()
+		aside = Quaternion(flat.normalized(), to.normalized())
+		foot = top + flat
+	var hock := foot + _rx(ho - ft, -fold if l[0] == "F" else -fold * 0.55)
 	var a := _yz(kn - j).length()
 	var b := _yz(ho - kn).length()
 	var d := _yz(hock - top)
@@ -382,7 +393,7 @@ func _leg(l: String, g: float) -> void:
 	var a1 := _yz(ho - kn).angle_to(d.normalized() * len - knee)
 	var a2 := _yz(ft - ho).angle_to(_yz(foot - hock))
 	var base := par.basis.get_rotation_quaternion().inverse()
-	skeleton.set_bone_pose_rotation(_ix[l + "0"], base * _q(a0))
+	skeleton.set_bone_pose_rotation(_ix[l + "0"], base * aside * _q(a0))
 	skeleton.set_bone_pose_rotation(_ix[l + "1"], _q(a1 - a0))
 	skeleton.set_bone_pose_rotation(_ix[l + "2"], _q(a2 - a1))
 	skeleton.set_bone_pose_rotation(_ix[l + "3"], _q(curl * g * -0.35 - a2))

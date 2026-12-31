@@ -30,7 +30,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   `narrator.gd` writes them on a strip of paper between the thumbs. Never let him mention the lens cap, the marks on the post or your pet's name.
 - Old Moss is a body in `forest_sim.gd` now (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
 - Stand still in that grass and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out of the way.
-  He pushes from beside the ladder (`PUSH_AT`), so you see it go up. Watch until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
+  He takes a rung in both paws and stands up with it (`_moss_paws()`, `hold` in `pet_3d.gd` puts a paw on a spot in the world), side on to the grass (`BESIDE_IT`), so you see it go up. Watch until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
   and it's the roar, his name and the music; then he stands between you and the tree. He can't be fought yet. **Next piece: that fight**, a different
   line after it if you had watched, and the Forest changing once it's yours. Beaten, he isn't dead: he goes on doing his rounds (builder's pick).
 - In a fight his strip goes at once (`narrator.drop()`), nobody steers while Old Moss has the picture (`_steer()`), and `_music()` keeps the fight's music on

@@ -206,7 +206,7 @@ func _process(dt: float) -> void:
 	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
 	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
-	life.set_ladder(sim.ladder)
+	life.set_ladder(sim.ladder, sim.lifting)
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
 	var chest := Vector3(0, 0.7 + p.air, 0)

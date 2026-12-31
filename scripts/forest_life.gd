@@ -18,6 +18,7 @@ var _wait := 3.0
 var _rungs: Array[MeshInstance3D] = []        # the rope ladder, top rung first
 var _ropes: Array[MeshInstance3D] = []
 var _down := -1.0                             # how far down it hangs now, 0..1
+var _lifted := false
 
 
 func _ready() -> void:
@@ -225,7 +226,7 @@ const RUNGS := 7
 func _rope(h: Node3D) -> void:
 	var at := Node3D.new()
 	at.name = "Ladder"
-	at.position = Map.LADDER_WAY * 1.54 + Vector3(0, 2.80, 0)
+	at.position = Map.LADDER_WAY * Map.LADDER_OUT + Vector3(0, Map.LADDER_TOP, 0)
 	h.add_child(at)
 	for i in RUNGS:
 		_rungs.append(_piece(at, _board(0.60, 0.065, 0.06), "a9825a"))
@@ -247,16 +248,26 @@ func _piece(on: Node3D, mesh: Mesh, color: String) -> MeshInstance3D:
 	return m
 
 
-## 1 = pushed up in a heap on the edge of the boards, 0 = hanging to the ground. The bottom rung goes first.
-func set_ladder(up: float) -> void:
+## 1 = pushed up in a heap on the edge of the boards, 0 = hanging to the ground. It comes down a rung at a time, and `lifted` it goes up with the
+## rung Old Moss has hold of: what's above bunches up on his paws, what's below hangs from them.
+func set_ladder(up: float, lifted := false) -> void:
 	var down := 1.0 - clampf(up, 0.0, 1.0)
-	if is_equal_approx(down, _down):
+	if is_equal_approx(down, _down) and lifted == _lifted:
 		return
 	_down = down
+	_lifted = lifted
+	var grip := Map.ladder_grip(up) - Map.LADDER_TOP
+	var over := clampf((up - Map.OVER) / (1.0 - Map.OVER), 0.0, 1.0)
 	var last := Vector3(0, 0.02, -0.10)
 	for i in RUNGS:
 		var heap := clampf(i + 1 - down * RUNGS, 0.0, 1.0)                 # 0 hanging in its place, 1 in the heap
-		var to := Vector3(sin(i * 2.4) * 0.05 * heap, lerpf(-0.36 * (i + 1), 0.03 + 0.05 * (i % 3), heap), lerpf(0.0, -0.20 - 0.05 * (i % 4), heap))
+		var to := Vector3(sin(i * 2.4) * 0.05 * heap, lerpf(-Map.RUNG_GAP * (i + 1), 0.03 + 0.05 * (i % 3), heap), lerpf(0.0, -0.20 - 0.05 * (i % 4), heap))
+		if lifted:
+			var hang := -Map.RUNG_GAP * (i + 1)
+			var on_paws := grip + 0.05 * (Map.TAKES - i) if i < Map.TAKES else grip - Map.RUNG_GAP * (i - Map.TAKES)
+			heap = smoothstep(0.0, 0.20, on_paws - hang) if i < Map.TAKES else 0.0
+			var held := Vector3(0, maxf(hang, on_paws), (0.07 if i % 2 == 0 else -0.07) * heap)
+			to = held.lerp(Vector3(sin(i * 2.4) * 0.05, 0.03 + 0.05 * (i % 3), -0.20 - 0.05 * (i % 4)), over)
 		_rungs[i].position = to
 		_rungs[i].rotation = Vector3(0, sin(i * 1.7) * 0.25 * heap, 0.6 * float(i == 3) * (1.0 - heap) + sin(i * 3.1) * 0.12 * heap)
 		for side in 2:
