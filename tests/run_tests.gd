@@ -3789,21 +3789,19 @@ class SlowPage extends RefCounted:
 	var notes := {}                    # the page's small storage
 	var full := false
 
-	var in_between := {}               # another tab writes this the moment after we've looked
+	var touched := {}                  # every name anybody wrote to or cleared
 
-	func hold(path: String, text: String, was: Variant = null) -> void:
-		if was != null and in_between.has(path):
-			notes[path] = in_between[path]
-			in_between.erase(path)
-		if full and text != "" or was != null and notes.get(path, "") != was:
+	func hold(key: String, text: String) -> void:
+		touched[key] = true
+		if full and text != "":
 			return
 		if text == "":
-			notes.erase(path)
+			notes.erase(key)
 		else:
-			notes[path] = text
+			notes[key] = text
 
-	func held(path: String) -> Variant:
-		return notes.get(path, "")
+	func held(key: String) -> Variant:
+		return notes.get(key, "")
 
 	func lands(path: String) -> void:
 		stored = {"at": roundi(Time.get_unix_time_from_system() * 1000.0), "text": FileAccess.get_file_as_string(path)}

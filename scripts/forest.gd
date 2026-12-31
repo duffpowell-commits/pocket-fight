@@ -164,14 +164,14 @@ static func saved() -> bool:
 
 
 ## The save. Or what the page held on to, if that's newer because the tab was closed before the browser had put the file away. When it's the file
-## that can't be opened, the copy is better than nothing. One from a newer version of the game is left alone (Kept.hold()).
+## that can't be opened, the copy is better than nothing.
 static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
 	s.free()
 	var j := JSON.new()
-	if j.parse(Kept.held(forest_path)) != OK or not j.data is Dictionary or not ForestSim.opens(j.data.get("forest")) or j.data.get("_version") != float(Store.VERSION):
+	if j.parse(Kept.held(forest_path, Store.VERSION)) != OK or not j.data is Dictionary or not ForestSim.opens(j.data.get("forest")):
 		return d
 	var at: float = j.data["_saved_at"]
 	var file: Variant = d.get("_saved_at")
