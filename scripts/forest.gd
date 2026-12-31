@@ -26,6 +26,8 @@ var narrator: Narrator
 const SHOW := 3.4                        # seconds: the first time Old Moss sees you, the picture is his
 var _show := 0.0                         # seconds of that left
 var _his_side := INF                     # which way round him that picture is taken from
+var _peek := 0.0                         # 1 = still in the grass by the treehouse: the picture leaves the middle to him
+var _still := 0.0
 var _bands: Control                      # black above and below while it lasts, and his name
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
@@ -195,8 +197,14 @@ func _process(dt: float) -> void:
 		var far: float = side.dot(cam.global_position - p.at) / maxf(cam.global_position.distance_to(p.at), 0.1)      # is that side of the pet the near one?
 		if far * _side > 0.35:                          # the other one then: between your pet and the picture is where nobody sees them
 			_side = -_side
-		person.follow(p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
+		var spot: Vector3 = p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6
+		if _peek > 0.0:                                 # out of the picture's way, behind the pet
+			var line := _to_ladder()
+			spot = spot.lerp(p.at - line * 0.5 + line.cross(Vector3.UP) * -1.25, _peek)
+		person.follow(spot, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
 	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
+	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
+	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8))
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	life.set_ladder(sim.ladder)
 	sim.story.near = life.near(p.at)
@@ -303,8 +311,25 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+	if _peek > 0.0:
+		_past_the_grass(smoothstep(0.0, 1.0, _peek))
 	if _show > 0.0:
 		_his_picture(_showing())
+
+
+func _to_ladder() -> Vector3:
+	return ((sim.moss_spot(0.0, 1.9) - sim.pet.at) * Vector3(1, 0, 1)).normalized()
+
+
+## Still in the tall grass by the treehouse: over your pet's shoulder, with the ladder in the clear middle between the thumbs. Your pet used to stand
+## right in front of it. Nothing says why the picture moved. Push the stick and it's behind you again.
+func _past_the_grass(k: float) -> void:
+	var line := _to_ladder()
+	var right := line.cross(Vector3.UP)
+	var tall := upright()
+	var from: Vector3 = sim.pet.at - line * (3.3 if not tall else 4.6) + right * (1.35 if not tall else 0.75) + Vector3(0, 1.75 if not tall else 2.3, 0)
+	var to: Vector3 = sim.moss_spot(0.0, 1.9) + Vector3(0, 1.45 if not tall else 0.6, 0) + right * (0.35 if not tall else 0.0)
+	cam.global_transform = cam.global_transform.interpolate_with(Transform3D(Basis(), from).looking_at(to, Vector3.UP), k)
 
 
 ## Low on the left, as big as the screen has room for.
@@ -382,9 +407,10 @@ func _draw_bars() -> void:
 	var pw := minf(230.0, w * 0.22)
 	if sim.pet.f.hp < sim.pet.f.max_hp:
 		_bar(Rect2(w - 20 - pw if pad.left else 20.0, 36, pw, 18), sim.pet.f.hp / sim.pet.f.max_hp, UI.key("good"), "YOUR PET")
-	_clock(Vector2(w * 0.5, 40))
+	if _peek < 1.0:
+		_clock(Vector2(w * 0.5, 40 - 110.0 * smoothstep(0.0, 1.0, _peek)))      # up and away while there's something to see there
 	if sim.hidden:
-		_word(_bars, "HIDDEN", Vector2(w * 0.5, 104), 22, UI.key("good"), 200)
+		_word(_bars, "HIDDEN", Vector2(w * 0.5, 104).lerp(Vector2(w - 100.0 if pad.left else 100.0, 104), smoothstep(0.0, 1.0, _peek)), 22, UI.key("good"), 200)
 	# How sure the boar is, over its head: an eye that fills up.
 	if sim.notice > 0.02 and sim.boar_mood != "gone":
 		var at: Vector3 = sim.boar.at + Vector3(0, 1.75 * sim.t.boar_size, 0)

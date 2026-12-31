@@ -54,7 +54,8 @@ static func rounds(check: Callable, on: Node) -> void:
 			moods.append(s.moss_mood)
 			if s.moss_mood == "sit":
 				check.call(s.ladder == 1.0 and low < 0.05, "the ladder had come all the way down (%.2f) and is up again (%.2f)" % [low, s.ladder])
-				check.call(s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
+				run(s, 5.0)
+				check.call(s.moss_mood == "sit" and s.moss.b.mood == "sit" and s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
 				low = 1.0
 		half = half or s.moss_mood == "push" and s.ladder > 0.3 and s.ladder < 0.7
 		low = minf(low, s.ladder)
@@ -72,10 +73,10 @@ static func watched(check: Callable, on: Node) -> void:
 	s.story.said = {"wake": 1, "hide": 1}
 	s.pet.at = GRASS
 	s._moss_calm(0.3)
-	var got := run(s, 28.0)
+	var got := run(s, 32.0)
 	var at := kinds(got).find("watched")
 	check.call(at >= 0 and s.moss_watched and s.moss_mood != "guard", "you saw it, and he never knew")
-	check.call(lines(got) == [Story.SAYS["near"][0], Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
+	check.call(lines(got) == [Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
 	check.call(not Story.SAYS["rounds"][0].right(1) in [".", "?", "!"], "it really has no end")
 	s.pet.at = Vector3(1.0, 0, 6.0)
 	s.hour = 21.0                                  # the stream, the night: any other day he'd have something to say
@@ -93,12 +94,12 @@ static func watched(check: Callable, on: Node) -> void:
 	# Walking off before he has sat down, or being out in the open, isn't watching.
 	s = forest(on)
 	s.pet.at = GRASS
-	s._moss_calm(0.9)
-	run(s, 5.0)
+	s._moss_calm(0.86)
+	run(s, 3.0)
 	s.pet.at = Vector3(0, 0, 10)
 	run(s, 1.0)
 	s.pet.at = GRASS
-	run(s, 11.0)
+	run(s, 10.0)
 	check.call(s.moss_mood == "sit" and not s.moss_watched and not s.story.hush, "missing a bit of it doesn't count: %s" % s.moss_mood)
 	s.free()
 

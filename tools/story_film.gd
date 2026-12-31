@@ -52,8 +52,8 @@ func _initialize() -> void:
 			await _go(Vector2.ZERO, 16.0)
 		"walkin":
 			g.sim.story.said = {"wake": 1, "hide": 1, "near": 1}
-			g.sim._moss_calm(0.995)
-			for i in 200: g.sim.step(1.0 / 30.0)
+			g.sim._moss_calm(0.9)
+			for i in 270: g.sim.step(1.0 / 30.0)
 			g.sim.events.clear()
 			_at(tree + Vector3(-12.0, 0, 2.5), -PI / 2)
 			await _to([tree + Vector3(-7.0, 0, 3.0)], 1.0, 4.0)

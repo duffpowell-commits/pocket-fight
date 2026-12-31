@@ -29,7 +29,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - `forest_story.gd`: every line the narrator says in the Forest and when. No drawing, saved in `user://forest.json`. Each line once, none in a fight.
   `narrator.gd` writes them on a strip of paper between the thumbs. Never let him mention the lens cap, the marks on the post or your pet's name.
 - Old Moss is a body in `forest_sim.gd` now (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
-- Watch him from the tall grass until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
+- Stand still in that grass and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out of the way.
+  He pushes from beside the ladder (`PUSH_AT`), so you see it go up. Watch until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
   and it's the roar, his name and the music; then he stands between you and the tree. He can't be fought yet. **Next piece: that fight**, a different
   line after it if you had watched, and the Forest changing once it's yours. Beaten, he isn't dead: he goes on doing his rounds (builder's pick).
 - The marks on the post are in `forest_life.gd` (`CHILD`, `OTHER`). Pictures and films: `tools/story_shot.gd`, `tools/story_film.gd`. Tests: `tests/test_story.gd`.
