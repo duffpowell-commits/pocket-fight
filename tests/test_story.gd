@@ -494,49 +494,71 @@ static func music_for_both(check: Callable, on: Node) -> void:
 	audio.set_intensity(0.0)
 
 
-## Both his paws are on the ladder for as long as it's going up (Vig, PR 22: the paw stopped short of it), and if he sees you he drops it.
+## Both his paws are on the rung he takes it by before the ladder moves at all, and until it tips over the edge, whatever the sliders say (Vig and Codex,
+## PR 22: first the paw stopped short of it, then a quick push had it rising before he got there). If he sees you he drops it.
 static func paws_on_the_ladder(check: Callable, on: Node) -> void:
-	var g := scene(on, "paws")
-	var s: Node = g.sim
-	s.pet.at = GRASS
-	s._moss_calm(0.86)
-	var far := 0.0
-	var jump := 0.0
-	var frames := 0
-	var was := []
-	for i in int(14.0 / TICK):
-		g._process(TICK)
-		var now: Array = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
-		if s.moss_mood == "push":
+	for q: Array in [["as it is", {}], ["quickest", {"moss_push": 1.5}], ["widest", {"moss_round": 5.0}], ["quickest and widest", {"moss_push": 1.5, "moss_round": 5.0}],
+			["closest", {"moss_round": 2.2, "moss_push": 1.5}], ["smallest", {"moss_size": 1.0, "moss_push": 1.5}], ["biggest", {"moss_size": 2.6, "moss_push": 1.5}]]:
+		var g := scene(on, "paws")
+		var s: Node = g.sim
+		var before := {}
+		for k: String in q[1]:
+			before[k] = s.t.get(k)
+			s.t.set(k, q[1][k])
+		s.pet.at = GRASS
+		s._moss_calm(0.86)
+		var far := 0.0
+		var jump := 0.0
+		var frames := 0
+		var early := 0.0
+		var was := []
+		var size: float = s.t.moss_size
+		var rung: Node3D = g.life._rungs[Map.ladder_takes(size)]
+		var hung := INF
+		for i in int(24.0 / TICK):
+			g._process(TICK)
+			s.moss_notice = 0.0
+			if s.moss_mood == "sit":
+				break
+			if s.moss_mood != "push":
+				continue
+			var now: Array = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+			var gap := 0.0
+			for l: String in ["FL3", "FR3"]:
+				var paw: Vector3 = s.moss.b.ball([l, Vector3.ZERO, 0.0])
+				var at_ := rung.global_position
+				gap = maxf(gap, paw.distance_to(Geometry3D.get_closest_point_to_segment(paw, at_ - Vector3(0.30, 0, 0), at_ + Vector3(0.30, 0, 0))))
 			for r in now.size():
-				jump = maxf(jump, (now[r] as Vector3).distance_to(was[r]) if was.size() > 0 else 0.0)
-			if s.ladder > 0.02 and s.ladder < 0.85:
+				var went: float = (now[r] as Vector3).distance_to(was[r]) if was.size() > 0 else 0.0
+				jump = maxf(jump, went) if s.ladder < Map.OVER else jump
+				if went > 0.001 and gap > 0.05 * size + 0.09 and s.ladder < Map.OVER:
+					early += went
+			if s.ladder > 0.0 and s.ladder < Map.OVER:
 				frames += 1
-				for l: String in ["FL3", "FR3"]:
-					var paw: Vector3 = s.moss.b.ball([l, Vector3.ZERO, 0.0])
-					var near := INF
-					for r: Vector3 in now:
-						near = minf(near, paw.distance_to(Geometry3D.get_closest_point_to_segment(paw, r - Vector3(0.30, 0, 0), r + Vector3(0.30, 0, 0))))
-					far = maxf(far, near)
-		was = now
-	check.call(frames > 30 and far < 0.16, "a paw is never further than %.2f m from a rung, %d frames" % [far, frames])
-	check.call(jump < 0.30, "and it goes up smoothly, %.2f m a frame at most" % jump)
-	s._moss_calm(0.89)
-	while not (s.moss_mood == "push" and s.ladder > 0.4):
-		g._process(TICK)
-	s.moss_notice = 1.0
-	for i in int(1.5 / TICK):
-		g._process(TICK)
-	check.call(s.moss_mood != "push" and s.ladder == 0.0 and not s.lifting and s.moss.b.hold.is_empty(), "he sees you and lets go: it's hanging again (%.2f)" % s.ladder)
-	s._new_moss()
-	s._moss_calm(0.89)
-	while not (s.moss_mood == "push" and s.ladder > 0.4):
-		g._process(TICK)
-	s._moss_fight(true)
-	for i in int(0.6 / TICK):
-		g._process(TICK)
-	check.call(s.moss_mood == "fight" and s.ladder == 0.0 and s.moss.b.hold.is_empty(), "you jump him at it: both paws are free and it's hanging (%.2f)" % s.ladder)
-	done(g)
+				far = maxf(far, gap)
+			was = now
+		check.call(frames > 10 and far < 0.05 * size + 0.09 and early == 0.0, "%s: his paws are %.2f m from that rung at most, %d frames, and it never moves without them (%.2f)" % [q[0], far, frames, early])
+		check.call(jump < 0.30, "%s: it goes up smoothly, %.2f m a frame at most" % [q[0], jump])
+		check.call(s.moss_mood == "sit" and s.ladder == 1.0 and s.moss.b.hold.is_empty() and rung.global_position.y > Map.LADDER_TOP, "%s: it's over the edge and he has let go" % q[0])
+		for k: String in before:
+			s.t.set(k, before[k])
+		if q[0] == "as it is":
+			s._moss_calm(0.89)
+			while not (s.moss_mood == "push" and s.ladder > 0.4):
+				g._process(TICK)
+			s.moss_notice = 1.0
+			for i in int(1.5 / TICK):
+				g._process(TICK)
+			check.call(s.moss_mood != "push" and s.ladder == 0.0 and not s.lifting and s.moss.b.hold.is_empty(), "he sees you and lets go: it's hanging again (%.2f)" % s.ladder)
+			s._new_moss()
+			s._moss_calm(0.89)
+			while not (s.moss_mood == "push" and s.ladder > 0.4):
+				g._process(TICK)
+			s._moss_fight(true)
+			for i in int(0.6 / TICK):
+				g._process(TICK)
+			check.call(s.moss_mood == "fight" and s.ladder == 0.0 and s.moss.b.hold.is_empty(), "you jump him at it: both paws are free and it's hanging (%.2f)" % s.ladder)
+		done(g)
 
 
 ## The boar follows you into the tall grass by the treehouse, or finds you standing there: the picture is the fight's, not the ladder's, thumb off the

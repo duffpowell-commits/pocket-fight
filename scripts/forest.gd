@@ -209,7 +209,7 @@ func _process(dt: float) -> void:
 	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour, sim.mine)
 	place.sparks(p.at, sim.night())
-	life.set_ladder(sim.ladder, sim.lifting)
+	life.set_ladder(sim.ladder, sim.lifting, sim.t.moss_size)
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
 	var chest := Vector3(0, 0.7 + p.air, 0)
@@ -480,7 +480,7 @@ func _react(e: Dictionary) -> void:
 		"moss_push":                      # he stops talking in the middle of a sentence, and so does the music
 			if sim.watching():
 				narrator.stop()
-				get_node("/root/Audio").duck(sim.t.moss_push + 5.0)
+				get_node("/root/Audio").duck(sim.t.moss_push + 7.0)
 			if sim.pet.at.distance_to(e.at) < 14.0:
 				_sfx("beast_grunt", 0.55, -12.0)
 		"rung":

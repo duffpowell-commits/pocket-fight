@@ -65,15 +65,20 @@ static func trees() -> Array:
 
 
 ## Where a body this wide ends up if it walks into a trunk: beside it.
-## Old Moss takes the ladder by one rung and stands up with it: how high that rung is when the ladder is this far up (0..1). The last bit of the
-## way it all goes over the edge.
+## Old Moss takes the ladder by one rung and stands up with it. Which rung (0 is the top one) and how high he gets it before it all goes over the
+## edge depend on how big he is; how high it is now, on how far up the ladder is (0..1).
 const RUNG_GAP := 0.36
-const TAKES := 4                            # that rung, from the top
+const RUNGS := 7
 const OVER := 0.85
 
-static func ladder_grip(up: float) -> float:
-	var from := LADDER_TOP - RUNG_GAP * (TAKES + 1)
-	return lerpf(from, 2.32, up / OVER) if up < OVER else lerpf(2.32, LADDER_TOP, (up - OVER) / (1.0 - OVER))
+static func ladder_takes(size: float) -> int:
+	return clampi(roundi((LADDER_TOP - 0.57 * size) / RUNG_GAP) - 1, 0, RUNGS - 1)
+
+
+static func ladder_grip(up: float, size: float) -> float:
+	var from := LADDER_TOP - RUNG_GAP * (ladder_takes(size) + 1)
+	var to := maxf(from, minf(2.32, 1.326 * size))
+	return lerpf(from, to, up / OVER) if up < OVER else lerpf(to, LADDER_TOP, (up - OVER) / (1.0 - OVER))
 
 
 static func push_out(p: Vector3, wide: float) -> Vector3:

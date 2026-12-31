@@ -220,7 +220,7 @@ func _cut(h: Node3D, along: float, high: float, long: float, tilt: float, color:
 
 # ---------------------------------------------------------------- the rope ladder
 
-const RUNGS := 7
+const RUNGS := Map.RUNGS
 
 
 func _rope(h: Node3D) -> void:
@@ -250,13 +250,14 @@ func _piece(on: Node3D, mesh: Mesh, color: String) -> MeshInstance3D:
 
 ## 1 = pushed up in a heap on the edge of the boards, 0 = hanging to the ground. It comes down a rung at a time, and `lifted` it goes up with the
 ## rung Old Moss has hold of: what's above bunches up on his paws, what's below hangs from them.
-func set_ladder(up: float, lifted := false) -> void:
+func set_ladder(up: float, lifted := false, size := 1.75) -> void:
 	var down := 1.0 - clampf(up, 0.0, 1.0)
 	if is_equal_approx(down, _down) and lifted == _lifted:
 		return
 	_down = down
 	_lifted = lifted
-	var grip := Map.ladder_grip(up) - Map.LADDER_TOP
+	var grip := Map.ladder_grip(up, size) - Map.LADDER_TOP
+	var takes := Map.ladder_takes(size)
 	var over := clampf((up - Map.OVER) / (1.0 - Map.OVER), 0.0, 1.0)
 	var last := Vector3(0, 0.02, -0.10)
 	for i in RUNGS:
@@ -264,8 +265,8 @@ func set_ladder(up: float, lifted := false) -> void:
 		var to := Vector3(sin(i * 2.4) * 0.05 * heap, lerpf(-Map.RUNG_GAP * (i + 1), 0.03 + 0.05 * (i % 3), heap), lerpf(0.0, -0.20 - 0.05 * (i % 4), heap))
 		if lifted:
 			var hang := -Map.RUNG_GAP * (i + 1)
-			var on_paws := grip + 0.05 * (Map.TAKES - i) if i < Map.TAKES else grip - Map.RUNG_GAP * (i - Map.TAKES)
-			heap = smoothstep(0.0, 0.20, on_paws - hang) if i < Map.TAKES else 0.0
+			var on_paws := grip + 0.05 * (takes - i) if i < takes else grip - Map.RUNG_GAP * (i - takes)
+			heap = smoothstep(0.0, 0.20, on_paws - hang) if i < takes else 0.0
 			var held := Vector3(0, maxf(hang, on_paws), (0.07 if i % 2 == 0 else -0.07) * heap)
 			to = held.lerp(Vector3(sin(i * 2.4) * 0.05, 0.03 + 0.05 * (i % 3), -0.20 - 0.05 * (i % 4)), over)
 		_rungs[i].position = to
