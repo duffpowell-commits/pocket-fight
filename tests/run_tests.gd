@@ -9,7 +9,8 @@ const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const MadePets = preload("res://tests/test_made_pets.gd")
 
-const OWN_FOLDER := "WildmadeTests"
+const HALF := "TESTS_HALF"                 # set to "2" in the second Godot this starts for itself
+static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(HALF)
 
 var n := 0
 var bad := 0
@@ -28,10 +29,23 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
+## The tests are shared out over two Godots at once, each with its own folder: CI gives them 120 seconds, and a slow machine needed 119 for one.
+## The second one writes to a file, which is printed here when both are done. If it doesn't get to its last line, that's a failure too.
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
+	var second := OS.get_environment(HALF) == "2"
+	var said := OS.get_user_data_dir().get_base_dir().path_join("second_half_%d.log" % OS.get_process_id())
+	var other := -1
+	if not second and OS.get_name() == "Linux" and OS.get_environment(HALF) == "":
+		OS.set_environment(HALF, "2")
+		other = OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --path \"$1\" --script tests/run_tests.gd > \"$2\" 2>&1", OS.get_executable_path(), ProjectSettings.globalize_path("res://"), said])
+		OS.unset_environment(HALF)
+	var i := -1
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
+			i += 1
+			if (second or other > 0) and (i % 2 == 1) != second:
+				continue
 			n += 1
 			var before := bad
 			Engine.max_fps = 0             # nobody is watching: a test that waits for a frame doesn't wait for a sixtieth of a second
@@ -39,6 +53,21 @@ func _initialize() -> void:
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
 	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
+	if second:
+		print("SECOND HALF %d %d" % [n, bad])
+		quit(0)
+		return
+	if other > 0:
+		while OS.is_process_running(other):
+			OS.delay_msec(50)
+		var log_ := FileAccess.get_file_as_string(said)
+		DirAccess.remove_absolute(said)
+		print(log_)
+		var last := RegEx.create_from_string("(?m)^SECOND HALF (\\d+) (\\d+)$").search(log_)
+		n += int(last.get_string(1)) if last != null else 1
+		bad += int(last.get_string(2)) if last != null else 1
+		if last == null:
+			print("  failed: the second half stopped before its end")
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
@@ -335,14 +364,20 @@ func test_people_stand_their_own_way() -> void:
 		check(off < 0.006 and tip < 2.0 and slid < 0.001, "%s stands flat: ankles %.1f mm off, soles tipped %.1f degrees, slid %.2f mm" % [who, off * 1000.0, tip, slid * 1000.0])
 		hands[who] = k.get_bone_global_pose(p._ix["armR2"]).origin
 		var most := 0.0
-		var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
-		for i in 60:
-			p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
-			p.pose(1.0 / 60.0)
-			var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
-			most = maxf(most, was.distance_to(now))
-			was = now
-		check(most < 0.12, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
+		for foot: float in [0.0, 0.2, 0.4, 0.6, 0.8]:              # whichever foot goes first
+			p.speed = 0.0
+			p._phase = foot
+			p._t = foot * 10.0
+			for i in 30:
+				p.pose(1.0 / 60.0)
+			var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+			for i in 40:
+				p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
+				p.pose(1.0 / 60.0)
+				var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+				most = maxf(most, was.distance_to(now))
+				was = now
+		check(most < 0.07, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
 		p.free()
 	check(hands["ponytail"].distance_to(hands["bob"]) > 0.08 and hands["locs"].distance_to(hands["bob"]) > 0.08, "they don't all hold their hands the same way")
 
@@ -2550,6 +2585,10 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 			var cut := 0
 			var under := 0
 			var lost := 0
+			var run := 0
+			var longest := 0
+			var away := 0
+			var longest_away := 0
 			for i in 960:
 				if fight and i == 0:
 					g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
@@ -2580,13 +2619,18 @@ func test_a_real_fight_stays_in_the_picture() -> void:
 						hid = hid or g.pad.spot(m).distance_to(h) < g.pad.SPOTS[m][2]
 				cut += int(out)
 				under += int(hid)
+				run = run + 1 if out or hid else 0
+				longest = maxi(longest, run)
 				var gone := false
 				for end: float in [0.95, -0.95]:
 					gone = gone or not screen.has_point(g.cam.unproject_position(g.sim.boar.at + g.sim.boar.fwd() * end + Vector3(0, 0.6, 0)))
 				lost += int(fight and gone)
+				away = away + 1 if fight and gone else 0
+				longest_away = maxi(longest_away, away)
 			var doing := "%s, %s" % [see, "a real fight" if fight else "through the trees"]
 			check(n > 600, "%s: long enough to tell: %d frames" % [doing, n])
 			check(cut * 100 <= n and under * 50 <= n and lost * 50 <= n, "%s, %d frames: your pet is cut off in %d and under a button in %d; the boar is cut off in %d" % [doing, n, cut, under, lost])
+			check(longest <= 5 and longest_away <= 20, "%s: never for long: your pet %d frames in a row at most, the boar %d" % [doing, longest, longest_away])
 		v.free()
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))

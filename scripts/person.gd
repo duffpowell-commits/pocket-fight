@@ -45,6 +45,7 @@ var skeleton: Skeleton3D
 var parts := {}                  # slot -> MeshInstance3D: face hair ears earrings glasses base top pants shoes
 var _ix := {}
 var _t := 0.0
+var _rests := -1.0                # how much of its standing pose it's in; under 0 = not posed yet
 var _phase := 0.0
 var _head := Vector2.ZERO
 var _sway := Vector2.ZERO
@@ -257,7 +258,9 @@ func pose(dt: float) -> void:
 		_turn("arm%s0" % side[0], Vector3(-sin(p) * lerpf(0.42, 0.75, run) * k + breath * 0.012, 0, out * (BODY[design.size].hang - 0.05 * run + breath * 0.008)))
 		_turn("arm%s1" % side[0], Vector3(0.14 + 0.22 * k + 1.15 * run - sin(p) * 0.16 * k, 0, out * 0.06))
 		_turn("arm%s2" % side[0], Vector3(0.05, 0, out * 0.05))
-	_stand(1.0 - smoothstep(0.0, 0.35, speed), breath)
+	var rests := 1.0 - smoothstep(0.0, 0.35, speed)
+	_rests = rests if _rests < 0.0 else move_toward(_rests, rests, dt * 6.0)      # a sixth of a second out of a stance, so a hand never jumps
+	_stand(_rests, breath)
 	_look_at_it(dt, run, w, k)
 	_swing_hair(dt)
 
