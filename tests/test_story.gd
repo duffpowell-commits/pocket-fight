@@ -585,6 +585,7 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 				check.call(moods == (["guard", "fight", "back", "round", "push", "sit"] if q2[1] == 0.0 else ["guard", "fight", "back", "round", "sit"]) and s.ladder == 1.0 and snap < 0.45, "and then %s, with the ladder at %.2f, %.2f m a frame at most" % [moods, s.ladder, snap])
 				s.pet.at = GRASS
 			s._moss_calm(0.6)
+			s._up = 7
 			s.ladder = 1.0
 			var least := 1.0
 			for i in int(20.0 / TICK):
@@ -601,6 +602,86 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 				g._process(TICK)
 			check.call(s.moss_mood == "fight" and s.ladder == 0.0 and s.moss.b.hold.is_empty(), "you jump him at it: both paws are free and it's hanging (%.2f)" % s.ladder)
 		done(g)
+
+
+## Whatever happens to him and whenever, with the sliders going up and down too: the ladder only goes up on his paws or over the edge, it never jumps, once
+## it's coming down it gets there, and he only ever sits down with it up (Codex, PR 22: seen with three rungs down, he sat under a ladder that hung).
+static func ladder_whatever_happens(check: Callable, on: Node) -> void:
+	for part: float in [6.0, 5.0, 4.0, 3.0, 2.0, 1.0]:            # seen while it's that far down, and back in right by the ladder
+		var g := scene(on, "part")
+		var s: Node = g.sim
+		s._moss_calm(0.34)
+		s.pet.at = Map.HOME
+		while s.ladder > part / 7.0 + 0.001:
+			g._process(TICK)
+		s.moss_mood = "guard"
+		s.moss.at = s.moss_spot(TAU - 0.3, s.t.moss_round)
+		s._moss_left = 0.0
+		var moods := []
+		for i in int(40.0 / TICK):
+			g._process(TICK)
+			if moods.is_empty() or moods[-1] != s.moss_mood:
+				moods.append(s.moss_mood)
+			if s.moss_mood == "sit":
+				break
+		check.call(moods.slice(-2) == ["push", "sit"] and s.ladder == 1.0 and s.moss.b.hold.is_empty(), "seen with %d rungs up: %s, and it's up (%.2f)" % [part, moods, s.ladder])
+		done(g)
+	var rng := RandomNumberGenerator.new()
+	var sits := 0
+	for go in 3:
+		var g := scene(on, "whatever")
+		var s: Node = g.sim
+		rng.seed = go + 1
+		var before := {}
+		for k: String in ["moss_push", "moss_size", "moss_round", "moss_walk"]:
+			before[k] = s.t.get(k)
+		var bad := []
+		var sat := 0
+		var fell := 0.0
+		var next := 0.0
+		var was: float = s.ladder
+		var mood: String = s.moss_mood
+		var at_ := []
+		s._moss_calm(rng.randf())
+		g._process(TICK)
+		for i in int(100.0 / TICK):
+			next -= TICK
+			if next <= 0.0:
+				next = rng.randf_range(0.3, 9.0)
+				match rng.randi() % 4:
+					0: s.moss_notice = 1.0
+					1: s.pet.at = Map.HOME if rng.randf() < 0.7 else GRASS
+					2:
+						var k: String = before.keys()[rng.randi() % before.size()]
+						var span: Array = load("res://scripts/brawl_tuning.gd").TUNE[k]
+						s.t.set(k, rng.randf_range(maxf(span[0], 0.8 if k == "moss_walk" else 0.0), span[1]))
+			was = s.ladder
+			mood = s.moss_mood
+			var lifted: bool = s.lifting
+			at_ = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+			s.pet.f.hp = s.pet.f.max_hp
+			s.boar.at = Vector3(-14, 0, -14)
+			g._process(TICK)
+			if s.ladder > was + 0.0001 and not (s.moss_mood in ["push", "sit"] and s._took > s.TAKES_SECS and lifted or lifted and was >= Map.OVER):
+				bad.append("up by itself %.2f to %.2f, %s" % [was, s.ladder, s.moss_mood])
+			if mood != "sit" and s.moss_mood == "sit":
+				sat += 1
+				if s.ladder < 1.0:
+					bad.append("sat with it at %.2f" % s.ladder)
+			fell = 0.0 if s.ladder == 0.0 or s.ladder == 1.0 or s.moss_mood == "push" else fell + TICK
+			if fell > 30.0:
+				bad.append("left hanging at %.2f" % s.ladder)
+				fell = 0.0
+			for r in at_.size():
+				var went: float = (at_[r] as Vector3).distance_to(g.life._rungs[r].global_position)
+				if went > 0.50:
+					bad.append("a rung jumped %.2f m at %.2f, %s" % [went, was, s.moss_mood])
+		for k: String in before:
+			s.t.set(k, before[k])
+		sits += sat
+		check.call(bad.is_empty(), "go %d: he sat down %d times. %d things wrong: %s" % [go, sat, bad.size(), bad.slice(0, 4)])
+		done(g)
+	check.call(sits > 1, "he sat down %d times in all" % sits)
 
 
 ## The boar follows you into the tall grass by the treehouse, or finds you standing there: the picture is the fight's, not the ladder's, thumb off the
