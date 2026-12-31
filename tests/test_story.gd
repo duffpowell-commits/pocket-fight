@@ -498,7 +498,10 @@ static func music_for_both(check: Callable, on: Node) -> void:
 ## PR 22: first the paw stopped short of it, then a quick push had it rising before he got there). If he sees you he drops it.
 static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 	for q: Array in [["as it is", {}], ["quickest", {"moss_push": 1.5}], ["widest", {"moss_round": 5.0}], ["quickest and widest", {"moss_push": 1.5, "moss_round": 5.0}],
-			["closest", {"moss_round": 2.2, "moss_push": 1.5}], ["smallest", {"moss_size": 1.0, "moss_push": 1.5}], ["biggest", {"moss_size": 2.6, "moss_push": 1.5}]]:
+			["closest", {"moss_round": 2.2, "moss_push": 1.5}], ["smallest", {"moss_size": 1.0, "moss_push": 1.5}], ["biggest", {"moss_size": 2.6, "moss_push": 1.5}],
+			["slower while he walks up", {"moss_push": 1.5}, "walks", {"moss_push": 8.0}], ["quicker while he walks up", {"moss_push": 8.0}, "walks", {"moss_push": 1.5}],
+			["slower half way", {"moss_push": 1.5}, "half way", {"moss_push": 8.0}], ["quicker half way", {"moss_push": 8.0}, "half way", {"moss_push": 1.5}],
+			["bigger while he walks up", {}, "walks", {"moss_size": 2.6}], ["bigger half way", {}, "half way", {"moss_size": 2.6}], ["smaller half way", {}, "half way", {"moss_size": 1.0}]]:
 		var g := scene(on, "paws")
 		var s: Node = g.sim
 		var before := {}
@@ -522,6 +525,13 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 				break
 			if s.moss_mood != "push":
 				continue
+			if q.size() > 2 and (q[2] == "walks" or s.ladder > 0.4):       # somebody has the TUNE panel open
+				for k: String in q[3]:
+					if not k in before:
+						before[k] = s.t.get(k)
+					s.t.set(k, q[3][k])
+			if s.ladder > 0.0 and s._took <= 0.0:
+				early += 1.0
 			var now: Array = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
 			var gap := 0.0
 			for l: String in ["FL3", "FR3"]:
@@ -543,13 +553,45 @@ static func paws_on_the_ladder(check: Callable, on: Node) -> void:
 		for k: String in before:
 			s.t.set(k, before[k])
 		if q[0] == "as it is":
-			s._moss_calm(0.89)
-			while not (s.moss_mood == "push" and s.ladder > 0.4):
+			for q2: Array in [[0.05, 0.0], [0.4, 0.0], [0.8, 0.0], [0.86, 1.0], [0.9, 1.0], [0.97, 1.0]]:
+				s.moss_notice = 0.0
+				s._moss_calm(0.89)
+				while not (s.moss_mood == "push" and s.ladder > q2[0]):
+					g._process(TICK)
+				s.moss_notice = 1.0
+				var snap := 0.0
+				was = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+				for i in int(1.5 / TICK):
+					g._process(TICK)
+					for r in was.size():
+						snap = maxf(snap, (was[r] as Vector3).distance_to(g.life._rungs[r].global_position))
+						was[r] = g.life._rungs[r].global_position
+				check.call(s.moss_mood != "push" and s.ladder == q2[1] and not s.lifting and s.moss.b.hold.is_empty() and snap < 0.30,
+					"he sees you with it %.2f of the way up and lets go: it ends at %.2f, %.2f m a frame at most" % [q2[0], s.ladder, snap])
+				if q2[0] != 0.4 and q2[0] != 0.9:
+					continue
+				s.pet.at = Map.HOME                                   # you're gone: he goes on with his round, and the ladder never jumps
+				var moods := []
+				for i in int(60.0 / TICK):
+					s.moss_notice = 0.0
+					g._process(TICK)
+					if moods.is_empty() or moods[-1] != s.moss_mood:
+						moods.append(s.moss_mood)
+					for r in was.size():
+						snap = maxf(snap, (was[r] as Vector3).distance_to(g.life._rungs[r].global_position))
+						was[r] = g.life._rungs[r].global_position
+					if s.moss_mood == "sit":
+						break
+				check.call(moods == (["guard", "fight", "back", "round", "push", "sit"] if q2[1] == 0.0 else ["guard", "fight", "back", "round", "sit"]) and s.ladder == 1.0 and snap < 0.45, "and then %s, with the ladder at %.2f, %.2f m a frame at most" % [moods, s.ladder, snap])
+				s.pet.at = GRASS
+			s._moss_calm(0.6)
+			s.ladder = 1.0
+			var least := 1.0
+			for i in int(20.0 / TICK):
+				s.moss_notice = 0.0
 				g._process(TICK)
-			s.moss_notice = 1.0
-			for i in int(1.5 / TICK):
-				g._process(TICK)
-			check.call(s.moss_mood != "push" and s.ladder == 0.0 and not s.lifting and s.moss.b.hold.is_empty(), "he sees you and lets go: it's hanging again (%.2f)" % s.ladder)
+				least = minf(least, s.ladder)
+			check.call(s.moss_mood == "sit" and least == 1.0, "back in half way round with the ladder up, it stays up (%.2f)" % least)
 			s._new_moss()
 			s._moss_calm(0.89)
 			while not (s.moss_mood == "push" and s.ladder > 0.4):
