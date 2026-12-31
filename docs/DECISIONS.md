@@ -1,5 +1,13 @@
 # Decisions (newest first)
 
+## 2026-12-31 (later still): a scar and a walk home
+- **Losing costs what the scope doc says** (card 4): a scar that stays, and a walk home. Lost ground comes in a piece of its own.
+- **The scar is where the last blow landed:** a tusk leaves one cut, Old Moss's paw three. Ten places, one scar each, and then there's no room left.
+  It changes nothing about how your pet fights (builder's pick).
+- **The save keeps the place and who gave it, not a spot on a model,** so it's the same scar on any animal, and will be on the same one grown up.
+- **You see them go, and then somebody switches the camera off** (builder's pick). It makes the narrator's line in the morning true, and says nothing about it.
+  The morning starts close on the new scar. SKIP goes straight there.
+
 ## 2026-12-31 (later): Old Moss fights, and the Forest is yours
 - **Four moves, and breaking a part stops one of them:** SHOVE (always there), TOSS (antlers), SLAM (legs), BELLOW (throat).
 - **He's slower than the boar and hits harder.** 320 health against your pet's own, with long wind-ups you can read.

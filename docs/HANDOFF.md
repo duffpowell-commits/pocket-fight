@@ -22,7 +22,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
-- Not in it yet: scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
+- Not in it yet: losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
 - Browser check: `tools/web_save_check.mjs forest`.
 
 ## The Forest's story, first piece (#22)
@@ -48,6 +48,14 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   you near. All in `yours()` in `forest_place.gd`, `forest_life.gd` and `_think()`.
 - The camera stands further back and lower for him (`_big` in `brawl.gd`). Films: `tools/moss_film.gd` (`--moves=1`, `--end=1`). Bot, 8 fights each: see DECISIONS.
 
+## Scars and the walk home
+- `scars.gd`: ten places, which part leaves which, and where that is on a skin (`seat()` looks for it once a mesh). `forest_sim.gd` adds one when a fight is lost and
+  keeps the list in the save (`forest.scars`); `beast.gd` `wear_scars()` hands them to the skin; `shaders/scars.gdshaderinc` draws them in both pet shaders.
+  They show from the next morning. Look at them on six pets with `tools/scar_shot.gd`.
+- `walk_home.gd`: the scene after CARRY IT HOME. The loss is already saved and the simulation stands still; `_sleep()` in `forest.gd` makes the morning, watched or
+  skipped. `person.gd` got `kneel`, `arms` and `cradle()`, `beast.gd` the pose "carried". Film it with `tools/home_film.gd`.
+- The rule tests are dealt out by what they cost (`SLOW` in `run_tests.gd`). CI gives them 120 seconds.
+
 ## A new game starts with the interview (on main)
 - Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, MORE (START OVER lives there).
 - `scenes/new_pet.tscn` + `new_pet.gd`: ten questions, the pet they lead to, the hand edit, colors, a name, KEEP. `NewPet.own = true` opens the
@@ -58,7 +66,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
 
 ## Next, in order
-1. Lasting scars and the walk home, powers from what you beat, lost ground, then fights with the otter and the bat.
+1. Powers from what you beat, lost ground, then fights with the otter and the bat.
 2. The challenger, your pet grown up, and the one night as your myth (scope doc, section 6).
 3. Each animal's own move, and a writing review of the quiz's narrator lines.
 4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
