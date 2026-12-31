@@ -62,6 +62,9 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in two halves at once (`TESTS_HALF` in `tests/run_tests.gd`):
   CI gives them 120 seconds and one Godot needed 119. A person takes a sixth of a second to leave their stance (`_rests` in `person.gd`), so a hand no
   longer jumps 14 cm in a frame. The camera test now also limits how long anything may be cut off in a row (Codex, PR 20).
+- 2026-12-31 Claude: Codex's review of the player maker. WHO ARE YOU? opens whatever the settings file holds for the player; turning the phone while
+  it's open closes the four up or spreads them out; a script error in either half of the rule tests, a missing test or a half that stops early is a
+  failure (`tools/test_the_tests.sh` breaks a copy on purpose to check that -> TEST THE TESTS PASS).
 - 2026-12-30 Claude: Vig's play of build 59: in some blows the snake's tail left the screen, or its head went behind the boar's health. `_hold()` in
   `brawl.gd` has the last word after `_room_for()`: every bone of the pet, and the end of its tail, stays on the screen, below the health and clear of
   the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of

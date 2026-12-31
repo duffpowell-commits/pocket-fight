@@ -64,7 +64,8 @@ func _ready() -> void:
 	layer.add_child(_root)
 	_fit()
 	get_viewport().size_changed.connect(_turned)
-	if (s.get_value("player") as Dictionary).is_empty():
+	var made: Variant = s.get_value("player")      # out of a file: it can be anything
+	if not made is Dictionary or made.is_empty():
 		_who()
 	else:                                          # somebody already made: go straight back to them
 		_make(mine)
@@ -427,6 +428,7 @@ func _process(dt: float) -> void:
 		var p := people[i]
 		p.visible = page == "who" or i == picked
 		var to := _spot(i, i == picked)
+		p.position.x = to.x                      # closer together on an upright screen
 		var d := to.z - p.position.z
 		p.speed = move_toward(p.speed, clampf(absf(d) * 4.0, 0.0, 1.1), dt * 6.0)
 		p.position.z += clampf(d, -p.speed * dt, p.speed * dt)

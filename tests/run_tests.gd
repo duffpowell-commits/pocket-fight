@@ -16,9 +16,26 @@ var n := 0
 var bad := 0
 
 
+## A line of script that can't run stops its test there, and nothing after it is checked. The engine only prints that, so it's counted here: the
+## test fails, in either half. (tools/test_the_tests.sh breaks the tests on purpose to see that they notice.)
+class Broken extends Logger:
+	var lock := Mutex.new()
+	var times := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _why: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			lock.lock()
+			times += 1
+			lock.unlock()
+
+
+var broken := Broken.new()
+
+
 ## Everything these tests save goes in a folder of their own, however they're started and wherever they stop: the game's folder,
 ## with a player's fight, tally and settings in it, is never opened. This runs before the first autoload reads or writes a file.
 func _init() -> void:
+	OS.add_logger(broken)
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", OWN_FOLDER)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
@@ -41,6 +58,7 @@ func _initialize() -> void:
 		other = OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --path \"$1\" --script tests/run_tests.gd > \"$2\" 2>&1", OS.get_executable_path(), ProjectSettings.globalize_path("res://"), said])
 		OS.unset_environment(HALF)
 	var i := -1
+	var counted := 0                       # broken lines already laid at a test's door
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			i += 1
@@ -49,13 +67,18 @@ func _initialize() -> void:
 			n += 1
 			var before := bad
 			Engine.max_fps = 0             # nobody is watching: a test that waits for a frame doesn't wait for a sixtieth of a second
+			var broke := broken.times
 			await call(m.name)
+			check(broken.times == broke, "a script broke while it ran: see SCRIPT ERROR above")
+			counted += broken.times - broke
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
 	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
+	OS.remove_logger(broken)
+	check(broken.times == counted, "a script broke before, between or after the tests: see SCRIPT ERROR above")
 	if second:
 		print("SECOND HALF %d %d" % [n, bad])
-		quit(0)
+		quit(1 if bad > 0 else 0)
 		return
 	if other > 0:
 		while OS.is_process_running(other):
@@ -68,6 +91,9 @@ func _initialize() -> void:
 		bad += int(last.get_string(2)) if last != null else 1
 		if last == null:
 			print("  failed: the second half stopped before its end")
+		else:
+			check(OS.get_process_exit_code(other) == (1 if last.get_string(2) != "0" else 0), "the second half ended with %d" % OS.get_process_exit_code(other))
+			check(n == i + 1, "all %d tests ran, not %d" % [i + 1, n])
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
@@ -605,6 +631,62 @@ func test_player_maker_saves() -> void:
 	p.free()
 	s.values = was
 	s.save_settings()
+
+
+## What the settings file holds for the player can be anything: the screen opens all the same, on the four or on who was made.
+func test_player_maker_opens_on_any_save() -> void:
+	const W = preload("res://scripts/people/wardrobe.gd")
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	var me := W.start("waves")
+	me.merge({"hair": "afro", "size": "heavy", "height": "tall"}, true)
+	for case: Array in [[{}, "locs", "who", "locs"], ["bob", "bob", "who", "bob"], [3, "waves", "who", "waves"], [[1, 2], "bob", "who", "bob"], [null, "somebody_gone", "who", "ponytail"], [true, "bob", "who", "bob"], [{"from": 4, "hair": "wings"}, "bob", "make", "ponytail"], [me, "bob", "make", "waves"]]:
+		var file := ConfigFile.new()                                            # the way a player gets there: out of the file, onto the screen
+		file.set_value("settings", "player", case[0])
+		file.set_value("settings", "person", case[1])
+		file.save(s.PATH)
+		s.load_settings()
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		root.add_child(w)
+		check(w.page == case[2] and w.people.size() == 4 and w._root != null and w._root.find_child("Me", true, false) != null, "%s opens on %s, with its button" % [case[0], case[2]])
+		check(w.picked >= 0 and w.people[w.picked].design.get("from") == case[3], "%s is %s" % [case[0], case[3]])
+		if case[0] is Dictionary and case[0] == me:
+			check(w.design == me and w.people[w.picked].design == me, "who was made is there again, whole")
+		w.free()
+	s.values = was
+	s.save_settings()
+
+
+## Turn the phone while it's open: the four close up or spread out, whole, and each one still answers to the button over them.
+func test_player_maker_turns_with_the_phone() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	var v := SubViewport.new()
+	v.size = Vector2i(1168, 540)
+	root.add_child(v)
+	var w: Node = load("res://scenes/who.tscn").instantiate()
+	v.add_child(w)
+	w.set_process(false)
+	w.cam.make_current()
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078), Vector2i(1168, 540), Vector2i(960, 2078)]:
+		v.size = see
+		for i in 3:
+			await process_frame
+		for k in 90:
+			w._process(1.0 / 30.0)
+		for i in 4:
+			var who_: Node3D = w.people[i]
+			var box: AABB = who_.global_transform * _whole(who_)
+			var on := Rect2(w.cam.unproject_position(box.get_center()), Vector2.ZERO)
+			for c in 8:
+				on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+			check(on.position.x > 0.0 and on.end.x < see.x and on.position.y > 0.0 and on.end.y < see.y, "%s: person %d is all in the picture: %s" % [see, i, on])
+			var b: Rect2 = w._root.find_child("P%d" % i, true, false).get_global_rect()
+			check(b.has_point(w.cam.unproject_position(box.get_center())), "%s: the button over person %d is over them: %s" % [see, i, b])
+	v.free()
+	s.values = was
 
 
 ## The maker's screen: nothing off the side, everything big enough for a thumb, changes show at once, and backing out loses nothing.
