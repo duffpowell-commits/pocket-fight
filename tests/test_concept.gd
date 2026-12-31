@@ -26,7 +26,7 @@ static func whole_way(check: Callable, tree: SceneTree) -> void:
 	My.adopt(r, My.MadePet.data(My.Maker.build(r, 3.0)))       # a rough body will do for the fight
 	# the fight ends on a way on, whoever won
 	for won: bool in [true, false]:
-		var g: Node = load("res://scenes/brawl.tscn").instantiate(); tree.root.add_child(g); g.set_process(false); g.checkpoint(); check.call(not B.saved_fight().is_empty() and B.whose() == Recipe.code(r), "a fight knows whose it is"); g.sim.over = "won" if won else "lost"; g._card(won, [1, int(won)]); var b := buttons(g._sheet)
+		var g: Node = load("res://scenes/brawl.tscn").instantiate(); tree.root.add_child(g); g.set_process(false); g.checkpoint(); check.call(not B.saved_fight().is_empty() and B.whose() == Recipe.mark_of(My.path) and B.whose() != "", "a fight knows whose it is"); g.sim.over = "won" if won else "lost"; g._card(won, [1, int(won)]); var b := buttons(g._sheet)
 		check.call("CARRY ON" in b and "FIGHT AGAIN" in b and not "TITLE" in b and Concept.ending and Concept.won == won, "%s: %s" % ["won" if won else "lost", b]); g.free(); B.forget_fight()
 		c = S.instantiate(); tree.root.add_child(c); var w := words(c)
 		check.call("MAKE ANOTHER ANIMAL" in buttons(c) and "MYTH MAKER" in buttons(c) and w.contains("beat the boar" if won else "boar won") and w.contains("full game") and w.contains(Recipe.code(r)), "the ending is fair, says a full game is coming and offers another animal: %s | %s" % [buttons(c), w]); c.free()
@@ -89,6 +89,22 @@ static func back_and_forth(check: Callable, tree: SceneTree) -> void:
 		check.call(words(m).contains("Biscuit goes when you keep this one") != first, "it says what happens to the one you have: " + words(m))
 		block.call(My.path, true); m.keep(); check.call(m.page == "sure" and My.recipe() == ({} if first else mine), "it couldn't be saved, so nothing was replaced"); block.call(My.path, false); m.keep_draft(); await tree.process_frame; var r: Dictionary = m.pet; m.free()
 		m = screen.call(); check.call(m.page == "edit" and Recipe.code(m.pet) == Recipe.code(r), "and the new one is still there to keep"); m.sure(); m.keep(); check.call(Recipe.code(My.recipe()) == Recipe.code(r) and B.saved_fight().is_empty(), "then it is"); await tree.process_frame; m.free()
-	put.call(B.save_path, {"fight": {"half": "way"}}); check.call(not B.saved_fight().is_empty(), "a fight saved before this one knew whose it was still opens")
+	# a pet and its fight from before there were marks: they belong together, through a new name and a failed swap, until another pet is kept. And a
+	# pet put together again just like the first is still another one (Codex, PR 24, review 6579388075)
+	var part: String = Recipe.SHAPED.filter(func(q: String) -> bool: return not q in mine.names)[0]; var other := Recipe.swap(mine, 1, part)
+	var swap := func(to: Dictionary, works: bool) -> void:
+		N.straight = true; var m: Node = screen.call(); m._change(to); m.sure(); block.call(My.path, not works); m.keep(); block.call(My.path, false); check.call((m.page == "done") == works, "kept: %s" % works); await tree.process_frame; m.free()
+	for old: bool in [true, false]:
+		put.call(N.TRIED, {}); put.call(My.path, mine)
+		if not old: put.call(My.path, {}); check.call(Recipe.store(mine, My.path), "kept with a mark")
+		var g: Node = load("res://scenes/brawl.tscn").instantiate(); tree.root.add_child(g); g.set_process(false); g.checkpoint(); g.free()
+		if old: s.path = B.save_path; var d: Dictionary = s.read(); d.erase("whose"); check.call(B.whose() == "" and s.write(d), "as an older version left it")
+		var way := "from before marks" if old else "marked"
+		check.call(not B.saved_fight().is_empty(), way + ": its own fight opens"); var before: Array = all.call()
+		var named := mine.duplicate(true); named.name = "Crumb"; await swap.call(named, true); check.call(My.recipe().name == "Crumb" and not B.saved_fight().is_empty(), way + ": a new name, the same fight")
+		await swap.call(other, false); check.call(My.recipe().name == "Crumb" and not B.saved_fight().is_empty() and all.call()[3] == before[3], way + ": a swap that couldn't be saved changes nothing")
+		await swap.call(other, true); check.call(Recipe.code(My.recipe()) == Recipe.code(other) and B.saved_fight().is_empty(), way + ": the new one never walks into the old one's fight")
+		g = load("res://scenes/brawl.tscn").instantiate(); My.let_go(); check.call(g.saved_fight().is_empty(), way + ": nor after a restart"); g.free()
+		await swap.call(mine, true); check.call(Recipe.code(My.recipe()) == Recipe.code(mine) and B.saved_fight().is_empty(), way + ": nor does one put together again just like the first")
 	for p: String in [N.DRAFT, N.TRIED, My.path, B.save_path]: put.call(p, {})
 	s.free(); Concept.force = false; Concept.Stage.bare = false; N.straight = false; My.let_go(); B.save_path = fight; My.path = had

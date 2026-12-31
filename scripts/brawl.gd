@@ -149,15 +149,15 @@ static func saved_fight() -> Dictionary:
 	s.path = save_path
 	var d := s.read()
 	s.free()
-	if d.has("whose") and str(d.whose) != whose():     # you keep another animal now. Nothing has to be thrown away for that: its fight just isn't yours
+	if str(d.get("whose", "")) != whose():             # you keep another pet now. Nothing has to be thrown away for that: its fight just isn't yours
 		return {}
 	return d.get("fight") if d.get("fight") is Dictionary else {}
 
 
-## Whose fight it is: the animals and parts of the pet you keep. A new name or new colors are still the same animal.
+## Whose fight it is: the mark of the pet you keep (pet_recipe.gd, store). "" for a pet kept before there were marks, or none, and a fight saved
+## back then says nothing either, so those two still find each other, until another pet is kept.
 static func whose() -> String:
-	var r := MyPet.recipe()
-	return "" if r.is_empty() else MyPet.Recipe.code(r)
+	return MyPet.Recipe.mark_of(MyPet.path)
 
 
 ## For tools that film or photograph a fight: everything goes to files of their own, so the player's fight and tally stay as they are.
