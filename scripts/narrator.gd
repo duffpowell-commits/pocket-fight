@@ -40,6 +40,12 @@ func stop() -> void:
 		_t = maxf(_t, Story.secs(line) - 1.6)
 
 
+## Off the screen, now: something more important is going on.
+func drop() -> void:
+	line = ""
+	_strip.visible = false
+
+
 ## How many letters are on the paper.
 func written() -> int:
 	return _stopped if _stopped >= 0 else mini(int(_t * Story.PACE), line.length())

@@ -477,10 +477,7 @@ func _process(dt: float) -> void:
 	_mo = maxf(0.0, _mo - dt)
 	if slow_left > 0.0:        # the big moments run slow, and ease back in
 		dt *= lerpf(1.0, mo_speed, minf(1.0, slow_left / 0.25))
-	var v := pad.vec if _bot_stick == Vector2.INF else _bot_stick
-	if v == Vector2.ZERO and _bot_stick == Vector2.INF:
-		v = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	sim.stick = v.rotated(-_yaw)                  # "up" is away from you, whatever way the camera faces
+	sim.stick = _steer().rotated(-_yaw)                  # "up" is away from you, whatever way the camera faces
 	sim.near_side = Vector3(sin(_yaw), 0, cos(_yaw))
 	sim.god = get_node("/root/DebugMenu").god_mode
 	var steps := maxi(1, ceili(dt * 60.0 - 0.001))      # small even steps, so a slow frame can't jump past a blow. Even is the point: a sliver
@@ -500,6 +497,13 @@ func _process(dt: float) -> void:
 	_words(dt)
 	_fly(dt)
 	_bars.queue_redraw()
+
+
+## Which way you're pushing: the thumb, or the keys and the left stick of a controller.
+func _steer() -> Vector2:
+	if _bot_stick != Vector2.INF:
+		return _bot_stick
+	return pad.vec if pad.vec != Vector2.ZERO else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 
 ## Too slow for a fight? Draw less, one step at a time, until it keeps up. Never back up mid-fight.
