@@ -307,9 +307,9 @@ func moss_spot(a: float, r: float) -> Vector3:
 	return Map.TREE + (Map.LADDER_WAY as Vector3).rotated(Vector3.UP, a) * r
 
 
-## You in the tall grass, close enough to see him, and he has no idea.
+## You in the tall grass, close enough to see him, and he has no idea. Not while the boar is on you.
 func watching() -> bool:
-	return hidden and moss_mood != "guard" and _flat(pet.at - Map.TREE).length() < t.moss_watch
+	return hidden and moss_mood != "guard" and over == "" and not fighting() and _flat(pet.at - Map.TREE).length() < t.moss_watch
 
 
 ## Nearly back at the ladder: time for the narrator to start a sentence, not to end it.

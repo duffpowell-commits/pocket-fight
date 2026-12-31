@@ -204,7 +204,7 @@ func _process(dt: float) -> void:
 		person.follow(spot, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
 	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
 	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
-	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8))
+	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	life.set_ladder(sim.ladder)
 	sim.story.near = life.near(p.at)
@@ -225,6 +225,16 @@ func _process(dt: float) -> void:
 func press(move: String) -> void:
 	if _show <= 0.0:
 		super(move)
+
+
+## Nobody steers while the picture is his, not by thumb, keys or controller. Whatever is still held counts again after.
+func _steer() -> Vector2:
+	return super() if _show <= 0.0 else Vector2.ZERO
+
+
+## The fight's music plays while anybody is after you: the boar, Old Moss or both. One of them giving up doesn't end it for the other.
+func _music() -> void:
+	get_node("/root/Audio").set_intensity(1.0 if sim.over == "" and (sim.fighting() or sim.moss_mood == "guard") else 0.0)
 
 
 ## 0 the usual picture, 1 all his.
@@ -451,7 +461,7 @@ func _react(e: Dictionary) -> void:
 			_cue("[boar grunts]")
 		"lost_you":
 			_say("IT LOST YOU", "", 1.6)
-			get_node("/root/Audio").set_intensity(0.0)
+			_music()
 			checkpoint()
 		"crash":
 			_say("INTO A TREE", "Now's your chance.", 1.6)
@@ -485,7 +495,7 @@ func _react(e: Dictionary) -> void:
 			add_trauma(1.0)
 			_dust(e.at, 18, 1.6)
 		"ruler_calm":
-			get_node("/root/Audio").set_intensity(0.0)
+			_music()
 
 
 ## You walked in on him: the roar, his name and the music. The first time the picture is his as well.
@@ -495,10 +505,12 @@ func _meet_moss(e: Dictionary) -> void:
 		_say("OLD MOSS", "Ruler of the Forest", 2.4)
 		_banner.add_theme_color_override("font_color", UI.ACCENT)
 	_sfx("beast_grunt", 0.45)
-	get_node("/root/Audio").set_intensity(1.0)
+	_music()
 	if e.first:
 		_say("", "", 0.0)
 		_show = SHOW
+		sim.stick = Vector2.ZERO
+		sim._want = ""
 		_his_side = INF
 	checkpoint()
 
@@ -507,7 +519,8 @@ func _enter_fight() -> void:
 	if _banner.text != "AMBUSH":
 		_banner.add_theme_color_override("font_color", UI.ink())
 	_sfx("beast_roar")
-	get_node("/root/Audio").set_intensity(1.0)
+	narrator.drop()                    # not a word in a fight, not even the rest of one
+	_music()
 	add_trauma(0.35)
 
 
@@ -543,6 +556,7 @@ func _card(won: bool, _n: Array) -> void:
 func _walk_on() -> void:
 	_close_sheet()
 	sim.walk_on()
+	_music()
 	checkpoint()
 
 
@@ -566,7 +580,7 @@ func _sleep() -> void:
 	place.at(sim.hour)
 	_camera(1.0, 1.0)
 	_banner.add_theme_color_override("font_color", UI.ink())
-	get_node("/root/Audio").set_intensity(0.0)
+	_music()
 	checkpoint()
 	_asleep_ms = Time.get_ticks_msec()
 	_wake()

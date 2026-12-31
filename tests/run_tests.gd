@@ -269,6 +269,10 @@ func test_moss_watched() -> void: Story.watched(check, root)
 func test_moss_walked_in() -> void: Story.walked_in(check, root)
 func test_moss_behind_him() -> void: Story.behind_him(check, root)
 func test_narrator_rules() -> void: Story.narrator_rules(check, root)
+func test_no_words_in_a_fight() -> void: Story.no_words_in_a_fight(check, root)
+func test_his_picture_holds_you() -> void: Story.his_picture_holds_you(check, root)
+func test_fight_in_his_grass() -> void: Story.fight_in_his_grass(check, root)
+func test_music_for_both() -> void: Story.music_for_both(check, root)
 func test_narrator_strip_fits() -> void: Story.strip_fits(check, root)
 ## The otter keeps to the water and clear of you. The bat is only out at night. The rope ladder reaches the ground, and folds up on the boards.
 func test_forest_life() -> void:
@@ -733,6 +737,9 @@ func test_you_stay_in_the_picture_beside_your_pet() -> void:
 	var F := load("res://scripts/forest.gd")
 	F.pretend()
 	var had: String = MyPet.path
+	var settings := root.get_node("Settings")
+	var set_: Dictionary = settings.values.duplicate(true)
+	settings.reset_for_tests()                 # the first person on the list, whoever the tests before this one made
 	MyPet.path = "user://test_beside.json"
 	var r := Recipe.fresh(["fox", "owl"], "fox", "fox")
 	Recipe.store(r, MyPet.path)
@@ -777,6 +784,7 @@ func test_you_stay_in_the_picture_beside_your_pet() -> void:
 					break
 		check(resting == 0 and cut < n / 25 and pet == 0, "%s: you're cut off in %d of %d frames, %d of them resting, and your pet in %d" % [see, cut, n, resting, pet])
 		v.free()
+	settings.values = set_
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
 	MyPet.path = had
