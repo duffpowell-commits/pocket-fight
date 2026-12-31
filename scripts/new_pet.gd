@@ -61,7 +61,7 @@ func _open() -> void:
 		born = Recipe.kept(MyPet.path); direct = not born.is_empty()
 	if direct: # the interview, a half-finished one too, is left alone
 		var t: Node = SaveFile.new(); t.path = TRIED; var had: Dictionary = t.read(); t.free(); log = []; held = {}
-		pet = Recipe.clean(had.get("pet")) if Recipe.clean(had.get("on")) == born else {}
+		pet = Recipe.clean(had.get("pet")) if Recipe.clean(had.get("on")) == born and str(had.get("mark", "")) == Recipe.mark_of(MyPet.path) else {}
 		if pet.is_empty(): pet = born.duplicate(true)
 		stage.show_pet(pet); edit(); return
 	if log.size() < Quiz.TOTAL: ask(); return
@@ -82,7 +82,7 @@ func keep_draft() -> void:
 	if own and page != "": Recipe.store(Recipe.clean(pet), MyPet.path); return
 	if page == "done": return
 	var s: Node = SaveFile.new()
-	if direct: s.path = TRIED; _warn(s.write({"on": born, "pet": pet})); s.free(); return
+	if direct: s.path = TRIED; _warn(s.write({"on": born, "mark": Recipe.mark_of(MyPet.path), "pet": pet})); s.free(); return
 	s.path = DRAFT; _warn(s.write({"log": log, "pet": pet if page in ["meet", "edit", "pick", "sure", "colors"] else {}, "held": held})); s.free()
 
 
@@ -309,7 +309,7 @@ func sure() -> void:
 
 func keep() -> void:
 	var r := Recipe.clean(pet)
-	if r.is_empty() or not Recipe.store(r, MyPet.path): # one write, in one step: a full phone says so and loses nothing
+	if r.is_empty() or not Recipe.store(r, MyPet.path, not direct): # one write, in one step: a full phone says so and loses nothing
 		_box.add_child(_text("Your phone couldn’t save it. Free some space, then try again.", 18, UI.key("warn"))); return
 	pet = r; _clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
 	if not direct: s.clear()                        # if that fails it's still its own interview, and the next one starts over it

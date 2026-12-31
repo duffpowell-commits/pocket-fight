@@ -242,10 +242,11 @@ static func listed(a: Array) -> String: return a[0] if a.size() == 1 else ("" if
 
 # ---- saving. The pet has a file of its own, so starting or losing a fight never touches it.
 ## A pet has a mark that's its alone, written with it in the same step. A new name, colors or moves are the same pet and keep the mark; another animal or
-## part is another pet and gets a new one, also when it's put together just like one you had before. A pet kept before there were marks has none, "".
-static func store(r: Dictionary, path := PATH) -> bool:
+## part is another pet and gets a new one, also when it's put together just like one you had before. So does one out of a new interview (`another`),
+## whatever it's made of: the one you had makes room for it. A pet kept before there were marks has none, "".
+static func store(r: Dictionary, path := PATH, another := false) -> bool:
 	var s: Node = SaveFile.new(); s.path = path; var was: Dictionary = clean(s.read()); var mark := mark_of(path); var d := r.duplicate(true)
-	if was.is_empty() or code(was) != code(r): mark = "%d-%d" % [Time.get_unix_time_from_system() * 1000.0, randi()]
+	if another or was.is_empty() or code(was) != code(r): mark = "%d-%d" % [Time.get_unix_time_from_system() * 1000.0, randi()]
 	if mark != "": d.mark = mark
 	var ok: bool = s.write(d); s.free(); return ok
 static func mark_of(path := PATH) -> String:

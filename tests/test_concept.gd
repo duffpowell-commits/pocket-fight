@@ -106,5 +106,18 @@ static func back_and_forth(check: Callable, tree: SceneTree) -> void:
 		await swap.call(other, true); check.call(Recipe.code(My.recipe()) == Recipe.code(other) and B.saved_fight().is_empty(), way + ": the new one never walks into the old one's fight")
 		g = load("res://scenes/brawl.tscn").instantiate(); My.let_go(); check.call(g.saved_fight().is_empty(), way + ": nor after a restart"); g.free()
 		await swap.call(mine, true); check.call(Recipe.code(My.recipe()) == Recipe.code(mine) and B.saved_fight().is_empty(), way + ": nor does one put together again just like the first")
+	# the same answers again make the same animal, but it's a new one: the page said the old one goes (Codex, PR 24, review 6579470851)
+	for old: bool in [true, false]:
+		var way := "from before marks" if old else "marked"; var twin: Dictionary = Recipe.clean(Q.pet(full)); put.call(N.TRIED, {}); put.call(N.DRAFT, {}); put.call(My.path, {} if not old else twin)
+		if not old: check.call(Recipe.store(twin, My.path), "kept with a mark")
+		var g: Node = load("res://scenes/brawl.tscn").instantiate(); tree.root.add_child(g); g.set_process(false); g.checkpoint(); g.free(); var mark: String = B.whose()
+		N.straight = true; var t: Node = screen.call(); t._change(Recipe.paint(t.pet, "all", 0, Recipe.Maker.COLORS.keys()[0])); await tree.process_frame; t.free()
+		var m: Node = screen.call()
+		for a: Array in full: m.answer(a[0], a[1])
+		check.call(m.page == "meet" and Recipe.code(m.pet) == Recipe.code(twin), way + ": the same answers, the same animal"); m.edit(); m.sure(); check.call(words(m).contains("goes when you keep this one"), "and it says what happens to the first"); var before: Array = all.call()
+		block.call(My.path, true); m.keep(); block.call(My.path, false); check.call(m.page == "sure" and all.call() == before and B.whose() == mark and not B.saved_fight().is_empty(), way + ": not saved, so the first one and its fight are whole")
+		m.keep(); check.call(m.page == "done" and My.recipe() == twin and B.whose() != mark and B.saved_fight().is_empty(), way + ": kept, it's a new one, and the fight of the first isn't its own"); await tree.process_frame; m.free()
+		N.straight = true; t = screen.call(); check.call(t.pet == twin, way + ": nor is what you were trying on the first"); mark = B.whose()
+		g = load("res://scenes/brawl.tscn").instantiate(); tree.root.add_child(g); g.set_process(false); g.checkpoint(); g.free(); t.sure(); t.keep(); check.call(B.whose() == mark and not B.saved_fight().is_empty(), way + ": and kept again as it is, it's the same one in the same fight"); await tree.process_frame; t.free()
 	for p: String in [N.DRAFT, N.TRIED, My.path, B.save_path]: put.call(p, {})
 	s.free(); Concept.force = false; Concept.Stage.bare = false; N.straight = false; My.let_go(); B.save_path = fight; My.path = had
