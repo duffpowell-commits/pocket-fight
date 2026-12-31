@@ -718,14 +718,38 @@ func _footing() -> void:
 			s.at = (_was[s] as Vector3).lerp(s.at, t.wet_heavy if s == hog else t.wet_light)
 
 
+## The nearest he may be to there, whatever moved him, a blow of his or one of yours. No trunk and not the edge of the Forest first, then his leash: with a
+## trunk on the end of it he stays where he was. Further out than it reaches already, because the slider moved? He's on his way in.
+func _where_he_may(to: Vector3) -> Vector3:
+	var was: Vector3 = _was.get(moss, to)
+	var most := maxf(t.moss_leash, _flat(was - Map.TREE).length() - t.moss_speed * _tick)
+	var p := to
+	for i in 3:
+		p = Map.TREE + _flat(p - Map.TREE).limit_length(most)
+		p = Map.push_out(p.limit_length(_edge()), 0.42 * moss.b.size)
+		if _he_may(p, most):
+			return p
+	if _he_may(was, most):
+		return was
+	for r in range(1, 25):                                    # neither? The nearest spot that will do
+		for a in 16:
+			var q := was + Vector3(r * 0.12, 0, 0).rotated(Vector3.UP, TAU * a / 16.0)
+			if _he_may(q, most):
+				return was.move_toward(q, 0.12)
+	return Map.push_out(to.limit_length(_edge()), 0.42 * moss.b.size)
+
+
+func _he_may(p: Vector3, most: float) -> bool:
+	return p.length() <= _edge() + 0.001 and _flat(p - Map.TREE).length() <= most + 0.001 and Map.push_out(p, 0.42 * moss.b.size).distance_to(p) < 0.001
+
+
 func _fence(s: Half) -> bool:
 	var held := super(s)
-	if s == moss and moss_mood == "fight":                    # whatever moves him, a blow of his or one of yours
-		var out := _flat(moss.at - Map.TREE)
-		var most := maxf(t.moss_leash, _flat((_was[moss] as Vector3) - Map.TREE).length() - t.moss_speed * _tick)      # further out than that already? He's on his way in
-		if out.length() > most + 0.0001:
-			moss.at = Map.TREE + out.normalized() * most
-			held = true
+	if s == moss and moss_mood == "fight":
+		var at_ := _where_he_may(s.at)
+		held = held or not at_.is_equal_approx(s.at)
+		s.at = at_
+		return held
 	var p := Map.push_out(s.at, 0.34 if s == pet else 0.42 * s.b.size)
 	var by_him := moss_out(p, 0.30) if s != moss and moss_mood != "fight" else p      # in a fight _apart() sees to it
 	if by_him != p:

@@ -279,6 +279,7 @@ func test_his_picture_is_of_him() -> void: Story.his_picture_is_of_him(check, ro
 func test_one_at_a_time() -> void: Story.one_at_a_time(check, root)
 func test_last_word_is_kept() -> void: Story.last_word_is_kept(check, root)
 func test_on_his_leash() -> void: Story.on_his_leash(check, root)
+func test_leash_and_trunks() -> void: Story.leash_and_trunks(check, root)
 func test_out_of_your_way() -> void: Story.out_of_your_way(check, root)
 func test_fight_in_his_grass() -> void: Story.fight_in_his_grass(check, root)
 func test_music_for_both() -> void: Story.music_for_both(check, root)

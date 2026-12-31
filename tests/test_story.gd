@@ -636,6 +636,75 @@ static func on_his_leash(check: Callable, on: Node) -> void:
 			s.free()
 
 
+## The same with a trunk on the end of it, from all round and for every length, and pulled in while he's out there. He's never in a trunk, never past the
+## Forest's edge, and those two come before the leash if there's no room for all three (Codex, PR 23: a trunk pushed him 0.46 m past it).
+static func leash_and_trunks(check: Callable, on: Node) -> void:
+	var s := fight(on, 5)
+	s.god = true
+	s.t.moss_gore_reach = 3.0
+	var held := 0
+	var bad := []
+	for leash: float in [4.0, 5.2, 6.8, 8.5, 10.6, 14.0]:
+		for b in 32:
+			var way := Vector3(1, 0, 0).rotated(Vector3.UP, TAU * b / 32.0)
+			if b == 0:
+				way = (Vector3(24.30406, 0, -6.848437) - Map.TREE).normalized()
+			s.t.moss_leash = leash
+			s.moss.at = Map.TREE + way * minf(leash - 0.02, 3.0)
+			for i in 12:                                 # walked out there, as far as he gets
+				s._was[s.moss] = s.moss.at
+				s.moss.at = s._where_he_may(s.moss.at + way * (leash / 11.0))
+			s.moss.move = ""
+			s.moss.push = Vector3.ZERO
+			for i in 40:
+				if i == 0:
+					s.moss.face = atan2(-way.x, -way.z)
+					s.begin(s.moss, "gore")
+					s.moss.left = 0.02
+				if i == 20:
+					s.moss.push = way * 3.0
+				s._pause = 99.0
+				s._moss_left = 9.0
+				s.pet.at = s.moss.at + way.rotated(Vector3.UP, 0.4) * (1.2 if i % 9 == 0 else 3.0)       # and your pet leans on him now and then
+				var was: Vector3 = s.moss.at
+				s.step(TICK)
+				var out := Vector2(s.moss.at.x - Map.TREE.x, s.moss.at.z - Map.TREE.z).length()
+				var in_trunk: float = Map.push_out(s.moss.at, 0.42 * s.moss.b.size).distance_to(s.moss.at)
+				held += int(out > leash - 0.05)
+				if out > leash + 0.01 or in_trunk > 0.01 or s.moss.at.length() > s.t.forest_edge + 0.01 or was.distance_to(s.moss.at) > (1.5 if s.moss.move == "gore" else 0.62):          # a 3 m TOSS goes that far in a step by itself
+					bad.append("leash %.1f, %d: %.2f out, %.2f in a trunk, moved %.2f" % [leash, b, out, in_trunk, was.distance_to(s.moss.at)])
+	check.call(held > 1000 and bad.is_empty(), "%d steps at the end of it, %d wrong: %s" % [held, bad.size(), bad.slice(0, 4)])
+	bad.clear()
+	for b in 24:                                         # and the slider goes from one end to the other with him out there
+		s.t.moss_leash = 14.0
+		s.moss.at = Map.TREE + Vector3(3, 0, 0).rotated(Vector3.UP, TAU * b / 24.0)
+		for i in 30:
+			s._was[s.moss] = s.moss.at
+			s.moss.at = s._where_he_may(s.moss.at + (s.moss.at - Map.TREE).normalized() * 0.4)
+		s.t.moss_leash = 4.0
+		s.moss.move = ""
+		for i in int(18.0 / TICK):
+			s._pause = 99.0
+			s._moss_left = 9.0
+			s.pet.at = Map.TREE + (s.moss.at - Map.TREE).normalized().rotated(Vector3.UP, 0.8) * 3.4
+			var was: Vector3 = s.moss.at
+			s.step(TICK)
+			if was.distance_to(s.moss.at) > 0.3 or Map.push_out(s.moss.at, 0.42 * s.moss.b.size).distance_to(s.moss.at) > 0.01:
+				bad.append("%d: moved %.2f" % [b, was.distance_to(s.moss.at)])
+		var out := Vector2(s.moss.at.x - Map.TREE.x, s.moss.at.z - Map.TREE.z).length()
+		if out > 4.01:
+			bad.append("%d: still %.2f out" % [b, out])
+	check.call(bad.is_empty(), "pulled in, he comes in, a step at a time. %d wrong: %s" % [bad.size(), bad.slice(0, 4)])
+	s.t.forest_edge = 15.0                                # no room for all three: inside the Forest and out of the trunks comes first
+	s.t.moss_leash = 4.0
+	for i in 200:
+		s._pause = 99.0
+		s._moss_left = 9.0
+		s.step(TICK)
+	check.call(s.moss.at.length() < 15.0 + 0.8 and Map.push_out(s.moss.at, 0.42 * s.moss.b.size).distance_to(s.moss.at) < 0.01, "a Forest too small for his tree: %.2f from the middle" % s.moss.at.length())
+	s.free()
+
+
 ## The boar gets out of your way by night too, from its own bed, and doesn't come back to lie at your feet (Codex, PR 23).
 static func out_of_your_way(check: Callable, on: Node) -> void:
 	for hour: float in [9.0, 23.0]:
