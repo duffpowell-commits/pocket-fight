@@ -695,6 +695,29 @@ static func leash_and_trunks(check: Callable, on: Node) -> void:
 		if out > 4.01:
 			bad.append("%d: still %.2f out" % [b, out])
 	check.call(bad.is_empty(), "pulled in, he comes in, a step at a time. %d wrong: %s" % [bad.size(), bad.slice(0, 4)])
+	bad.clear()                                          # wherever all three can be had, all three it is. Looked for here on a grid of its own
+	var tight := 0
+	s._tick = TICK
+	for edge: float in [15.0, 16.0, 17.0, 18.5, 21.0, 27.0]:
+		for leash: float in [4.0, 5.2, 6.8, 9.0]:
+			s.t.forest_edge = edge
+			s.t.moss_leash = leash
+			var good := []
+			for x in range(-18, 19):
+				for z in range(-18, 19):
+					var q := Map.TREE + Vector3(x, 0, z) * 0.5 + Vector3(0.11, 0, 0.07)
+					if q.distance_to(Map.TREE) <= leash and q.length() <= edge and Map.push_out(q, 0.42 * s.moss.b.size).distance_to(q) < 0.001:
+						good.append(q)
+			if edge == 17.0 and leash == 5.2:
+				good.push_front(Vector3(13.51807, 0, -10.26688))                                  # Codex's
+			tight += int(good.is_empty())
+			for k in range(0, good.size(), maxi(1, good.size() / 9)):
+				for way in 8:
+					s._was[s.moss] = good[k]
+					var p: Vector3 = s._where_he_may(good[k] + ((good[k] - Map.TREE).normalized() if way == 0 else Vector3(1, 0, 0).rotated(Vector3.UP, TAU * way / 8.0)) * (0.4 if way % 2 == 0 else 2.5))
+					if p.distance_to(Map.TREE) > leash + 0.002 or p.length() > edge + 0.002 or Map.push_out(p, 0.42 * s.moss.b.size).distance_to(p) > 0.002:
+						bad.append("edge %.1f, leash %.1f: %.3f out, %.3f from the middle" % [edge, leash, p.distance_to(Map.TREE), p.length()])
+	check.call(tight > 0 and tight < 12 and bad.is_empty(), "the leash holds wherever it can (%d settings have no spot at all): %d wrong: %s" % [tight, bad.size(), bad.slice(0, 4)])
 	bad.clear()                                          # the Forest's edge comes in past him: he's inside it the same step, and out of the trunks
 	var spots := 0
 	for b in 31:
@@ -711,7 +734,8 @@ static func leash_and_trunks(check: Callable, on: Node) -> void:
 					continue
 				spots += 1
 				s.t.forest_edge = edge
-				var room := maxf(leash, Map.TREE.length() - edge + 2.0)
+				s._measure()
+				var room := maxf(leash, s._least)                      # checked against a grid above
 				for i in 6:
 					s._pause = 99.0
 					s._moss_left = 9.0

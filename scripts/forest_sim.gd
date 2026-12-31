@@ -719,11 +719,12 @@ func _footing() -> void:
 
 
 ## The nearest he may be to there, whatever moved him, a blow of his or one of yours: inside the Forest, out of every trunk and on his leash. With a trunk on
-## the end of it he stays where he was. Further out than it reaches already, because the slider moved? He's on his way in. And in a Forest too small
-## for all three it's the leash that gives. Whatever this returns has been through _he_may().
+## the end of it he stays where he was. Further out than it reaches already, because the slider moved? He's on his way in. Only in a Forest so small that
+## no spot has all three does the leash give, and no more than it has to. Whatever this returns has been through _he_may().
 func _where_he_may(to: Vector3) -> Vector3:
 	var was: Vector3 = _was.get(moss, to)
-	var most := maxf(maxf(t.moss_leash, _flat(was - Map.TREE).length() - t.moss_speed * _tick), Map.TREE.length() - _edge() + 2.0)
+	_measure()
+	var most := maxf(maxf(t.moss_leash, _flat(was - Map.TREE).length() - t.moss_speed * _tick), _least)
 	var p := to
 	for i in 3:
 		p = Map.TREE + _flat(p - Map.TREE).limit_length(most)
@@ -733,13 +734,35 @@ func _where_he_may(to: Vector3) -> Vector3:
 	if _he_may(was, most):
 		return was
 	var from := was.limit_length(_edge())                    # the Forest shrank round him, or he grew: the nearest spot that will do, now
-	for far: float in [most, INF]:
-		for r in range(0, 61):
-			for a in (16 if r > 0 else 1):
-				var q := from + Vector3(r * 0.15, 0, 0).rotated(Vector3.UP, TAU * a / 16.0)
-				if _he_may(q, far):
-					return q
-	return was
+	for r in range(0, 61):
+		for a in (16 if r > 0 else 1):
+			var q := from + Vector3(r * 0.15, 0, 0).rotated(Vector3.UP, TAU * a / 16.0)
+			if _he_may(q, most):
+				return q
+	return _spot                                            # nowhere near? The one closest to his tree
+
+
+var _measured := []              # the edge, the leash and the size this was worked out for
+var _least := 0.0                # how long his leash has to be for there to be any spot at all. 0: as long as it is will do
+var _spot := Vector3.ZERO        # the spot closest to his tree where he fits
+
+
+## Is there a spot for him with the sliders where they are? Outwards from his tree, a ring at a time.
+func _measure() -> void:
+	var now := [_edge(), t.moss_leash, moss.b.size]
+	if now == _measured:
+		return
+	_measured = now
+	_least = 0.0
+	var r: float = Map.TREE_ROOM + 0.42 * moss.b.size
+	while r < 60.0:
+		var many := int(TAU * r / 0.1)
+		for a in many:
+			_spot = Map.TREE + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * a / many)
+			if _he_may(_spot, r):
+				_least = 0.0 if r <= t.moss_leash else r
+				return
+		r = t.moss_leash if r < t.moss_leash and r + 0.05 > t.moss_leash else r + 0.05          # and the end of the leash itself
 
 
 func _he_may(p: Vector3, most: float) -> bool:
