@@ -223,6 +223,7 @@ static func yours(check: Callable, on: Node) -> void:
 		s.pet.at = s.moss.at + s.moss.fwd() * 2.4
 		s._moss_fight(false)
 		s.moss.f.hp = 1.0
+		s.story.owed = "lost"                          # there was last night's fight to talk about. Not any more
 		var got := []
 		for i in 400:
 			s._pause = 9.0

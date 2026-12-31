@@ -53,7 +53,10 @@ func left(what: String) -> bool:
 func hear(kind: String, sim: Node) -> void:
 	match kind:
 		"over":
-			if sim.over == "won" and sim.boar == sim.moss:
+			if sim.over == "won" and sim.boar == sim.moss:      # nothing older matters now
+				owed = ""
+				hush = false
+				_wait.clear()
 				_soon("ruled_watched" if sim.moss_watched else "ruled")
 			elif sim.over == "won":
 				_soon("won")
@@ -66,8 +69,6 @@ func hear(kind: String, sim: Node) -> void:
 			_soon("lost_you")
 		"ruler_calm":
 			_soon("ran")
-		"mine":
-			hush = false
 		"watched":
 			hush = true
 			_wait.clear()
