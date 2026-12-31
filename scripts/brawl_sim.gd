@@ -7,12 +7,13 @@ extends Node3D
 const Beast = preload("res://scripts/beast.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
 const Tuning = preload("res://scripts/brawl_tuning.gd")
-const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar"}
+const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar", "moss": "res://assets/pets/old_moss"}
 ## How much room each body takes: [ahead of its middle, radius], metres before size. Long animals, not balls.
 const EASE := 0.06                # metres
-const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]]}
+const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]],
+	"moss": [[0.92, 0.15], [0.50, 0.28], [0.05, 0.31], [-0.45, 0.29]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
-const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3}
+const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3, "gore": 0.0, "slam": 0.45, "bellow": 0.18}
 ## Not a move of its own: what a blow does to you.
 const REELS := ["hurt", "tossed", "bowled", "stun", "down", "win"]
 const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
@@ -52,7 +53,7 @@ class Half:
 
 var t: Tuning
 var pet: Half
-var boar: Half
+var boar: Half                   # who you're up against. In the Forest that can be Old Moss (forest_sim.gd)
 var stick := Vector2.ZERO
 var events: Array[Dictionary] = []
 var time := 0.0
@@ -131,14 +132,24 @@ func to_dict() -> Dictionary:
 	return out
 
 
+## Would from_dict() take it?
+static func opens(d: Variant) -> bool:
+	if not d is Dictionary:
+		return false
+	for who: String in ["pet", "boar"]:
+		var h: Variant = d.get(who)
+		if not h is Dictionary or not h.get("parts") is Dictionary or not _num(h.get("hp")) or h["hp"] <= 0.0:
+			return false
+	return true
+
+
 ## Put a saved fight back. Returns false, and starts a new one, if the file makes no sense.
 func from_dict(d: Dictionary) -> bool:
 	reset()
+	if not opens(d):
+		return false
 	for s: Half in [pet, boar]:
-		var h: Variant = d.get(s.who)
-		if not h is Dictionary or not h.get("parts") is Dictionary or not _num(h.get("hp")) or h["hp"] <= 0.0:
-			reset()
-			return false
+		var h: Dictionary = d[s.who]
 		s.f.hp = minf(h["hp"], s.f.max_hp)                 # exactly what was left, even under 1
 		for p: String in s.f.parts:
 			var left: Variant = h["parts"].get(p)
@@ -214,8 +225,9 @@ func _player(dt: float) -> void:
 # ---------------------------------------------------------------- moves
 
 func _aim_for(s: Half, move: String) -> String:
-	var order: Array = {"pounce": ["legs"], "strike": ["tusks", "snout"], "dive": ["snout", "tusks"], "bite": ["snout", "legs", "tusks"],
-		"hook": ["neck"], "charge": ["legs"], "fling": ["claws"], "shove": [""]}.get(move, [""])
+	var order: Array = {"pounce": ["legs"], "strike": ["throat", "tusks", "snout"], "dive": ["antlers", "snout", "tusks"],
+		"hook": ["neck"], "charge": ["legs"], "fling": ["claws"], "gore": ["neck"], "slam": ["legs"], "bellow": ["claws"], "shove": [""]}.get(move, [""])
+	order = order.filter(func(p: String) -> bool: return p == "" or s.foe.f.parts.has(p))
 	if s == pet and s.foe.fwd().dot(_flat(s.at - s.foe.at).normalized()) < -0.35:
 		return ""                               # behind it there is only its back to hit
 	if move == "bite":                          # teeth go for whatever is right there
@@ -236,7 +248,7 @@ func _aim_for(s: Half, move: String) -> String:
 
 func begin(s: Half, move: String) -> void:
 	var tell: float = t.n(s.who, move, "tell")
-	if s.who == "boar" and angry():
+	if s != pet and angry():
 		tell /= t.boar_angry_speed
 	s.aim = _aim_for(s, move)
 	s.landed = false
@@ -298,7 +310,7 @@ func _go_live(s: Half) -> void:
 			s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0)) if s.aim != "" else s.foe.at + Vector3(0, 0.6, 0)
 			var need := _flat(s.mark - s.at).length() - s.b.mouth_ahead(s.mark.y) - (t.pet_strike_back if m == "strike" else 0.0)      # a strike is all neck: the body stays back
 			s.to = s.at + s.fwd() * clampf(need, -0.6, reach)
-		"charge", "shove", "hook":
+		"charge", "shove", "hook", "gore", "slam":
 			s.to = s.at + s.fwd() * reach
 		_:
 			s.to = s.at
@@ -313,12 +325,12 @@ func _act(s: Half, dt: float) -> void:
 	match s.phase:
 		"tell":
 			# It keeps you in its sights while it winds up, less and less as the blow gets closer.
-			var rate: float = (t.boar_turn * 1.5 if s.who == "boar" else t.pet_turn) * (1.0 - k * (0.85 if s.who == "boar" else 0.4))
+			var rate: float = (t.pet_turn if s == pet else t.get(s.who + "_turn") * 1.5) * (1.0 - k * (0.4 if s == pet else 0.85))
 			_turn(s, _bearing(s), rate, dt)
 			if s.move == "charge" and k < 0.75:            # it backs off to get a run at you
 				s.at -= s.fwd() * t.boar_back_up * dt / s.full
 			if s.move == "dive":
-				s.air = t.pet_dive_high * (1.0 - pow(1.0 - k, 2.2))
+				s.air = t.pet_dive_high * _tall() * (1.0 - pow(1.0 - k, 2.2))
 				s.safe = maxf(s.safe, 0.02 if k > 0.12 else 0.0)
 				s.at = s.at.move_toward(_flat(s.foe.at) - s.fwd() * 0.7, dt * 3.2 * k)
 			if s.left <= 0.0:
@@ -338,7 +350,9 @@ func _act(s: Half, dt: float) -> void:
 					s.safe = 0.02 if k < 0.7 else 0.0
 				"charge":
 					ease = k * k * (1.6 - 0.6 * k)
-				"bite", "strike", "hook", "shove":
+				"slam":
+					ease = k * k
+				"bite", "strike", "hook", "shove", "gore":
 					ease = 1.0 - pow(1.0 - k, 3.0)
 					if s.aim != "" and s == pet:
 						s.mark = s.foe.b.part_near(s.aim, s.at + Vector3(0, 0.4, 0))            # teeth follow the part, so a turning head can't slip them
@@ -361,11 +375,16 @@ func _act(s: Half, dt: float) -> void:
 				_free(s)
 
 
+## How high things are on the one you're up against, beside a boar.
+func _tall() -> float:
+	return 1.0 if boar.who == "boar" else 1.45
+
+
 ## Where a dive comes down: front paws on the part it's meant for, on top of it.
 func _dive_at(s: Half, reach: float) -> void:
-	s.mark = s.foe.b.part_at(s.aim) if s.aim != "" else s.foe.at + Vector3(0, 0.75 * t.boar_size, 0)
+	s.mark = s.foe.b.part_at(s.aim) if s.aim != "" else s.foe.at + Vector3(0, 0.75 * s.foe.b.size, 0)
 	s.to = _flat(s.from) + (_flat(s.mark - s.from) - s.fwd() * PAWS_AHEAD).limit_length(reach)        # its paws are ahead of it, whichever way it slides
-	s.rest_on = clampf(s.mark.y - 0.05, 0.0, 1.0)
+	s.rest_on = clampf(s.mark.y - 0.05, 0.0, _tall())
 
 
 ## After both bodies are where they'll be drawn this frame: did a blow land, and is it over?
@@ -419,10 +438,10 @@ func _free(s: Half) -> void:
 func _try_hit(s: Half, k: float) -> void:
 	var foe := s.foe
 	var got := {}
-	if s.move == "fling":
-		# Clods of dirt: a fan in front of it, a good few steps long.
+	if s.move in ["fling", "bellow", "slam"]:
+		# Clods of dirt, a roar, or the ground under his feet: a fan in front of it, a good few steps long.
 		var d := _flat(foe.at - s.at)
-		if d.length() < t.boar_fling_reach and s.fwd().dot(d.normalized()) > 0.86:
+		if d.length() < t.n(s.who, s.move, "reach" if s.move != "slam" else "wide") and s.fwd().dot(d.normalized()) > {"fling": 0.86, "bellow": 0.84, "slam": 0.10}[s.move] and foe.air < 0.9:
 			got = {"part": s.aim, "at": foe.b.part_at("claws" if foe.who == "pet" else "")}
 	else:
 		got = s.b.touches(foe.b, s.move, s.aim)
@@ -445,11 +464,11 @@ func _land(s: Half, got: Dictionary) -> void:
 	var broke := foe.f.take(dmg, got.part, part_dmg)
 	foe.b.hit_flash()
 	var from := _flat(foe.at - s.at).normalized()
-	if s.move == "hook":                                         # it swings across, from the side it wound up on
+	if s.move in ["hook", "gore"]:                                         # it swings across, from the side it wound up on
 		from = (from + s.fwd().cross(Vector3.UP) * s.b.side * 0.8).normalized()
 	elif s.move in ["bite", "strike"]:                           # teeth come from the side they reached past
 		from = (from + _flat(foe.b.part_at("") - got.at).normalized() * 0.7).normalized()
-	foe.b.jolt(from, {"bite": 0.38, "strike": 0.85, "pounce": 1.0, "dive": 1.15, "shove": 0.9, "hook": 1.2, "charge": 1.3, "fling": 0.6}.get(s.move, 0.5), got.part, s.move == "dive")
+	foe.b.jolt(from, {"bite": 0.38, "strike": 0.85, "pounce": 1.0, "dive": 1.15, "shove": 0.9, "hook": 1.2, "charge": 1.3, "fling": 0.6, "gore": 1.2, "slam": 1.3, "bellow": 0.8}.get(s.move, 0.5), got.part, s.move == "dive")
 	if s.move == "bite":
 		s.b.held = t.bite_hold
 	elif s.move == "pounce":
@@ -457,7 +476,7 @@ func _land(s: Half, got: Dictionary) -> void:
 	if foe == boar and boar.idle():
 		_pause -= t.boar_temper                              # keep biting and it answers sooner
 	var way := _flat(foe.at - s.at).normalized()
-	foe.push = way * t.shove_back * ({"charge": 2.6, "hook": 1.8, "shove": 1.5, "dive": 1.6, "pounce": 1.5, "strike": 1.1}.get(s.move, 0.4)) * (1.0 if foe == pet else 0.45)
+	foe.push = way * t.shove_back * ({"charge": 2.6, "hook": 1.8, "shove": 1.5, "dive": 1.6, "pounce": 1.5, "strike": 1.1, "bellow": 3.4}.get(s.move, 0.4)) * (1.0 if foe == pet else 0.45)
 	freeze = t.freeze_hit * (1.0 + dmg / 12.0)
 	say("hit", {"who": s.who, "move": s.move, "part": got.part, "at": got.at, "dmg": dmg, "power": clampf(dmg / 14.0, 0.2, 1.0),
 		"worked": was > 0.0})
@@ -481,8 +500,8 @@ func _land(s: Half, got: Dictionary) -> void:
 	elif foe == pet:
 		if pet.move != "dive" or pet.phase == "rest":
 			foe.air = 0.0
-			if s.move in ["charge", "hook"]:
-				_knock(foe, "bowled" if s.move == "charge" else "tossed", way)
+			if s.move in ["charge", "hook", "gore", "slam"]:
+				_knock(foe, "bowled" if s.move in ["charge", "slam"] else "tossed", way)
 			else:
 				_start(foe, "hurt", "live", t.hurt_time)
 	elif s.move in ["dive"] and foe.phase == "tell":                  # a dive on its head stops what it was about to do
@@ -604,10 +623,10 @@ func _fence(s: Half) -> bool:
 
 ## How far into each other two of their circles are, in metres. A charging boar's lowered head may be under yours: head to head only.
 func _into(bi: int, pi: int) -> Vector3:
-	var x: Array = ROOM["boar"][bi]
+	var x: Array = ROOM[boar.who][bi]
 	var y: Array = ROOM["pet"][pi]
-	var d := _flat(pet.at + pet.fwd() * y[0] - boar.at - boar.fwd() * x[0] * t.boar_size)
-	var over_by: float = x[1] * t.boar_size + y[1] - (_under if bi == 0 and pi == 0 else 0.0) - d.length()
+	var d := _flat(pet.at + pet.fwd() * y[0] - boar.at - boar.fwd() * x[0] * boar.b.size)
+	var over_by: float = x[1] * boar.b.size + y[1] - (_under if bi == 0 and pi == 0 else 0.0) - d.length()
 	return (d.normalized() if d.length() > 0.01 else boar.fwd()) * maxf(0.0, over_by)
 
 
@@ -622,7 +641,7 @@ func _apart(room: float) -> void:
 		return
 	var was := pet.at
 	for i in 3:
-		for bi in ROOM["boar"].size():
+		for bi in ROOM[boar.who].size():
 			for pi in ROOM["pet"].size():
 				var out := _into(bi, pi)
 				pet.at += out * room
@@ -644,7 +663,7 @@ func _pose_now(s: Half) -> void:
 
 
 func _show(s: Half, dt: float) -> void:
-	s.b.size = t.boar_size if s == boar else 1.0
+	s.b.size = 1.0 if s == pet else t.get(s.who + "_size")
 	s.b.move = s.move
 	s.b.phase = s.phase
 	s.b.air = s.air

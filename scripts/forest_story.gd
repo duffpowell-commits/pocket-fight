@@ -22,6 +22,10 @@ const SAYS := {
 	"rounds": ["Here we see the ruler of the Forest doing what every ruler"],        # he stops there
 	"ran": ["The specimen has remembered something it left at home."],
 	"home": ["No notes today."],
+	"ruled": ["The Forest has a new ruler. The old one went straight back to his treehouse. Nobody knows why."],
+	"ruled_watched": ["He pushes that ladder up every night. Somebody must have asked him to."],
+	"river": ["They say the river went quiet the first time it came down to drink."],
+	"moved": ["The otter moved over this morning. He has never moved over."],
 }
 const PACE := 26.0               # letters a second, as they're written
 const BREATH := 7.0              # and at least this long before he speaks again
@@ -29,7 +33,7 @@ const KEEPS := 45.0              # an event he couldn't comment on by then is ol
 
 var said := {}                   # what happened -> how many times he's talked about it
 var hush := false                # you both saw Old Moss make his rounds: not a word until you're home
-var owed := ""                   # what he'll say about last night, once it's morning
+var owed := ""                   # what he still has to say, saved too: about last night, once it's morning, or that the Forest is yours
 var near := {}                   # who -> how far off, in metres: the otter and the bat (forest.gd knows)
 var _quiet := 3.0                # seconds until he may speak
 var _wait := []                  # [what happened, seconds it's still news]
@@ -49,9 +53,13 @@ func left(what: String) -> bool:
 func hear(kind: String, sim: Node) -> void:
 	match kind:
 		"over":
-			if sim.over == "won":
+			if sim.over == "won" and sim.boar == sim.moss:      # nothing older matters now
+				owed = "ruled_watched" if sim.moss_watched else "ruled"        # kept with the win, so quitting on the card doesn't lose it
+				hush = false
+				_wait.clear()
+			elif sim.over == "won":
 				_soon("won")
-			else:
+			elif not owed.begins_with("ruled"):
 				owed = "lost"
 		"morning":
 			if owed == "":
@@ -78,7 +86,7 @@ func step(sim: Node, dt: float) -> String:
 		w[1] -= dt
 		if w[1] <= 0.0:
 			_wait.erase(w)
-	if sim.fighting() or sim.over != "" or sim.moss_mood == "guard":
+	if sim.fighting() or sim.over != "" or sim.moss_mood in ["guard", "down"]:
 		return ""
 	if hush:
 		if not sim.Map.at_home(sim.pet.at):
@@ -98,7 +106,7 @@ func step(sim: Node, dt: float) -> String:
 		return _say(what)
 	if not _wait.is_empty():
 		return _say(_wait.pop_front()[0])
-	for what: String in ["wake", "near", "boar_seen", "hide", "stream", "bat", "night", "otter"]:
+	for what: String in ["wake", "river", "moved", "near", "boar_seen", "hide", "stream", "bat", "night", "otter"]:
 		if left(what) and _now(what, sim):
 			return _say(what)
 	return ""
@@ -120,9 +128,13 @@ func _now(what: String, sim: Node) -> bool:
 		"night":
 			return sim.night()
 		"near":
-			return at.distance_to(sim.Map.TREE) < 16.0
+			return not sim.mine and at.distance_to(sim.Map.TREE) < 16.0
 		"boar_seen":
-			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.boar.at) < 11.0
+			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.hog.at) < 11.0
+		"river":
+			return sim.mine and sim.Map.wet(at)
+		"moved":
+			return sim.mine and sim.hour < 12.0 and near.get("otter", INF) < 4.0
 		"rounds":
 			return sim.watching() and sim.moss_soon()
 	return false

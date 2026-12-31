@@ -22,7 +22,7 @@ const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Th
 static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
-const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!"}
+const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!", "gore": "TOSS!", "slam": "SLAM!", "bellow": "BELLOW!"}
 
 static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
 
@@ -49,6 +49,7 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
+var _big := 0.0                    # 1 = the one you're up against is as big as Old Moss
 var _give := {"boar": 0.0, "person": 0.0}      # how much further back it stands to keep them in
 var _tick := 0.0
 var _body := PackedVector3Array()      # the pet, bone by bone, this frame
@@ -397,11 +398,11 @@ func _draw_bars() -> void:
 	var box := _boar_box()
 	var bw := box.size.x
 	var x := box.position.x
-	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
+	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), Rules.NAMES[sim.boar.who])
 	var cw := (bw - 16.0) / 3.0
 	var i := 0
-	for m: String in ["charge", "hook", "fling"]:
-		var part: String = Rules.BOAR[m]
+	for m: String in ["charge", "hook", "fling"] if sim.boar.who == "boar" else ["slam", "gore", "bellow"]:
+		var part: String = sim.boar.f.moves[m]
 		var r := Rect2(x + i * (cw + 8.0), box.position.y + 26, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
 		var gone: bool = sim.boar.f.broken(part)
@@ -553,6 +554,11 @@ func add_trauma(a: float) -> void:
 	_trauma = clampf(_trauma + a, 0.0, 1.0)
 
 
+## How much more of the picture this one needs than a boar: Old Moss is twice as tall, antlers and all.
+func _bigger() -> float:
+	return 0.0 if sim.boar.who == "boar" else 1.0
+
+
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
 func _camera(k: float, dt: float) -> void:
 	_tick = dt
@@ -567,14 +573,17 @@ func _camera(k: float, dt: float) -> void:
 		var quick := 1.5 if upright() else 1.0        # less room at the sides, so it goes round sooner
 		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * quick * dt, -PI, PI)
 	_up = lerpf(_up, sim.pet.air, 1.0 - exp(-14.0 * dt))        # it looks up as fast as the pet climbs
-	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up, 0)
+	_big = lerpf(_big, _bigger(), 1.0 - exp(-3.0 * dt)) if k < 1.0 else _bigger()
+	var high := cam_high - 0.13 * _big
+	var near := cam_near + 1.9 * _big
+	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up + 0.55 * _big, 0)
 	var head: Vector3 = sim.pet.at + sim.pet.fwd() * _ahead * 0.5 + Vector3(0, 0.6 + _up * (1.0 + _ahead), 0)          # in a dive it stands on its tail
-	var room := _room_for([_end(false), _end(true), head, sim.boar.at + sim.boar.fwd() * 1.1 * sim.t.boar_size, sim.boar.at - sim.boar.fwd() * 1.1 * sim.t.boar_size],
-		mid, _yaw, cam_high, cam_fov, cam_near + d * cam_gap)
+	var room := _room_for([_end(false), _end(true), head, sim.boar.at + sim.boar.fwd() * 1.1 * sim.boar.b.size, sim.boar.at - sim.boar.fwd() * 1.1 * sim.boar.b.size],
+		mid, _yaw, high, cam_fov, near + d * cam_gap)
 	mid += room[1]
 	_focus = _focus.lerp(mid, k)
 	_focus.y = lerpf(_focus.y, mid.y, 1.0 - exp(-12.0 * dt))
-	_dist = lerpf(_dist, maxf(room[0], cam_near + d * cam_gap + sim.pet.air * 1.5), k * 0.7 if k < 1.0 else 1.0)
+	_dist = lerpf(_dist, maxf(room[0], near + d * cam_gap + sim.pet.air * 1.5), k * 0.7 if k < 1.0 else 1.0)
 	cam.v_offset = -0.010 * _dist * maxf(0.0, 1.0 - _up)          # both animals sit above the thumbs
 	_trauma = maxf(0.0, _trauma - dt * 2.2)
 	var s := _trauma * _trauma * shake
@@ -586,11 +595,11 @@ func _camera(k: float, dt: float) -> void:
 	var more := 0.0
 	if k < 1.0:              # a cut goes straight to the place it settles in, and the body still stands as the last fight left it
 		_body = _bones()
-		var hold := _hold(_focus + jig, _yaw, cam_high, cam.fov, _dist, 1.0, "boar")      # shaken and shoved as it is
+		var hold := _hold(_focus + jig, _yaw, high, cam.fov, _dist, 1.0, "boar")      # shaken and shoved as it is
 		_focus += hold[1]
 		_dist = hold[0]
 		more = hold[2]
-	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * (_dist + more) + jig
+	cam.global_position = _focus + Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high)) * (_dist + more) + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
 
@@ -653,7 +662,7 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 		need = maxf(need, (pet[0] + pet[1]) / (s[1] * (s[2] + s[3])))
 		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
 	need = minf(need, dist + 3.0)
-	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
+	var more := (minf(both, maxf(need, 13.0 + 3.0 * _big if tilt else dist + 1.2 + 2.0 * _big)) - need)      # further back than that and a boar is a dot
 	_give[who] = lerpf(_give[who], more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
 	var keep := need                 # what to carry to the next frame: the boar's share isn't in it, or it would pile up
 	need += _give[who] * foe
@@ -674,7 +683,10 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 func _others(_who: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for way: float in [1.1, -1.1]:
-		out.append(sim.boar.at + sim.boar.fwd() * way * sim.t.boar_size + Vector3(0, 0.6, 0))
+		out.append(sim.boar.at + sim.boar.fwd() * way * sim.boar.b.size + Vector3(0, 0.6, 0))
+	if sim.boar.who == "moss" and sim.over == "":                  # his face, and the root of his antlers
+		var b: Node3D = sim.boar.b
+		out.append(b.ball(["head", Vector3(0, 0.22, -0.1), 0.0]))
 	return out
 
 
@@ -742,18 +754,18 @@ func _telegraph() -> void:
 	_tell.visible = on
 	if not _mark.visible:
 		return
-	var size: float = sim.t.boar_size
+	var size: float = b.b.size
 	if on:
 		_mark.position = b.at + Vector3(0, 0.03, 0)
 		_mark.rotation.y = b.face
 		var k: float = 1.0 - b.left / b.full
-		var reach: float = sim.t.n("boar", b.move, "reach")
+		var reach: float = sim.t.n(b.who, b.move, "reach" if b.move != "slam" else "wide")
 		m.set_shader_parameter("tint", UI.key("bad"))
 		m.set_shader_parameter("full", k)
 		m.set_shader_parameter("fan", b.move != "charge")
 		m.set_shader_parameter("start", 0.55 * size)
-		m.set_shader_parameter("len", reach + (1.0 * size if b.move != "fling" else 0.0))
-		m.set_shader_parameter("wide", {"charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6}[b.move])
+		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam"] else 0.0))
+		m.set_shader_parameter("wide", {"charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
 		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
 		if not cam.is_position_behind(p):
 			_tell.text = TELL_WORDS[b.move]
@@ -884,8 +896,8 @@ func _cue(text: String) -> void:
 func _react(e: Dictionary) -> void:
 	match e.kind:
 		"tell":
-			if e.who == "boar":
-				_sfx({"charge": "beast_squeal", "hook": "beast_grunt", "fling": "beast_scrape", "shove": "beast_grunt"}[e.move], {"shove": 1.25}.get(e.move, 1.0))
+			if e.who != "pet":
+				_sfx({"charge": "beast_squeal", "hook": "beast_grunt", "fling": "beast_scrape", "shove": "beast_grunt", "gore": "beast_grunt", "slam": "beast_grunt", "bellow": "beast_scrape"}[e.move], {"shove": 1.25}.get(e.move, 1.0) * (0.55 if e.who == "moss" else 1.0))
 				if e.move in ["charge", "fling"]:
 					_dust(e.at, 8, 0.6)
 			elif e.move == "strike":
@@ -899,6 +911,8 @@ func _react(e: Dictionary) -> void:
 					_sfx("beast_yip", 1.0, -6.0)
 			elif e.move == "fling":
 				_fling()
+			elif e.move == "bellow":
+				_bellow()
 			else:
 				_sfx("beast_whoosh", 0.75, -4.0)
 		"dodge":
@@ -936,7 +950,7 @@ func _react(e: Dictionary) -> void:
 
 
 func _hit(e: Dictionary) -> void:
-	var on_pet: bool = e.who == "boar"
+	var on_pet: bool = e.who != "pet"
 	_struck = sim.pet if on_pet else sim.boar
 	var hitter: Variant = sim.boar if on_pet else sim.pet
 	var way: Vector3 = (_struck.at - hitter.at).normalized()
@@ -946,13 +960,13 @@ func _hit(e: Dictionary) -> void:
 	if e.power > 0.7:
 		_dust(_struck.at, 6 + int(8 * e.power), 0.9)
 		_clods(_struck.at, way, 5 + int(6 * e.power))
-	if on_pet and e.move in ["charge", "hook"]:
+	if on_pet and e.move in ["charge", "hook", "gore", "slam"]:
 		_mo = 0.30
 	var heavy: bool = e.power > 0.5
 	_sfx({"bite": "beast_snap", "strike": "beast_snap"}.get(e.move, "beast_hit"), 1.0 if not heavy else 0.85)
 	if heavy:
 		_sfx("beast_thud", 0.95, -2.0)
-	_sfx("beast_pet_hurt" if on_pet else "beast_boar_hurt", 1.0 if on_pet else lerpf(1.25, 0.9, e.power), -5.0)
+	_sfx("beast_pet_hurt" if on_pet else "beast_boar_hurt", 1.0 if on_pet else lerpf(1.25, 0.9, e.power) * (0.6 if _struck.who == "moss" else 1.0), -5.0)
 	add_trauma((0.30 + e.power * 0.45) if on_pet else (0.12 + e.power * 0.40))
 	var feel := get_node("/root/Feel")
 	feel.buzz(int((14 + 34 * e.power) * (1.4 if on_pet else 1.0)))
@@ -970,16 +984,16 @@ func _broke(e: Dictionary) -> void:
 		var font := line.get_theme_font("font")
 		var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
 		_break_half_width = maxf(_break_half_width, width * 0.5 + line.get_theme_constant("outline_size"))
-	_banner.add_theme_color_override("font_color", UI.key("good") if e.who == "boar" else UI.key("bad"))
+	_banner.add_theme_color_override("font_color", UI.key("good") if e.who != "pet" else UI.key("bad"))
 	_sfx("beast_crack")
-	_sfx("beast_squeal" if e.who == "boar" else "beast_pet_hurt", 1.15, -3.0)
+	_sfx({"boar": "beast_squeal", "moss": "beast_roar"}.get(e.who, "beast_pet_hurt"), 1.15 if e.who != "moss" else 0.6, -3.0)
 	_cue("[crack]")
 	add_trauma(0.9)
 	_punch = 1.0
 	_mo = 0.45
 	get_node("/root/Feel").buzz(110)
-	if e.part == "tusks":
-		_tusk_bits(e.at)
+	if e.part in ["tusks", "antlers"]:
+		_tusk_bits(e.at, 2 if e.part == "tusks" else 7)
 
 
 func _over(won: bool) -> void:
@@ -1104,12 +1118,24 @@ func _fling() -> void:
 	_sfx("beast_dirt")
 	var b: Variant = sim.boar
 	var way: Vector3 = b.fwd() + Vector3(0, 0.42, 0)
-	_puff(b.at + b.fwd() * 0.9 * sim.t.boar_size + Vector3(0, 0.15, 0), 34, Color("4b3a25"), 0.14, 8.0, 0.65, 9.0, 17.0, way.normalized())
+	_puff(b.at + b.fwd() * 0.9 * b.b.size + Vector3(0, 0.15, 0), 34, Color("4b3a25"), 0.14, 8.0, 0.65, 9.0, 17.0, way.normalized())
 	add_trauma(0.15)
 
 
-func _tusk_bits(at: Vector3) -> void:
-	for i in 2:
+## What's left of the leaves goes flying.
+func _bellow() -> void:
+	_sfx("beast_roar", 0.55, 2.0)
+	_cue("[Old Moss bellows]")
+	var b: Variant = sim.boar
+	var way: Vector3 = b.fwd() + Vector3(0, 0.10, 0)
+	_puff(b.at + b.fwd() * 1.1 * b.b.size + Vector3(0, 0.75 * b.b.size, 0), 46, Color("8fa04a"), 0.12, 11.0, 0.7, 1.5, 24.0, way.normalized())
+	_dust(b.at + b.fwd() * 1.6 * b.b.size, 12, 1.2)
+	add_trauma(0.55)
+	get_node("/root/Feel").buzz(70)
+
+
+func _tusk_bits(at: Vector3, n_: int = 2) -> void:
+	for i in n_:
 		var n := MeshInstance3D.new()
 		var c := CylinderMesh.new()
 		c.top_radius = 0.005
@@ -1121,7 +1147,7 @@ func _tusk_bits(at: Vector3) -> void:
 		n.material_override = m
 		add_child(n)
 		n.global_position = at
-		_bits.append([n, Vector3(randf_range(-2.0, 2.0), 4.2 + i, randf_range(-2.0, 2.0)), Vector3(randf_range(-14, 14), randf_range(-9, 9), 8.0)])
+		_bits.append([n, Vector3(randf_range(-2.0, 2.0), 4.2 + i % 3, randf_range(-2.0, 2.0)), Vector3(randf_range(-14, 14), randf_range(-9, 9), 8.0)])
 
 
 ## Broken tusks fall and stay where they land until the fight is over.
@@ -1226,5 +1252,5 @@ func debug_skip_level() -> void:
 
 
 func bug_state() -> String:
-	return "%d fps, detail %d, " % [fps, sim.pet.b.detail] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, boar %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
+	return "%d fps, detail %d, " % [fps, sim.pet.b.detail] + ("CAN'T SAVE, " if save_failed else "") + "boar fight %.0f s, pet %d hp %s broken, foe %d hp %s broken, boar %s %s" % [sim.time, sim.pet.f.hp, sim.pet.f.broken_parts(),
 		sim.boar.f.hp, sim.boar.f.broken_parts(), sim.boar.move, sim.boar.phase]

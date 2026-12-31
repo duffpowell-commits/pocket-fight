@@ -47,9 +47,9 @@ func set_detail(n: int) -> void:
 
 
 ## `pet` is where the player's animal is, `eye` the camera.
-func live(dt: float, pet: Vector3, eye: Vector3, night: bool, hour: float) -> void:
+func live(dt: float, pet: Vector3, eye: Vector3, night: bool, hour: float, yours := false) -> void:
 	_t += dt
-	_otter(dt, pet)
+	_otter(dt, pet, yours)
 	otter.visible = otter.position.distance_to(eye) < FAR
 	_bat(dt, night, hour)
 	bat.visible = night and bat.position.distance_to(eye) < FAR
@@ -60,10 +60,10 @@ func near(p: Vector3) -> Dictionary:
 	return {"otter": otter.position.distance_to(p), "bat": (bat.position * Vector3(1, 0, 1)).distance_to(p) if bat.visible else INF}
 
 
-## Up and down the stream with its chin up. It keeps clear of you, and stops to look when you're not too near.
-func _otter(dt: float, pet: Vector3) -> void:
+## Up and down the stream with its chin up. It keeps clear of you, and stops to look when you're not too near. Once the Forest is yours it only moves over.
+func _otter(dt: float, pet: Vector3, yours: bool) -> void:
 	var d := pet.distance_to(otter.position)
-	var scared := d < 4.5
+	var scared := d < (1.6 if yours else 4.5)
 	if scared:
 		var away := signf(otter.position.x - pet.x)
 		_swim = away if away != 0.0 else 1.0

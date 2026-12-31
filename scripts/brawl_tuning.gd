@@ -24,6 +24,11 @@ const TUNE := {
 	"forest_edge": [15.0, 40.0], "roam_run": [1.0, 2.0], "creep_at": [0.1, 0.95], "see_far": [3.0, 18.0], "see_asleep": [0.3, 4.0], "hear_near": [0.5, 6.0],
 	"notice_secs": [0.2, 4.0], "lose_far": [6.0, 25.0], "lose_secs": [1.0, 12.0], "ambush_dmg": [0.0, 60.0], "ambush_stun": [0.0, 3.0], "crash_stun": [0.0, 4.0],
 	"wet_heavy": [0.2, 1.0], "wet_light": [0.3, 1.0], "day_minutes": [1.0, 30.0], "boar_stroll": [0.2, 2.0],
+	"moss_hp": [60.0, 900.0], "moss_part_hp": [10.0, 160.0], "moss_speed": [0.3, 4.0], "moss_turn": [0.5, 6.0], "moss_pause": [0.0, 3.0], "moss_leash": [4.0, 14.0],
+	"moss_shove_tell": [0.1, 1.5], "moss_shove_live": [0.05, 0.6], "moss_shove_rest": [0.1, 2.0], "moss_shove_dmg": [1.0, 40.0], "moss_shove_part": [0.0, 40.0], "moss_shove_reach": [0.0, 2.0],
+	"moss_gore_tell": [0.2, 2.0], "moss_gore_live": [0.05, 0.8], "moss_gore_rest": [0.1, 2.5], "moss_gore_dmg": [1.0, 40.0], "moss_gore_part": [0.0, 40.0], "moss_gore_reach": [0.0, 3.0],
+	"moss_slam_tell": [0.3, 2.5], "moss_slam_live": [0.1, 1.0], "moss_slam_rest": [0.1, 3.0], "moss_slam_dmg": [1.0, 40.0], "moss_slam_part": [0.0, 40.0], "moss_slam_reach": [0.0, 3.0], "moss_slam_wide": [1.5, 6.0],
+	"moss_bellow_tell": [0.3, 2.5], "moss_bellow_live": [0.1, 1.5], "moss_bellow_rest": [0.1, 3.0], "moss_bellow_dmg": [1.0, 40.0], "moss_bellow_part": [0.0, 40.0], "moss_bellow_reach": [2.0, 10.0],
 	"moss_size": [1.0, 2.6], "moss_round": [2.2, 5.0], "moss_walk": [0.3, 3.0], "moss_push": [1.5, 8.0], "moss_sit": [4.0, 60.0], "moss_roar": [0.8, 4.0],
 	"moss_see": [3.0, 16.0], "moss_hear": [1.0, 8.0], "moss_notice_secs": [0.2, 4.0], "moss_watch": [6.0, 16.0], "moss_far": [8.0, 24.0], "moss_lose_secs": [1.0, 12.0],
 }
@@ -155,7 +160,38 @@ var wet_heavy := 0.45            # the stream slows the boar to this
 var wet_light := 0.80            # and your pet to this
 var day_minutes := 8.0           # one day and one night
 var boar_stroll := 0.75
-# Old Moss, by his treehouse.
+# Old Moss, by his treehouse. Slower than the boar and hits harder: every blow can be seen coming from far off.
+var moss_hp := 320.0
+var moss_part_hp := 52.0
+var moss_speed := 1.35
+var moss_turn := 1.55
+var moss_pause := 0.85
+var moss_leash := 8.5            # he won't go further than this from his tree, whatever you do
+var moss_shove_tell := 0.55
+var moss_shove_live := 0.18
+var moss_shove_rest := 0.60
+var moss_shove_dmg := 6.0
+var moss_shove_part := 5.0
+var moss_shove_reach := 0.8
+var moss_gore_tell := 0.85
+var moss_gore_live := 0.26
+var moss_gore_rest := 0.95
+var moss_gore_dmg := 14.0
+var moss_gore_part := 9.0
+var moss_gore_reach := 0.9
+var moss_slam_tell := 1.05
+var moss_slam_live := 0.17
+var moss_slam_rest := 1.25
+var moss_slam_dmg := 16.0
+var moss_slam_part := 11.0
+var moss_slam_reach := 0.7
+var moss_slam_wide := 3.1
+var moss_bellow_tell := 1.00
+var moss_bellow_live := 0.55
+var moss_bellow_rest := 0.95
+var moss_bellow_dmg := 8.0
+var moss_bellow_part := 7.0
+var moss_bellow_reach := 5.4
 var moss_size := 1.75
 var moss_round := 3.3            # how wide a circle he walks
 var moss_walk := 1.05

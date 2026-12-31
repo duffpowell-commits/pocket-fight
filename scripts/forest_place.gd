@@ -62,6 +62,123 @@ func _air(parent: Node3D) -> void:
 	at(8.5)
 
 
+## The Forest once it's yours: flowers come up where you walk most, fireflies after dark, and his antlers hang at home. `at_once` = it already was.
+var _flowers: MultiMeshInstance3D
+var _sparks: CPUParticles3D
+
+
+func yours(parent: Node3D, at_once: bool) -> void:
+	if _flowers != null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var spots := []
+	var hearts := [Map.TREE, Map.HOME + Vector3(0, 0, -3.0), Vector3(1.0, 0, 5.5), Vector3(8.5, 0, -4.0)]
+	while spots.size() < (110 if low else 320):
+		var a := rng.randf() * TAU
+		var p: Vector3 = hearts[spots.size() % hearts.size()] + Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * 6.5
+		if Map.wet(p) or Map.in_grass(p) or p.distance_to(Map.HOME) < 2.0 or not Map.push_out(p, 0.1).is_equal_approx(p):
+			continue
+		var c: Color = [Color("f6ecd6"), Color("e8a33d"), Color("e8762f"), Color("c95f7e")][rng.randi() % 4]
+		spots.append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * rng.randf_range(0.75, 1.35)), p), c])
+	_many(parent, _flower(), spots, Look.thing(Color.WHITE, 0.004), false)
+	_flowers = parent.get_child(parent.get_child_count() - 1)
+	_sparks = CPUParticles3D.new()
+	_sparks.amount = 30 if low else 80
+	_sparks.lifetime = 5.0
+	_sparks.preprocess = 5.0
+	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_sparks.emission_box_extents = Vector3(8, 0.9, 8)
+	_sparks.gravity = Vector3.ZERO
+	_sparks.spread = 180.0
+	_sparks.initial_velocity_min = 0.10
+	_sparks.initial_velocity_max = 0.35
+	var fade := Curve.new()
+	for q: Array in [[0.0, 0.0], [0.2, 1.0], [0.45, 0.2], [0.7, 1.0], [1.0, 0.0]]:
+		fade.add_point(Vector2(q[0], q[1]))
+	_sparks.scale_amount_curve = fade
+	var disc := GradientTexture2D.new()          # a bright dot in a flat ring of glow, like the rest of the ink
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(1.0, 0.5)
+	disc.gradient = Gradient.new()
+	disc.gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	disc.gradient.offsets = PackedFloat32Array([0.0, 0.34, 0.94])
+	disc.gradient.colors = PackedColorArray([Color("fff0a8"), Color(1.0, 0.80, 0.35, 0.28), Color(1.0, 0.80, 0.35, 0.0)])
+	var dot := QuadMesh.new()
+	dot.size = Vector2.ONE * 0.30
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	glow.billboard_keep_scale = true
+	glow.albedo_texture = disc
+	dot.material = glow
+	_sparks.mesh = dot
+	parent.add_child(_sparks)
+	_antlers(parent)
+	if not at_once:
+		_flowers.scale = Vector3(1, 0.01, 1)
+		parent.create_tween().tween_property(_flowers, "scale:y", 1.0, 4.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Fireflies keep round whoever walks here after dark.
+func sparks(at_: Vector3, dark: bool) -> void:
+	if _sparks != null:
+		_sparks.visible = dark
+		_sparks.position = at_ * Vector3(1, 0, 1) + Vector3(0, 1.1, 0)
+
+
+static func _flower() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var petal := SphereMesh.new()
+	petal.radius = 0.034
+	petal.height = 0.030
+	petal.radial_segments = 6
+	petal.rings = 3
+	for i in 5:
+		var a := TAU * i / 5.0
+		st.append_from(petal, 0, Transform3D(Basis(), Vector3(cos(a) * 0.040, 0.17, sin(a) * 0.040)))
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.006
+	stem.bottom_radius = 0.008
+	stem.height = 0.17
+	stem.radial_segments = 4
+	st.append_from(stem, 0, Transform3D(Basis(), Vector3(0, 0.085, 0)))
+	return st.commit()
+
+
+const TENT := Vector3(-2.3, 0.85, 1.7)       # its middle, from home
+const TENT_TURN := 0.5
+
+
+## They hung them over the door of the tent.
+func _antlers(parent: Node3D) -> void:
+	var from: ArrayMesh = load("res://assets/pets/old_moss/pet.res").mesh
+	for i in from.get_surface_count():
+		if from.surface_get_name(i) != "antlers":
+			continue
+		var a := from.surface_get_arrays(i)
+		a[Mesh.ARRAY_BONES] = null
+		a[Mesh.ARRAY_WEIGHTS] = null
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var n := MeshInstance3D.new()
+		n.name = "Antlers"
+		n.mesh = m
+		n.material_override = Look.thing(Color("a98457"), 0.006)
+		var turn := Basis(Vector3.UP, TENT_TURN)
+		n.transform = Transform3D(turn, Map.HOME + TENT + turn * (Vector3(0, 0.68, -1.27) - Vector3(0, 0.99, -0.62)))      # a foot on each side of the ridge
+		parent.add_child(n)
+		var stick := CylinderMesh.new()          # what they're tied to
+		stick.top_radius = 0.030
+		stick.bottom_radius = 0.038
+		stick.height = 0.72
+		stick.radial_segments = 7
+		_put(parent, stick, Map.HOME + TENT + turn * Vector3(0, 0.63, -1.40), "6b4c36", Vector3(0, TENT_TURN, PI / 2), 0.006)
+
+
 ## Light the place for this hour, 0..24.
 func at(hour: float) -> void:
 	var i := 0
@@ -262,7 +379,7 @@ func _home(parent: Node3D) -> void:
 	h.add_child(camp)
 	var tent := PrismMesh.new()
 	tent.size = Vector3(2.5, 1.7, 2.7)
-	_put(camp, tent, Vector3(-2.3, 0.85, 1.7), "c08a4e", Vector3(0, 0.5, 0), 0.010)
+	_put(camp, tent, TENT, "c08a4e", Vector3(0, TENT_TURN, 0), 0.010)
 	var door := PrismMesh.new()
 	door.size = Vector3(1.2, 1.15, 0.05)
 	_put(camp, door, Vector3(-2.3, 0.58, 1.7) + Vector3(-sin(0.5), 0, -cos(0.5)) * 1.36, "3a2a30", Vector3(0, 0.5, 0), 0.0)

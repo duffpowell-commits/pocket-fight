@@ -18,16 +18,16 @@ case_() {   # $1 = what it is, $2 = "pass" or "fail", $3 = a line it has to say;
 	if [ "$GOT" = "$2" ] && echo "$OUT" | grep -q "$3"; then echo "ok   $1: $(echo "$OUT" | grep "^ALL PASS\|^FAILED")"
 	else echo "FAIL $1: $GOT"; echo "$OUT" | tail -20; echo bad >> "$WENT"; fi
 }
-# Tests take turns: the 1st, 3rd, 5th... are the first half's, the others the second half's. test_a is 1st, test_c 2nd, the case's own 3rd and 4th.
-HERE_="func test_e() -> void:"; THERE_="func test_e() -> void:\n\tcheck(true, \"e\")\n\n\nfunc test_g() -> void:"
+# Tests take turns over three Godots: test_a is the first's, test_c the second's, test_e the third's, test_g the first's again.
+THERE_="func test_e() -> void:"; HERE_="func test_e() -> void:\n\tcheck(true, \"e\")\n\n\nfunc test_g() -> void:"
 BROKE='\tvar no: Variant = "bob"\n\tvar d := no as Dictionary\n\tcheck(d.is_empty(), "never gets here")'
-printf "\n\n$THERE_\n\tcheck(true, \"g\")\n" | case_ "nothing broken" pass "^SECOND HALF 2 0$"
-printf "\n\n$HERE_\n$BROKE\n" | case_ "a script error in the first half" fail "^FAIL test_e$"
-printf "\n\n$THERE_\n$BROKE\n" | case_ "a script error in the second half" fail "^FAIL test_g$"
-printf "\n\n$HERE_\n\tcheck(false, \"no\")\n" | case_ "a failed check in the first half" fail "^FAIL test_e$"
-printf "\n\n$THERE_\n\tcheck(false, \"no\")\n" | case_ "a failed check in the second half" fail "^SECOND HALF 2 1$"
-printf "\n\n$THERE_\n\tOS.kill(OS.get_process_id())\n" | case_ "the second half stops before its end" fail "the second half stopped before its end"
-printf "\n\n$THERE_\n\tn -= 1\n" | case_ "a test goes missing" fail "all 4 tests ran, not 3"
+printf "\n\n$HERE_\n\tcheck(true, \"g\")\n" | case_ "nothing broken" pass "^PART 3: 1 0$"
+printf "\n\n$HERE_\n$BROKE\n" | case_ "a script error in the first part" fail "^FAIL test_g$"
+printf "\n\n$THERE_\n$BROKE\n" | case_ "a script error in another part" fail "^FAIL test_e$"
+printf "\n\n$HERE_\n\tcheck(false, \"no\")\n" | case_ "a failed check in the first part" fail "^FAIL test_g$"
+printf "\n\n$THERE_\n\tcheck(false, \"no\")\n" | case_ "a failed check in another part" fail "^PART 3: 1 1$"
+printf "\n\n$THERE_\n\tOS.kill(OS.get_process_id())\n" | case_ "a part stops before its end" fail "one of the parts stopped before its end"
+printf "\n\n$THERE_\n\tn -= 1\n" | case_ "a test goes missing" fail "all 3 tests ran, not 2"
 printf "\n\n$HERE_\n\t_later.call_deferred()\n\n\nfunc _later() -> void:\n\tawait create_timer(0.1).timeout\n$BROKE\n" | case_ "a script error after its test is over" fail "before, between or after"
 case "$D" in /tmp/*) rm -rf "$D";; esac
 BAD=$(wc -l < "$WENT"); rm -f "$WENT"

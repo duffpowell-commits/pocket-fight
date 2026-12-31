@@ -59,6 +59,14 @@ class Page:
 	func answer(key: String) -> Variant:
 		return JavaScriptBridge.eval("(window.wmKept || {})[%s] || 0" % JSON.stringify(key), true)
 
+	## A note in the page's own small storage is there the moment it's written.
+	func hold(key: String, text: String) -> void:
+		var put := "setItem(%s, %s)" % [JSON.stringify(key), JSON.stringify(text)] if text != "" else "removeItem(%s)" % JSON.stringify(key)
+		JavaScriptBridge.eval("try { localStorage.%s; } catch (e) { }" % put, true)
+
+	func held(key: String) -> Variant:
+		return JavaScriptBridge.eval("(function () { try { return localStorage.getItem(%s) || ''; } catch (e) { return ''; } })()" % JSON.stringify(key), true)
+
 	func show(name: String, value: Variant) -> void:
 		JavaScriptBridge.eval("(window.wmShown = window.wmShown || {})[%s] = %s;" % [JSON.stringify(name), JSON.stringify(value)], true)
 
@@ -82,6 +90,29 @@ static func _read(v: Variant, id: int) -> int:
 static func show(name: String, value: Variant) -> void:
 	if page != null:
 		page.show(name, value)
+
+
+# ---------------------------------------------------------------- close the tab while it says "Saving..."
+# The browser takes seconds to put a file away on a slow machine, and a win is lost if the tab goes before that (Vig, Dec 31 2026, PR 23).
+# So the text goes in the page's small storage as well, which has it at once. Its fingerprint goes in front: with one letter of it changed or missing,
+# it doesn't count as a save at all.
+
+## Every save version has a name of its own there. Another tab can have another version of the game in it, at any moment, and the browser has no lock
+## the two could share: so neither ever writes, clears or reads what's the other's.
+static func note(path: String, version: int) -> String:
+	return "wildmade:%s#%d" % [path, version]
+
+
+static func hold(path: String, text: String, version: int) -> void:
+	if page != null:
+		page.hold(note(path, version), text.sha256_text() + "\n" + text if text != "" else "")
+
+
+## What the page has of this one, letter for letter as it was written, or "".
+static func held(path: String, version: int) -> String:
+	var raw: Variant = page.held(note(path, version)) if page != null else ""
+	var text: String = raw.get_slice("\n", 1) if raw is String else ""
+	return text if text != "" and raw == text.sha256_text() + "\n" + text else ""
 
 
 # ---------------------------------------------------------------- 1. is this save kept?

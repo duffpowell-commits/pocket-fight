@@ -10,8 +10,18 @@ const BugReport = preload("res://scripts/bug_report.gd")
 const MadePets = preload("res://tests/test_made_pets.gd")
 const Story = preload("res://tests/test_story.gd")
 
-const HALF := "TESTS_HALF"                 # set to "2" in the second Godot this starts for itself
-static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(HALF)
+const PARTS := 3                           # Godots at once
+## What the slow ones cost, in tenths of a second. They're dealt out heaviest first, each to the part with the least to do; the rest go round.
+## A new test over two seconds goes in here, or one part has everybody waiting for it.
+const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117, "test_pets_fit_a_phone": 114,
+	"test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69,
+	"test_shells_sit_on_the_body": 65, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46, "test_a_leap_stays_in_the_picture": 43,
+	"test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35,
+	"test_ladder_whatever_happens": 34, "test_paws_on_the_ladder": 34, "test_moss_yields": 32, "test_long_pet_stays_on_screen_in_every_blow": 30,
+	"test_brawl_bodies_never_share_a_spot": 29, "test_kept_pet_fights_with_any_body": 28, "test_body_sizes": 28, "test_out_of_your_way": 26,
+	"test_brawl_moves_land_on_a_live_boar": 26, "test_last_word_is_kept": 25, "test_pet_grows_behind_the_loading_card": 23, "test_fight_in_his_grass": 21, "test_on_his_leash": 21}
+const PART := "TESTS_PART"                 # set to "2" and "3" in the ones this starts for itself
+static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(PART)
 
 var n := 0
 var bad := 0
@@ -47,23 +57,28 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
-## The tests are shared out over two Godots at once, each with its own folder: CI gives them 120 seconds, and a slow machine needed 119 for one.
-## The second one writes to a file, which is printed here when both are done. If it doesn't get to its last line, that's a failure too.
+## The tests are shared out over three Godots at once, each with its own folder: CI gives them 120 seconds, and with Old Moss's fight two needed 122.
+## The others write to a file each, which is printed here when they're done. If one doesn't get to its last line, that's a failure too.
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
-	var second := OS.get_environment(HALF) == "2"
-	var said := OS.get_user_data_dir().get_base_dir().path_join("second_half_%d.log" % OS.get_process_id())
-	var other := -1
-	if not second and OS.get_name() == "Linux" and OS.get_environment(HALF) == "":
-		OS.set_environment(HALF, "2")
-		other = OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --path \"$1\" --script tests/run_tests.gd > \"$2\" 2>&1", OS.get_executable_path(), ProjectSettings.globalize_path("res://"), said])
-		OS.unset_environment(HALF)
+	var part := maxi(1, int(OS.get_environment(PART)))
+	var others := {}                       # process -> its file
+	if part == 1 and OS.get_name() == "Linux" and OS.get_environment(PART) == "":
+		for k in range(2, PARTS + 1):
+			OS.set_environment(PART, str(k))
+			var said := OS.get_user_data_dir().get_base_dir().path_join("part_%d_%d.log" % [k, OS.get_process_id()])
+			var pid := OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --path \"$1\" --script tests/run_tests.gd > \"$2\" 2>&1", OS.get_executable_path(), ProjectSettings.globalize_path("res://"), said])
+			if pid > 0:
+				others[pid] = said
+		OS.unset_environment(PART)
+	var alone := part == 1 and others.size() < PARTS - 1          # no room for more of them: every test is run here
+	var dealt := deal()
 	var i := -1
 	var counted := 0                       # broken lines already laid at a test's door
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			i += 1
-			if (second or other > 0) and (i % 2 == 1) != second:
+			if not alone and dealt.get(m.name, i % PARTS) != part - 1:
 				continue
 			n += 1
 			var before := bad
@@ -77,26 +92,42 @@ func _initialize() -> void:
 	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
 	OS.remove_logger(broken)
 	check(broken.times == counted, "a script broke before, between or after the tests: see SCRIPT ERROR above")
-	if second:
-		print("SECOND HALF %d %d" % [n, bad])
+	if part > 1:
+		print("PART %d: %d %d" % [part, n, bad])
 		quit(1 if bad > 0 else 0)
 		return
-	if other > 0:
-		while OS.is_process_running(other):
+	for pid: int in others:
+		while OS.is_process_running(pid):
 			OS.delay_msec(50)
-		var log_ := FileAccess.get_file_as_string(said)
-		DirAccess.remove_absolute(said)
+		var log_ := FileAccess.get_file_as_string(others[pid])
+		DirAccess.remove_absolute(others[pid])
+		if alone:
+			continue
 		print(log_)
-		var last := RegEx.create_from_string("(?m)^SECOND HALF (\\d+) (\\d+)$").search(log_)
-		n += int(last.get_string(1)) if last != null else 1
-		bad += int(last.get_string(2)) if last != null else 1
+		var last := RegEx.create_from_string("(?m)^PART (\\d): (\\d+) (\\d+)$").search(log_)
+		n += int(last.get_string(2)) if last != null else 1
+		bad += int(last.get_string(3)) if last != null else 1
 		if last == null:
-			print("  failed: the second half stopped before its end")
+			print("  failed: one of the parts stopped before its end")
 		else:
-			check(OS.get_process_exit_code(other) == (1 if last.get_string(2) != "0" else 0), "the second half ended with %d" % OS.get_process_exit_code(other))
-			check(n == i + 1, "all %d tests ran, not %d" % [i + 1, n])
+			check(OS.get_process_exit_code(pid) == (1 if last.get_string(3) != "0" else 0), "part %s ended with %d" % [last.get_string(1), OS.get_process_exit_code(pid)])
+	if not others.is_empty() and bad == 0:
+		check(n == i + 1, "all %d tests ran, not %d" % [i + 1, n])
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
+
+
+## Which part runs which slow test: the same every time.
+static func deal() -> Dictionary:
+	var out := {}
+	var load_ := []
+	load_.resize(PARTS)
+	load_.fill(0)
+	for name: String in SLOW:                      # written down heaviest first
+		var least := load_.find(load_.min())
+		out[name] = least
+		load_[least] += SLOW[name]
+	return out
 
 
 func check(ok: bool, what: String) -> void:
@@ -267,12 +298,21 @@ func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
 func test_moss_rounds() -> void: Story.rounds(check, root)
 func test_moss_watched() -> void: Story.watched(check, root)
 func test_moss_walked_in() -> void: Story.walked_in(check, root)
+func test_moss_fight() -> void: Story.moss_fight(check, root)
+func test_moss_yields() -> void: Story.yours(check, root)
 func test_moss_behind_him() -> void: Story.behind_him(check, root)
 func test_narrator_rules() -> void: Story.narrator_rules(check, root)
 func test_no_words_in_a_fight() -> void: Story.no_words_in_a_fight(check, root)
 func test_his_picture_holds_you() -> void: Story.his_picture_holds_you(check, root)
 func test_paws_on_the_ladder() -> void: Story.paws_on_the_ladder(check, root)
 func test_ladder_whatever_happens() -> void: Story.ladder_whatever_happens(check, root)
+func test_his_picture_is_of_him() -> void: Story.his_picture_is_of_him(check, root)
+func test_one_at_a_time() -> void: Story.one_at_a_time(check, root)
+func test_last_word_is_kept() -> void: Story.last_word_is_kept(check, root)
+func test_on_his_leash() -> void: Story.on_his_leash(check, root)
+func test_leash_and_trunks() -> void: Story.leash_and_trunks(check, root)
+func test_win_outlives_the_tab() -> void: Story.win_outlives_the_tab(check, root, SlowPage.new())
+func test_out_of_your_way() -> void: Story.out_of_your_way(check, root)
 func test_fight_in_his_grass() -> void: Story.fight_in_his_grass(check, root)
 func test_music_for_both() -> void: Story.music_for_both(check, root)
 func test_narrator_strip_fits() -> void: Story.strip_fits(check, root)
@@ -1681,6 +1721,7 @@ func test_wide_screens_fit() -> void:
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_wide.json"
 	var screens := Screens.all()
+	MyPet.Maker.again = true                 # the screens are what's measured here, not the growing
 	for m: Array in [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, true], [Vector2i(1170, 540), 1, true]]:
 		s.values["text_size"] = m[1]
 		s.values["left_handed"] = m[2]
@@ -1696,6 +1737,7 @@ func test_wide_screens_fit() -> void:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	MyPet.Maker.again = false
 	save.clear()
 	save.path = "user://run.json"
 	_no_pet()
@@ -3743,6 +3785,23 @@ class SlowPage extends RefCounted:
 
 	func show(_name: String, _value: Variant) -> void:
 		pass
+
+	var notes := {}                    # the page's small storage
+	var full := false
+
+	var touched := {}                  # every name anybody wrote to or cleared
+
+	func hold(key: String, text: String) -> void:
+		touched[key] = true
+		if full and text != "":
+			return
+		if text == "":
+			notes.erase(key)
+		else:
+			notes[key] = text
+
+	func held(key: String) -> Variant:
+		return notes.get(key, "")
 
 	func lands(path: String) -> void:
 		stored = {"at": roundi(Time.get_unix_time_from_system() * 1000.0), "text": FileAccess.get_file_as_string(path)}

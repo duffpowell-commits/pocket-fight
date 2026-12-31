@@ -66,10 +66,7 @@ func _open() -> void:
 			_his_name())
 	narrator.add_child(_bands)
 	narrator.move_child(_bands, 0)
-	var s := Store.new()
-	s.path = forest_path
-	var d := s.read()
-	s.free()
+	var d := _read()
 	_begin(d.get("forest") if d.get("forest") is Dictionary else {})
 
 
@@ -84,6 +81,8 @@ func _begin(from: Dictionary = {}) -> void:
 		sim.wins = int(c.get_value("forest", "won", 0))
 		sim.counts_known = true
 	_in_tally = -1
+	if sim.mine:
+		place.yours(self, true)
 	_clean()
 	_dist = 4.9
 	_measure()
@@ -115,6 +114,7 @@ func checkpoint() -> bool:
 	var since := Kept.now()
 	var ok := s.write({"forest": sim.to_dict()})
 	if ok:
+		Kept.hold(forest_path, s.last_text, Store.VERSION)
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
@@ -160,18 +160,32 @@ func save_words() -> String:
 
 ## Is there a Forest to come back to? (The title asks.)
 static func saved() -> bool:
+	return _read().get("forest") is Dictionary
+
+
+## The save. Or what the page held on to, if that's newer because the tab was closed before the browser had put the file away. When it's the file
+## that can't be opened, the copy is better than nothing.
+static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
 	s.free()
-	return d.get("forest") is Dictionary
+	var j := JSON.new()
+	if j.parse(Kept.held(forest_path, Store.VERSION)) != OK or not j.data is Dictionary or not ForestSim.opens(j.data.get("forest")):
+		return d
+	var at: float = j.data["_saved_at"]
+	var file: Variant = d.get("_saved_at")
+	return j.data if at > (file if file is float else 0.0) or not ForestSim.opens(d.get("forest")) else d
 
 
 # ---------------------------------------------------------------- one frame
 
 func _process(dt: float) -> void:
 	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
-		_show = maxf(0.0, _show - minf(dt, 0.05)) if not sim.fighting() else 0.0
+		_show = maxf(0.0, _show - minf(dt, 0.05)) if sim.boar_mood != "fight" else 0.0
+		if _show == 0.0:
+			person.visible = true
+			sim.pet.b.visible = true
 		pad.let_go()
 		_bands.queue_redraw()
 		_hud.modulate.a = 1.0 - _showing()
@@ -205,7 +219,8 @@ func _process(dt: float) -> void:
 	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
 	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
 	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
-	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
+	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour, sim.mine)
+	place.sparks(p.at, sim.night())
 	life.set_ladder(sim.ladder, sim.lifting, sim.moss_size())
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
@@ -305,7 +320,7 @@ func _camera(k: float, dt: float) -> void:
 	_yaw = lerp_angle(yaw, fight[0], m)
 	_focus = focus.lerp(fight[1], m)
 	_dist = lerpf(dist, fight[2], m)
-	var high := lerpf(0.23, cam_high, m)
+	var high := lerpf(0.23, cam_high - 0.13 * _big, m)
 	cam.v_offset = lerpf(0.0, fight[3], m)
 	cam.fov = lerpf(_lens(50.0), fight[4], m)
 	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
@@ -355,21 +370,55 @@ func _his_name() -> void:
 
 ## The first time he sees you: from low down on your side, looking up at all of him. Not through the tall grass, and not from behind a trunk.
 func _his_picture(k: float) -> void:
-	var to: Vector3 = sim.moss.at + Vector3(0, 1.25 * sim.moss_size(), 0)
+	var to: Vector3 = sim.moss.at + Vector3(0, (1.42 if not upright() else 1.25) * sim.moss_size(), 0)      # room over him for the antlers, reared up
 	var way: Vector3 = (sim.pet.at - sim.moss.at) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
-	var far := 6.4 if not upright() else 8.6
+	var far := 7.6 if not upright() else 9.0
 	if _his_side == INF:
-		_his_side = 0.42
-		for a: float in [0.42, -0.42, 0.75, -0.75, 1.1, -1.1, 1.5, -1.5]:
-			var p: Vector3 = sim.moss.at + way.rotated(Vector3.UP, a) * far
-			if not Map.in_grass(p) and not Map.in_grass(p - way.rotated(Vector3.UP, a) * 1.2) and Map.push_out(p, 0.5).is_equal_approx(p) and _clear(sim.moss.at, way.rotated(Vector3.UP, a), far) >= far:
-				_his_side = a
-				break
+		_his_side = _best_side(way, far)
 	var from: Vector3 = sim.moss.at + way.rotated(Vector3.UP, _his_side) * far + Vector3(0, 0.75, 0)
+	if not upright():                                       # and his name goes on the left of him
+		to -= (to - from).cross(Vector3.UP).normalized() * 1.1
 	var his := Transform3D(Basis(), from).looking_at(to, Vector3.UP)
+	person.visible = k < 0.3 or not _in_his_picture(person.position + Vector3(0, 1.0, 0), from)
+	var p: Node3D = sim.pet.b
+	p.visible = k < 0.3 or not (_in_his_picture(p.ball(["head", Vector3.ZERO, 0.0]), from) or _in_his_picture(p.ball(["hips", Vector3.ZERO, 0.0]), from) or _in_his_picture(p.ball(["tail4", Vector3.ZERO, 0.0]), from))
 	cam.global_transform = cam.global_transform.interpolate_with(his, k)
 	cam.v_offset *= 1.0 - k
+
+
+## The side his picture is taken from: no trunk before him, the treehouse's own above all, your pet out of the way, and out of the tall grass.
+func _best_side(way: Vector3, far: float) -> float:
+	var him := Vector2(sim.moss.at.x, sim.moss.at.z)
+	var trunks := Map.trees() + [[Map.TREE, Map.TREE_ROOM + 0.9]]          # and its boards
+	var best := 0.0
+	var most := -INF
+	for i in range(-13, 14):
+		var a := i * 0.16
+		var from: Vector3 = sim.moss.at + way.rotated(Vector3.UP, a) * far
+		var eye := Vector2(from.x, from.z)
+		var room := 1.4
+		for t: Array in trunks:
+			var at := Vector2(t[0].x, t[0].z)
+			room = minf(room, at.distance_to(Geometry2D.get_closest_point_to_segment(at, eye, him)) - t[1])
+		var off := 1.6
+		for bone: String in ["head", "hips", "tail4"]:
+			var b: Vector3 = sim.pet.b.ball([bone, Vector3.ZERO, 0.0])
+			off = minf(off, Vector2(b.x, b.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), eye, him)))
+		var tall := 0
+		var side: Vector3 = (sim.moss.at - from).normalized().cross(Vector3.UP)
+		for q: Array in [[0.0, 0.0], [0.0, 1.0], [0.0, -1.0], [0.15, 0.8], [0.15, 0.0], [0.15, -0.8], [0.32, 0.6], [0.32, -0.6]]:
+			tall += int(Map.in_grass(from.lerp(sim.moss.at, q[0]) + side * q[1]))
+		var good := room * 3.0 + off - absf(a) * 0.8 - tall * 0.5
+		if good > most:
+			most = good
+			best = a
+	return best
+
+
+## Between the camera and him, and nobody walks through his picture.
+func _in_his_picture(p: Vector3, from: Vector3) -> bool:
+	return p.distance_to(Geometry3D.get_closest_point_to_segment(p, from, sim.moss.at + Vector3(0, 1.0, 0))) < 1.3
 
 
 ## Your person from the hips to the head: walking, the picture is of the two of you.
@@ -423,7 +472,7 @@ func _draw_bars() -> void:
 		_word(_bars, "HIDDEN", Vector2(w * 0.5, 104).lerp(Vector2(w - 100.0 if pad.left else 100.0, 104), smoothstep(0.0, 1.0, _peek)), 22, UI.key("good"), 200)
 	# How sure the boar is, over its head: an eye that fills up.
 	if sim.notice > 0.02 and sim.boar_mood != "gone":
-		var at: Vector3 = sim.boar.at + Vector3(0, 1.75 * sim.t.boar_size, 0)
+		var at: Vector3 = sim.hog.at + Vector3(0, 1.75 * sim.t.boar_size, 0)
 		if not cam.is_position_behind(at):
 			var c := _bars.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(at)
 			c = Vector2(clampf(c.x, 60.0, w - 60.0), clampf(c.y, 96.0, _bars.size.y - 60.0))
@@ -494,6 +543,18 @@ func _react(e: Dictionary) -> void:
 			get_node("/root/Feel").buzz(160)
 			add_trauma(1.0)
 			_dust(e.at, 18, 1.6)
+		"moss_fight":
+			if e.surprised:
+				_say("OLD MOSS", "He never saw you.", 2.0)
+				_banner.add_theme_color_override("font_color", UI.key("good"))
+				_sfx("beast_roar", 0.50, 2.0)
+			narrator.drop()
+			_music()
+		"mine":
+			place.yours(self, false)
+			checkpoint()
+		"gives_way":
+			_sfx("beast_grunt", 1.25, -8.0)
 		"ruler_calm":
 			_music()
 
@@ -530,6 +591,8 @@ func _dress() -> void:
 		person.set_detail(sim.pet.b.detail)
 	if life != null:
 		life.set_detail(sim.pet.b.detail)
+	if sim.hog.b.detail != sim.pet.b.detail:
+		sim.hog.b.set_detail(sim.pet.b.detail)
 	if sim.moss.b.detail != sim.pet.b.detail:
 		sim.moss.b.set_detail(sim.pet.b.detail)
 
@@ -540,10 +603,12 @@ func _card(won: bool, _n: Array) -> void:
 	pad.let_go()
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 660)
-	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	var him: bool = sim.boar == sim.moss
+	var title := ("THE FOREST IS YOURS" if won else "OLD MOSS WINS") if him else ("THE BOAR IS DOWN" if won else "THE BOAR WINS")
+	_sheet.add_child(UI.label(title, 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("Another boar moves in at dawn." if won else "Your person carries it home.", 20, UI.DIM))
+	_sheet.add_child(UI.label(("Old Moss won't stand in your way again." if him else "Another boar moves in at dawn.") if won else "It sleeps it off until morning.", 20, UI.DIM))
 	_add_save_line()
 	if won:
 		get_node("/root/Audio").sfx("level")

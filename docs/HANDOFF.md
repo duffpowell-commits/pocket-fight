@@ -21,23 +21,35 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   in a tree, day and night, sleep at home, losing means waking up at home, one save file (`user://forest.json`).
 - A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
+- In a browser the Forest's save also goes in the page's small storage, which has it at once (`Kept.hold()`), with its fingerprint in front. `_read()` in `forest.gd` takes
+  that one if it's newer: the tab was closed before the file got there. One changed letter and it doesn't count. Every save version has a name of its own there
+  (`Kept.note()`), so when `VERSION` goes up, read the old name once if you want what it held. Check it by hand with `tools/web_save_check.mjs tab`.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
-- Not in it yet: the Old Moss fight, scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
+- Not in it yet: scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
 - Browser check: `tools/web_save_check.mjs forest`.
 
-## This branch: the Forest's story, first piece (Duff, Dec 31, 2026: "Ok, sounds like its time to add the story to wildmade")
+## The Forest's story, first piece (#22)
 - `forest_story.gd`: every line the narrator says in the Forest and when. No drawing, saved in `user://forest.json`. Each line once, none in a fight.
   `narrator.gd` writes them on a strip of paper between the thumbs. Never let him mention the lens cap, the marks on the post or your pet's name.
-- Old Moss is a body in `forest_sim.gd` now (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
-- Stand still in that grass and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out of the way.
-  He takes a rung in both paws and stands up with it; the ladder waits until he has it (`_took`, `_moss_paws()`, `hold` in `pet_3d.gd` puts a paw on a spot in the world), side on to the grass (`BESIDE_IT`), so you see it go up. Watch until he sits (`moss_watched`) and the narrator breaks off mid-sentence and says nothing until you're home. Walk in on him
-  and it's the roar, his name and the music; then he stands between you and the tree. He can't be fought yet. **Next piece: that fight**, a different
-  line after it if you had watched, and the Forest changing once it's yours. Beaten, he isn't dead: he goes on doing his rounds (builder's pick).
+- Old Moss is a body in `forest_sim.gd` (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
+- Stand still in the tall grass there and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out
+  of the way. He takes a rung in both paws and stands up with it; the ladder waits until he has it (`_took`, `_moss_paws()`; `hold` in `pet_3d.gd` puts a paw on a spot in the world). Watch until he sits (`moss_watched`) and the narrator says nothing until you're home.
+- Walk in on him: the roar, his name and the music. Nobody steers while he has the picture (`_steer()`), and `_best_side()` takes it from where no trunk or pet is in front of him. `_music()` keeps the fight's music on while anybody is after
+  you, and a fight takes the narrator's strip away at once (`narrator.drop()`).
 - The ladder is up, down, on his paws (`lifting`) or on its way down (`_ladder_falls()`), and on its way down it always gets there. Change any of it and
   `test_ladder_whatever_happens` interrupts him at random with the sliders moving.
-- In a fight his strip goes at once (`narrator.drop()`), nobody steers while Old Moss has the picture (`_steer()`), and `_music()` keeps the fight's music on
-  while either of them is after you (Codex, PR 22).
 - The marks on the post are in `forest_life.gd` (`CHILD`, `OTHER`). Pictures and films: `tools/story_shot.gd`, `tools/story_film.gd`. Tests: `tests/test_story.gd`.
+
+## This branch: the Old Moss fight, and the Forest once it's yours
+- `sim.boar` is whoever you're up against: the boar (`hog`), or Old Moss when you're by him. `brawl_sim.gd` asks `who`, `b.size` and the tuning for the rest,
+  so another ruler is a move table in `brawl_rules.gd`, poses and hit spots in `beast.gd`, numbers in `brawl_tuning.gd` and a `ROOM` in `brawl_sim.gd`.
+- Only `_against()` changes who you're up against, and only when `_can_face()` says so: a blow on its way keeps the one it was aimed at, down to the part.
+- His moves: TOSS (antlers), SLAM (front legs), BELLOW (throat), and a SHOVE nothing stops. POUNCE goes for his legs, STRIKE for the throat, DIVE for the antlers.
+  Slower than the boar and hits harder. He stays within `moss_leash` of his tree; leave it for `moss_lose_secs` and he lets you go, whole again. His wounds aren't saved.
+- Beaten (`mine`): he lies down, his antlers come off for good, and after the card he gets up and goes on with his rounds, slower. The narrator says one of two things.
+  Flowers come up, fireflies after dark, the antlers hang over the tent's door, the boar gets out of your way (`gives_way`) unless you start something, and the otter lets
+  you near. All in `yours()` in `forest_place.gd`, `forest_life.gd` and `_think()`.
+- The camera stands further back and lower for him (`_big` in `brawl.gd`). Films: `tools/moss_film.gd` (`--moves=1`, `--end=1`). Bot, 8 fights each: see DECISIONS.
 
 ## A new game starts with the interview (on main)
 - Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, MORE (START OVER lives there).
@@ -49,11 +61,10 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
 
 ## Next, in order
-1. The Old Moss fight (antlers, front legs, throat), the two lines after it, and the Forest once it's yours.
-2. Lasting scars and the walk home, powers from what you beat, lost ground, then fights with the otter and the bat.
-3. The challenger, your pet grown up, and the one night as your myth (scope doc, section 6).
-4. Each animal's own move, and a writing review of the quiz's narrator lines.
-5. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
+1. Lasting scars and the walk home, powers from what you beat, lost ground, then fights with the otter and the bat.
+2. The challenger, your pet grown up, and the one night as your myth (scope doc, section 6).
+3. Each animal's own move, and a writing review of the quiz's narrator lines.
+4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
 
 ## Waiting on Duff
 - His SPEED TEST card for the locked look, what the avatar looks like, and the narrator's lines after their writing review.
@@ -71,11 +82,12 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-31 Claude: Old Moss can be fought, and the Forest changes once it's yours. Tests: `test_moss_fight`, `test_moss_yields`. Autoplay: `RUN PASS`, `YOURS PASS`.
 - 2026-12-31 Claude: the Forest's story, first piece: the narrator, Old Moss's rounds, watching him or walking in on him, and what's cut into the post.
   Tests: `tests/test_story.gd` (each seen red on a broken copy). Autoplay: `NARRATOR PASS`, `WATCH PASS`, `OLD MOSS PASS`.
 - 2026-12-30 Claude: WHO ARE YOU? and the player maker have an upright layout (a browser window can be held that way): all four in view, and the panel
   under the person instead of beside them (`upright()` in `who.gd`). Test: `test_player_maker_fits_upright`.
-- 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in two halves at once (`TESTS_HALF` in `tests/run_tests.gd`):
+- 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in parts at once (three since Dec 31, `PARTS` in `tests/run_tests.gd`):
   CI gives them 120 seconds and one Godot needed 119. A person takes a sixth of a second to leave their stance (`_rests` in `person.gd`), so a hand no
   longer jumps 14 cm in a frame. The camera test now also limits how long anything may be cut off in a row (Codex, PR 20).
 - 2026-12-31 Claude: Vig's play of build 72. A trunk touching the pet's head left a strip of bark across it, because the dots stop 45 cm short. For the

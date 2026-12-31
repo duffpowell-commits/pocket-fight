@@ -6,9 +6,14 @@ extends RefCounted
 ## move -> the part it needs. "" = nothing can stop it.
 const PET := {"bite": "", "pounce": "legs", "strike": "neck", "dive": "claws"}
 const BOAR := {"shove": "", "hook": "tusks", "charge": "legs", "fling": "snout"}
-const WORDS := {"legs": "LEGS", "neck": "NECK", "claws": "CLAWS", "tusks": "TUSKS", "snout": "SNOUT"}
+## Old Moss, the Forest's ruler (scope doc, section 6): antlers, front legs and throat to break.
+const MOSS := {"shove": "", "gore": "antlers", "slam": "legs", "bellow": "throat"}
+## Who each of your moves goes for, as the buttons say it.
+const GOES_FOR := {"boar": {"pounce": "legs", "strike": "tusks", "dive": "snout"}, "moss": {"pounce": "legs", "strike": "throat", "dive": "antlers"}}
+const NAMES := {"boar": "WILD BOAR", "moss": "OLD MOSS"}
+const WORDS := {"antlers": "ANTLERS", "throat": "THROAT", "legs": "LEGS", "neck": "NECK", "claws": "CLAWS", "tusks": "TUSKS", "snout": "SNOUT"}
 const MOVE_WORDS := {"bite": "BITE", "pounce": "POUNCE", "strike": "STRIKE", "dive": "DIVE", "dodge": "DODGE",
-	"shove": "SHOVE", "hook": "HOOK", "charge": "CHARGE", "fling": "MUD"}
+	"gore": "TOSS", "slam": "SLAM", "bellow": "BELLOW", "shove": "SHOVE", "hook": "HOOK", "charge": "CHARGE", "fling": "MUD"}
 
 
 class Fighter:
@@ -74,9 +79,28 @@ static func boar(t: Node) -> Fighter:
 	return Fighter.new("boar", BOAR, t.boar_hp, t.boar_part_hp)
 
 
+static func moss(t: Node) -> Fighter:
+	return Fighter.new("moss", MOSS, t.moss_hp, t.moss_part_hp)
+
+
+## What Old Moss does next: up close he tosses and stamps, further off he bellows. Never what he has just done, if there's anything else.
+static func moss_choice(f: Fighter, dist: float, ahead: float, roll: float, last: String) -> String:
+	if ahead < 0.45:
+		return ""
+	var bag: Array[String] = []
+	var odds := {"bellow": 0 if dist > 5.6 else (3 if dist > 3.2 else 1), "slam": 4 if dist < 3.6 else 0, "gore": 4 if dist < 3.2 else 0, "shove": 1 if dist < 2.6 else 0}
+	for m: String in odds:
+		if f.ready(m) and m != last:
+			for i in int(odds[m]):
+				bag.append(m)
+	if bag.is_empty() and last != "" and f.ready(last) and odds[last] > 0:
+		return last
+	return "" if bag.is_empty() else bag[mini(int(roll * bag.size()), bag.size() - 1)]
+
+
 ## What a break changed, in words a player can repeat back: "TUSKS BROKEN: no more HOOK".
 static func said(f: Fighter, part: String) -> String:
-	return "%s %s: no more %s" % [WORDS[part], "BROKEN" if f.who == "boar" else "HURT", MOVE_WORDS[f.move_of(part)]]
+	return "%s %s: no more %s" % [WORDS[part], "HURT" if f.who == "pet" else "BROKEN", MOVE_WORDS[f.move_of(part)]]
 
 
 ## The result card's lines: what you broke, what it broke, and what that stopped.

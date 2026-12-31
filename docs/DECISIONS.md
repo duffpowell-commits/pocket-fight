@@ -1,5 +1,16 @@
 # Decisions (newest first)
 
+## 2026-12-31 (later): Old Moss fights, and the Forest is yours
+- **Four moves, and breaking a part stops one of them:** SHOVE (always there), TOSS (antlers), SLAM (legs), BELLOW (throat).
+- **He's slower than the boar and hits harder.** 320 health against your pet's own, with long wind-ups you can read.
+- **Beaten, not killed.** He yields, his antlers stay off, and he goes back to his round. He never fights you again.
+- **What changes in the Forest once it's yours** (builder's picks): flowers by day, fireflies by night, the other animals give way,
+  and his antlers hang at home.
+- **He only counts as who you're fighting inside 9 metres.** Further off, the boar is the one you meet.
+- **Bot, 8 fights each:** one that dodges well won 8 (47 s, 93% health left), an average one won 6 (38 s, 38% left), one that only
+  taps BITE won none. Whether a person finds that fair is Duff's call after playing.
+- **Not here yet:** scars that stay, the walk home, taking a power from him, and losing ground.
+
 ## 2026-12-31: the story starts, in the Forest
 - **Duff:** "Ok, sounds like its time to add the story to wildmade". The story itself was locked on Dec 22 (scope doc, sections 3, 5 and 6).
 - **He writes, he doesn't talk.** Captions on paper, whatever the Subtitles setting says, because there's no voice. A recorded one would be Duff's decision.

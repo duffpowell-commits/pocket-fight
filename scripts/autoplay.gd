@@ -1073,6 +1073,48 @@ func _old_moss(g: Node, go: Callable) -> void:
 	var his: bool = g.sim.moss_mood == "guard" and g._showing() > 0.9 and g.cam.global_position.distance_to(g.sim.moss.at) < 9.0
 	go.call(Vector2.ZERO, 3.0)
 	_check(his and g._showing() == 0.0 and g._hud.modulate.a == 1.0, "OLD MOSS PASS (you walked in on him: the roar, his name, and the picture back to you)")
+	var his_fight: bool = g.sim.moss_mood == "fight" and g.sim.boar == g.sim.moss
+	await _shot("forest_moss_fight")
+	g.sim.pet.at = Vector3(1.0, 0, 9.0)                    # and run for it
+	g._settle()
+	g.sim.god = true
+	go.call(Vector2.ZERO, 5.0)
+	_check(his_fight and not g.sim.fighting() and g.sim.moss.f.hp == g.sim.moss.f.max_hp, "RUN PASS (you left his tree, and he let you go)")
+
+
+## Beat him: one last blow in him, by the button. The card, the Forest in flower, and what the narrator has to say.
+func _forest_is_yours(g: Node) -> void:
+	var line: String = g.sim.story.SAYS["ruled_watched"][0]
+	g.set_process(false)
+	g.sim.hour = 9.0
+	g.sim.moss_watched = true
+	g.sim._moss_calm(0.2)
+	g.sim.pet.f = g.Rules.pet(g.sim.t)
+	g.sim.pet.at = g.sim.moss.at + g.sim.moss.fwd() * 2.6
+	g.sim.pet.face = g.sim._moss_to(g.sim.pet.at) + PI
+	g._settle()
+	g.sim._moss_fight(false)
+	g.sim.moss.f.hp = 2.0
+	g._bot_stick = Vector2.ZERO
+	for i in 200:
+		g.sim._pause = 9.0
+		g.press("bite")
+		g._process(1.0 / 30.0)
+		if g.sim.over != "":
+			break
+	var won: bool = g.sim.over == "won"
+	var t := Time.get_ticks_msec()
+	while _find("KEEP GOING") == null and Time.get_ticks_msec() - t < 90000:
+		await _frames(1)
+	await _shot("forest_yours_card")
+	await _click("KEEP GOING")
+	for i in 260:
+		g._process(1.0 / 30.0)
+		if g.narrator.written() == line.length():
+			break
+	await _shot("forest_yours")
+	_check(won and g.sim.mine and g.place._flowers != null and g.sim.moss.b.shown_broken.has("antlers") and g.narrator.showing() == line, "YOURS PASS (Old Moss gave you the Forest. \"%s\")" % line)
+	g.set_process(true)
 
 
 func _forest_checks() -> void:
@@ -1161,6 +1203,7 @@ func _forest_checks() -> void:
 	await _wait_scene("Forest")
 	g = get_tree().current_scene
 	_check(g.sim.day == 2 and g.sim.night() and g.sim.pet.at.distance_to(at) < 3.0, "FOREST SAVE PASS (day %d, night, %.1f m from where you left it)" % [g.sim.day, g.sim.pet.at.distance_to(at)])
+	await _forest_is_yours(g)
 	await _click("PAUSE")
 	await _click("TITLE")
 	await _wait_scene("Title")
