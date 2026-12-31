@@ -382,6 +382,7 @@ static func hard_mesh(hard: Array, feathers: Array) -> Dictionary:
 			for i in P.size() - s0: C.append(Color(h.col.x, h.col.y, h.col.z)); U.append(Vector2.ZERO); K.append(Vector2(0, id))
 		else:
 			var kp: Array = h.P; var kr: Array = h.R; var m := kp.size(); var st := m * (3 if h.has("line") or kr[0] < 0.02 else 4); var line := PackedVector3Array(); var rad := PackedFloat32Array(); var rg := 5 if h.has("line") or kr[0] < 0.02 else ring
+			if h.has("cheap"): rg = h.cheap; st = (m - 1) * int(h.get("st", 2)) # many small pieces, fewer triangles each
 			for i in st + 1:
 				var u := float(i) / st * (m - 1); var j := mini(m - 2, int(u)); var t := u - j; line.append(Maker.cr3(kp[maxi(0, j - 1)], kp[j], kp[j + 1], kp[mini(m - 1, j + 2)], t)); rad.append((kr[j] * (1.0 - t) + kr[j + 1] * t) * (1.0 + 0.10 * sin(i * 2.4) if h.has("ring") else 1.0))
 			for i in st + 1:

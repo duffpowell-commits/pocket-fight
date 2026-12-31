@@ -62,13 +62,9 @@ func _build() -> void:
 	name_.texture = LOGO
 	name_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	name_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	name_.custom_minimum_size = Vector2(0, 96)
+	name_.custom_minimum_size = Vector2(0, 176)
 	name_.tooltip_text = Config.game_title()
 	logo.add_child(name_)
-	var line := UI.label("One pet. Everything else out there.", 21)
-	line.add_theme_color_override("font_outline_color", UI.PAPER_INK)
-	line.add_theme_constant_override("outline_size", 7)
-	logo.add_child(line)
 	var note := ClearNote.new()
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_child(note)

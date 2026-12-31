@@ -22,7 +22,7 @@ var tune_panel: Control
 func _ready() -> void:
 	layer = 125
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	enabled = Config.dev_build() or "--dev" in OS.get_cmdline_user_args()
+	enabled = Config.dev_build() and not OS.has_feature("concept") or "--dev" in OS.get_cmdline_user_args()
 	_fps = Label.new()
 	_fps.position = Vector2(8, 4)
 	_fps.add_theme_font_size_override("font_size", 16)

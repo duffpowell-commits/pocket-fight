@@ -57,7 +57,7 @@ static func pet_file(check: Callable) -> void:
 ## Grown bodies: one closed skin, level eyes, the bones the walk and the fight ask for, and the same body from the same recipe.
 static func bodies_are_whole(check: Callable) -> void:
 	for names in [["fox", "owl", "snake"], ["snake", "orca", "moth"], ["zebra", "octopus", "bee"], ["bear", "bat", "croc", "deer", "peacock"]]:
-		var r := Recipe.fresh(names, names[0], names[0]); var g := Maker.build(r, 1.55); var I: PackedInt32Array = g.I; var P: PackedVector3Array = g.P; var tag := "+".join(names) + ": "; var ed := {}; var link := PackedInt32Array(range(P.size()))
+		var r := Recipe.fresh(names, names[0], names[0]); r.v = 1; var g := Maker.build(r, 1.55); var I: PackedInt32Array = g.I; var P: PackedVector3Array = g.P; var tag := "+".join(names) + ": "; var ed := {}; var link := PackedInt32Array(range(P.size()))
 		for k in range(0, I.size(), 3):
 			for q in 3:
 				var a := I[k + q]; var b := I[k + (q + 1) % 3]; var key := mini(a, b) * 1000000 + maxi(a, b); ed[key] = ed.get(key, 0) + 1
@@ -85,7 +85,7 @@ static func bodies_are_whole(check: Callable) -> void:
 static func every_animal_grows(check: Callable) -> void:
 	var bad: Array = []
 	for k: String in Recipe.order():
-		var other: String = "owl" if k != "owl" else "fox"; var g := Maker.build(Recipe.fresh([k, other], k, k), 3.0)
+		var other: String = "owl" if k != "owl" else "fox"; var was := Recipe.fresh([k, other], k, k); was.v = 1; var g := Maker.build(was, 3.0)      # as a pet kept before the hand-shaped ones
 		if g.P.size() < 500 or g.I.size() < 3000 or g.marks.count < 20 or g.bones.size() != 34 + 6 * g.limbs.size(): bad.append(k)
 	check.call(Recipe.order().size() == 48 and bad.is_empty(), "these don't grow: " + ", ".join(bad))
 
@@ -95,7 +95,7 @@ static func every_animal_grows(check: Callable) -> void:
 static func shells_sit_on_the_body(check: Callable) -> void:
 	for lead: String in ["fox", "wolf", "bear", "elephant", "giraffe", "snake", "turtle"]:
 		for who: String in ["turtle", "beetle"]:
-			var r := Recipe.fresh([lead] if lead == who else [lead, who], lead, lead); r.back = who; var g := Maker.build(r, 3.0); var x: Dictionary = g.extra; var first := -1; var poke := 0; var gap := 0
+			var r := Recipe.fresh([lead] if lead == who else [lead, who], lead, lead); r.back = who; r.v = 1; var g := Maker.build(r, 3.0); var x: Dictionary = g.extra; var first := -1; var poke := 0; var gap := 0
 			for i in x.P.size():
 				if fmod(x.uv2[i].x, 10.0) > 3.5: first = i; break
 			if first < 0: check.call(false, "%s has no %s shell" % [lead, who]); continue
@@ -111,7 +111,7 @@ static func shells_sit_on_the_body(check: Callable) -> void:
 static func octopus_arms_stay_up(check: Callable, tree: SceneTree) -> void:
 	var Own: GDScript = Arms.Own; var was: String = Own.path; Own.path = "user://test_arms.json"
 	for lead: String in ["five", "snake", "giraffe"]:
-		var r: Dictionary = Arms.five() if lead == "five" else Recipe.fresh([lead, "octopus"], lead, lead); r.arms = "octopus"; var g := Maker.build(Recipe.clean(r), 3.0)
+		var r: Dictionary = Arms.five() if lead == "five" else Recipe.fresh([lead, "octopus"], lead, lead); r.arms = "octopus"; r.v = 1; var g := Maker.build(Recipe.clean(r), 3.0)
 		check.call(g.limbs.size() == 8 and g.bones.size() == 82 and g.bones[33].n == "wingR" and g.bones[34].p == 2, lead + ": eight arms, six joints each, after every bone the fight knows")
 		for q: Dictionary in Arms.measure(tree.root, r, ["stand", "run", "pounce", "dive", "dodge"]): check.call(q.ok, lead + " with octopus arms: " + q.line)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Own.path)); Own.path = was
@@ -195,8 +195,8 @@ static func new_pet_screen(check: Callable, tree: SceneTree) -> void:
 	for a in [1, 1, 1, 3, 0, 1, 2]: m.answer(Quiz.next(m.log), a)
 	m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m); check.call(m.log.size() == 7, "it comes back to question eight")
 	for a in [1, 2, 3]: m.answer(Quiz.next(m.log), a)
-	check.call(m.page == "meet" and m.pet.names == ["fox", "owl", "snake"], "ten answers make a pet: %s" % str(m.pet.get("names"))); m.edit(); m._change(Recipe.give(m.pet, "horns", "deer")); check.call(m.pet.horns == "deer" and m.born.horns == null, "the edit changes the pet, not what the quiz made"); m.colors(); m._whose = "tail"; m._slot = 0; m._change(Recipe.paint(m.pet, "tail", 0, "Teal")); check.call(m.page == "colors" and m._changed(), "a new color leaves you on the color page"); m.back(); check.call(m.page == "edit", "BACK goes from the colors to the edit"); m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m)
-	check.call(m.page == "edit" and m.pet.horns == "deer" and m.pet.colors == {"tail": ["Teal", "", ""]}, "the edit is still there after the app closes"); m.pet.name = "Vig"; m.sure(); check.call(Recipe.kept().is_empty(), "nothing is kept until you say so"); m.keep(); var k := Recipe.kept(); check.call(m.page == "done" and k.name == "Vig" and k.horns == "deer", "the pet is saved"); check.call(not FileAccess.file_exists("user://new_pet.json"), "the half-finished file is gone"); m.free()
+	check.call(m.page == "meet" and m.pet.names == ["octopus", "owl", "snake"], "ten answers make a pet: %s" % str(m.pet.get("names"))); m.edit(); m._change(Recipe.give(m.pet, "horns", "giraffe")); check.call(m.pet.horns == "giraffe" and m.born.horns == null, "the edit changes the pet, not what the quiz made"); m.colors(); m._whose = "tail"; m._slot = 0; m._change(Recipe.paint(m.pet, "tail", 0, "Teal")); check.call(m.page == "colors" and m._changed(), "a new color leaves you on the color page"); m.back(); check.call(m.page == "edit", "BACK goes from the colors to the edit"); m.keep_draft(); m.free(); m = S.instantiate(); tree.root.add_child(m)
+	check.call(m.page == "edit" and m.pet.horns == "giraffe" and m.pet.colors == {"tail": ["Teal", "", ""]}, "the edit is still there after the app closes"); m.pet.name = "Vig"; m.sure(); check.call(Recipe.kept().is_empty(), "nothing is kept until you say so"); m.keep(); var k := Recipe.kept(); check.call(m.page == "done" and k.name == "Vig" and k.horns == "giraffe", "the pet is saved"); check.call(not FileAccess.file_exists("user://new_pet.json"), "the half-finished file is gone"); m.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pet.json"))
 	if real != "": var f := FileAccess.open("user://pet.json", FileAccess.WRITE); f.store_string(real); f.close()
 

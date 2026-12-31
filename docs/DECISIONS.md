@@ -1,5 +1,15 @@
 # Decisions (newest first)
 
+## 2026-12-31: animals you can name, a public test, and the logo
+- **Duff:** "Let's revise to give animals distinct features, but try and retain their overall cool appeal", then "Build the 12". Every part of a mix is grown
+  whole by the animal that gives it; nothing is averaged. The other 36 animals wait: they still exist for old pets, but the quiz and the maker don't offer them.
+- **The quiz was balanced again for 12.** Every possible run played: each animal leads 7 to 11 percent of them.
+- **Duff:** "Just the personality test and creating your own animal", and "Give them the boar fight too". That's the concept test. It has its own saves, no dev menu,
+  no updater, and says a full game is on the way. Where and when it goes public is his decision.
+- **Logo:** Duff picked "B, winged pet on the sign". It replaces Londrina Solid with Grandstander and National Park. DO NOT PET is part of the logo, so the title
+  has no line under it.
+- **A peacock's fan closes in a fight** (builder's pick): open, it hid the boar. It goes up again when you win.
+
 ## 2026-12-31 (later): Old Moss fights, and the Forest is yours
 - **Four moves, and breaking a part stops one of them:** SHOVE (always there), TOSS (antlers), SLAM (legs), BELLOW (throat).
 - **He's slower than the boar and hits harder.** 320 health against your pet's own, with long wind-ups you can read.

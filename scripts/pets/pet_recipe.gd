@@ -6,7 +6,8 @@ extends RefCounted
 
 const Maker = preload("res://scripts/pets/pet_maker.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
-const V := 1
+const V := 2                       # 2 = hand-shaped (pets/hand/), 1 = a pet kept before that: it keeps the look it had
+const SHAPED := ["fox", "porcupine", "giraffe", "elephant", "owl", "peacock", "shark", "octopus", "snake", "turtle", "centipede", "scorpion"]      # shaped by hand so far, two a group. New pets are made of these; the rest come back as they're done
 const MAX := 5
 const MIN := 2
 const FIGHT := 3
@@ -24,7 +25,14 @@ static func order() -> Array:
 	Maker.load_data(); return Maker.data.order
 
 
-## Every animal that can give this part.
+## The animals a new pet can be made of.
+static func open() -> Array: return order().filter(func(k: String) -> bool: return k in SHAPED)
+## Which of them can give this part.
+static func offers(part: String) -> Array: return gives(part).filter(func(k: String) -> bool: return k in SHAPED)
+static func shaped(names: Array) -> bool: return names.all(func(k: Variant) -> bool: return k in SHAPED)
+
+
+## Every animal that can give this part, in any version.
 static func gives(part: String) -> Array:
 	if _gives.is_empty():
 		var a := animals()
@@ -74,7 +82,7 @@ static func parts_for(names: Array, lead: String, face: String) -> Dictionary:
 
 
 static func fresh(names: Array, lead: String, face: String) -> Dictionary:
-	var r := {"v": V, "names": names.duplicate(), "lead": lead, "face": face, "colors": {}, "name": "", "fight": []}; r.merge(parts_for(names, lead, face)); return r
+	var r := {"v": V if shaped(names) else 1, "names": names.duplicate(), "lead": lead, "face": face, "colors": {}, "name": "", "fight": []}; r.merge(parts_for(names, lead, face)); return r
 
 
 static func who(r: Dictionary, part: String) -> Variant: return r.lead if part == "body" else r.get(part)
@@ -82,7 +90,26 @@ static func _put(r: Dictionary, part: String, k: Variant) -> void: r["lead" if p
 
 
 ## What this animal gives the pet, as part names. The body's own coat and feet don't count.
+## The same in words. A hand-shaped animal is known by more than the parts you can swap: its neck, its fan, its rows of legs.
+const ALSO := {"giraffe": "neck", "peacock": "fan"}
+static func words(r: Dictionary, k: String) -> Array:
+	var o := jobs(r, k).map(func(p: String) -> String: return word(p, k))
+	if r.v >= V:
+		if k == "snake" and r.face != "snake" and r.tail != "snake" and r.lead != "snake": o.append("hood")
+		elif ALSO.has(k): o.append(ALSO[k])
+		for p: String in {"turtle": ["back"], "porcupine": ["back"], "shark": ["back"], "centipede": ["arms"], "scorpion": ["arms"], "octopus": ["arms"]}.get(k, []): if not word(p, k) in o: o.append(word(p, k))
+	return o
 static func jobs(r: Dictionary, k: String) -> Array: return PARTS.filter(func(p: String) -> bool: return who(r, p) == k and not (p in ["coat", "feet"] and r.lead == k))
+
+
+## A pet as a short code to read out or send: which animals, who leads, whose face, then who gives each part, a letter an animal.
+static func code(r: Dictionary) -> String:
+	var s: String = "W%d-" % r.v
+	for k: Variant in r.names: s += _letter(k)
+	s += "-" + _letter(r.lead) + _letter(r.face) + "-"
+	for p: String in PARTS.slice(2): s += _letter(r[p])
+	return s
+static func _letter(k: Variant) -> String: var i := order().find(k); return "0" if i < 0 else String.chr((65 if i < 26 else 71) + i)
 
 
 ## A recipe from anywhere (a save, a friend's code, an older version) made safe, or {} if it can't be a pet.
@@ -92,7 +119,7 @@ static func clean(d: Variant) -> Dictionary:
 	for k in d.names:
 		if k is String and a.has(k) and not k in names and names.size() < MAX: names.append(k)
 	if names.size() < MIN: return {}
-	var lead: String = d.lead if d.get("lead") is String and d.lead in names else names[0]; var face: String = d.face if d.get("face") is String and d.face in names else lead; var r := fresh(names, lead, face)
+	var lead: String = d.lead if d.get("lead") is String and d.lead in names else names[0]; var face: String = d.face if d.get("face") is String and d.face in names else lead; var r := fresh(names, lead, face); r.v = V if int(d.get("v", 1)) >= V and shaped(names) else 1
 	for p: String in PARTS:
 		if p in ["body", "face"] or not d.has(p): continue
 		var k: Variant = d[p]
@@ -142,10 +169,11 @@ static func swap(old: Dictionary, i: int, k: String) -> Dictionary:
 	if k in names or not animals().has(k) or was == "" and names.size() >= MAX: return old
 	if was != "": names[i] = k
 	else: names.append(k)
+	if not shaped(names): r.v = 1
 	if was != "":
 		for p: String in PARTS: if who(r, p) == was and k in gives(p): _put(r, p, k)
 	for p: String in ["wings", "horns", "back", "arms"]: if r[p] == null and k in gives(p): r[p] = k
-	if jobs(r, k).is_empty(): r[best(["eyes", "ears", "tail"].filter(func(q: String) -> bool: return k in gives(q)), func(q: String) -> float: return animals()[k].loud[q])] = k
+	if r.v < V and jobs(r, k).is_empty(): r[best(["eyes", "ears", "tail"].filter(func(q: String) -> bool: return k in gives(q)), func(q: String) -> float: return animals()[k].loud[q])] = k
 	return _mend(r)
 
 
@@ -159,6 +187,7 @@ static func give(old: Dictionary, part: String, k: String) -> Dictionary:
 	if not k in r.names:
 		if r.names.size() >= MAX: return old
 		r.names.append(k)
+		if not shaped(r.names): r.v = 1
 	_put(r, part, k); return r
 
 

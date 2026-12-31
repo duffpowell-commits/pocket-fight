@@ -281,6 +281,7 @@ func _sleep_here() -> void:
 	var wide := maxf(340.0, _sleep_btn.get_combined_minimum_size().x)
 	var at := Vector2((pad.size.x - wide) * 0.5, 96.0)
 	if not upright():
+		_sleep_btn.add_theme_font_size_override("font_size", UI.fit_size(_sleep_btn.text, UI.font_size(23), Vector2(minf(340.0, pad.size.x * 0.5 - 222.0) - 44.0, 60.0)))      # big words may not push it over the clock
 		wide = clampf(pad.size.x * 0.5 - 222.0, _sleep_btn.get_combined_minimum_size().x, 340.0)      # between the clock and PAUSE
 		at = Vector2(162.0 if pad.left else pad.size.x - 162.0 - wide, _pause_btn.offset_top)
 	_sleep_btn.position = at
@@ -314,7 +315,7 @@ func _camera(k: float, dt: float) -> void:
 	var push: float = clampf(p.vel.length() / 3.0, 0.0, 1.0) * clampf((PI - absf(off)) * 1.4, 0.0, 1.0)
 	var yaw: float = had[0] + clampf(off * 1.1, -1.5, 1.5) * push * dt
 	var to: Vector3 = p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8
-	var room := _room_for([_end(false), _end(true)], to, yaw, 0.23, 50.0, 4.9)
+	var room := _room_for([_end(false), _end(true)], to, yaw, 0.23, 50.0, 5.0)
 	var focus: Vector3 = (had[1] as Vector3).lerp(to + room[1], k)
 	var dist: float = lerpf(had[2], room[0], k * 0.5 if k < 1.0 else 1.0)
 	_yaw = lerp_angle(yaw, fight[0], m)

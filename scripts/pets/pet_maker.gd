@@ -64,13 +64,15 @@ enum {OWN, MATCH, PICKED}
 const Rule = preload("res://scripts/color_rule.gd")
 const COLORS := {"Rust": "dd5a1e", "Red": "b8322a", "Rose": "dc7a8c", "Plum": "7d4a8c", "Violet": "6c5bb8", "Blue": "2f6fbe", "Sky": "7fb8dc", "Teal": "2f8a85", "Mint": "8fc9a4", "Moss": "5f8a3a", "Lime": "a9b83c", "Gold": "d9a52e", "Sand": "d2ae7c", "Cream": "fbeccb", "Brown": "7a4a2a", "Ash": "8d9096", "Coal": "2c2b30", "Snow": "ece8df"}
 const TARGETS := ["all", "face", "tail", "wings", "horns", "back", "arms", "eyes"]
+const LIT := {"scorpion": ["4b4660", "948bb0", "191622"], "porcupine": ["5e4c3e", "a8916f", "241a14"]}      # hand-shaped: too dark to show their own ink
+const LOOKS := {"scorpion": "e0a53a", "porcupine": "c98434", "turtle": "d29a38", "centipede": "f0b83c", "peacock": "d8a040"}      # and eyes that show in a dark face
 static func colors_of(pet: Dictionary) -> Dictionary:
-	load_data(); var own: String = pet.coat if pet.get("coat") else pet.lead; var a: Dictionary = data.animals; var pick: Dictionary = pet.get("colors", {}); var out := {}
+	load_data(); var own: String = pet.coat if pet.get("coat") else pet.lead; var a: Dictionary = data.animals; var hand := by_hand(pet); var pick: Dictionary = pet.get("colors", {}); var out := {}
 	var lay := func(under: Array, at: String) -> Array:
 		var o := under.duplicate(); var q: Array = pick.get(at, [])
 		for i in mini(o.size(), q.size()): if COLORS.has(q[i]): o[i] = hexc(COLORS[q[i]])
 		return o
-	var col: Array = a[own].nums.col; out.all = lay.call([hexc(col[0]), hexc(col[1]), hexc(col[2])], "all")
+	var col: Array = LIT[own] if hand and LIT.has(own) else a[own].nums.col; out.all = lay.call([hexc(col[0]), hexc(col[1]), hexc(col[2])], "all")
 	if not pick.has("all"): out.all[2] = _readable(out.all[0], out.all[2])
 	out.rule = leader_ramp(out.all); out.how = {}
 	for t: String in ["face", "tail", "wings", "horns", "back", "arms"]:
@@ -78,7 +80,8 @@ static func colors_of(pet: Dictionary) -> Dictionary:
 		if t in ["face", "tail"] and from != own: base = matched(out.rule, a[from].nums.m.hd if t == "face" and a[from].nums.m.has("hd") else a[from].nums.col)
 		elif t == "face" and a[own].nums.m.has("hd") and not pick.has("all"): var hd: Array = a[own].nums.m.hd; base = [hexc(hd[0]), hexc(hd[1]), hexc(hd[2])]                # a vulture's own bare head stays bare
 		out[t] = lay.call(base, t)
-	out.eyes = lay.call([hexc(a[pet.eyes].nums.col[3])], "eyes"); return out
+	if hand and pet.get("back") == "porcupine" and out.how.back == MATCH: out.how.back = OWN      # white and black quills, on anybody: it's how you know them
+	out.eyes = lay.call([hexc(LOOKS[pet.eyes] if hand and LOOKS.has(pet.eyes) else a[pet.eyes].nums.col[3])], "eyes"); return out
 ## The leader as color_rule.gd wants it: about as much of each color as its body shows.
 static func leader_ramp(three: Array) -> Dictionary:
 	var p := PackedVector3Array()
@@ -183,9 +186,16 @@ static func march(s: Shapes, o: Vector3, d: Vector3) -> Vector3:
 const BUDGET := 45778
 
 
+## Version 2 pets are hand-shaped: every part whole, from the animal that gives it (hand/hand_maker.gd). A pet kept before that stays version 1 and
+## grows here, looking as it always did.
+static func by_hand(recipe: Dictionary) -> bool: return int(recipe.get("v", 1)) >= 2
+static func _hand() -> GDScript: return load("res://scripts/pets/hand/hand_maker.gd")      # it leans on this file, so it can't be preloaded here
+
+
 ## A pet grown as finely as the budget allows. A big or a five animal one gets slightly wider spacing in its skin; its shape, ink and parts are
 ## the same. Feathers, arms and marks don't shrink with the spacing, so a rough one grown first says how much is left for the skin.
 static func whole(recipe: Dictionary, threads := true) -> Dictionary:
+	if by_hand(recipe): return _hand().whole(recipe, threads)
 	return build(recipe, spacing(recipe, threads), threads)
 
 
@@ -219,6 +229,7 @@ static var _door := Mutex.new()
 
 
 static func _build(pet: Dictionary, coarse: float, threads: bool, plain: bool) -> Dictionary:
+	if by_hand(pet): return _hand().build(pet, coarse * 1.25, threads)
 	var clock := Time.get_ticks_usec(); var ms := {}; load_data()
 	var names: Array = pet.names; var y := _numbers(pet); var f: Dictionary = y.f; var h: Dictionary = y.h
 	var s := Shapes.new(); var hard: Array[Dictionary] = []; var Y := Vector3(0, 1, 0); var Z := Vector3(0, 0, 1); var sides := [1.0, -1.0]
@@ -441,7 +452,8 @@ static func _flatten(s: Shapes, g: float) -> Dictionary:
 	return {"seg": seg, "first": first, "tk": tk, "ball": ball}
 
 ## One slice of blocks. Only blocks the skin passes near are worked out point by point; the rest are just "in" or "out".
-static func _layer(flat: Dictionary, lo: Vector3, g: float, bx: int, by: int, bz: int) -> Array:
+## `sure`: how far past a block the skin must seem to be before it's left out. A flat wide ear is nearer than its sums say.
+static func _layer(flat: Dictionary, lo: Vector3, g: float, bx: int, by: int, bz: int, sure := 1.35) -> Array:
 	var seg: PackedFloat32Array = flat.seg; var tk: PackedFloat32Array = flat.tk; var ball: PackedFloat32Array = flat.ball
 	var nx := bx * B; var ny := by * B; var out := PackedFloat32Array(); out.resize(nx * ny * B); out.fill(1.0)
 	var on := PackedInt32Array(); var bs := B * g; var hd := 1.5 * g # block center to its outer samples, per axis
@@ -474,8 +486,8 @@ static func _layer(flat: Dictionary, lo: Vector3, g: float, bx: int, by: int, bz
 			var org := o0 + Vector3(x * bs, y * bs, 0.0)
 			_eval(seg, tk, ball, a, b, org + Vector3(hd, hd, hd), g, 1, tmp, one)
 			var at := (y * B) * nx + x * B
-			if one[0] > band * 1.35: continue
-			if one[0] < -band * 1.35:
+			if one[0] > band * sure: continue
+			if one[0] < -band * sure:
 				for k in B:
 					for j in B:
 						var q := (k * ny + j) * nx + at

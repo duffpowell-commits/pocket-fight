@@ -1,0 +1,174 @@
+extends Node3D
+## THE CONCEPT TEST: a small public version with only the quiz, the animal it makes, the myth maker and the boar fight (Duff, Dec 31 2026).
+## The same game underneath. It's switched on by the "concept" feature of an export, never in the real game's builds; a developer can try it with
+##   godot --path . -- --concept
+## This scene is its opening and its ending. The rest of the game asks `Concept.on()` where the two differ.
+
+const UI = preload("res://scripts/ui.gd")
+const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+const Stage = preload("res://scripts/pets/pet_stage.gd")
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+const SettingsSheet = preload("res://scripts/settings_sheet.gd")
+const SCENE := "res://scenes/concept.tscn"
+const LOGO := preload("res://assets/art/logo.png")
+const SAMPLE := {"v": 2, "names": ["fox", "snake", "owl"], "lead": "fox", "face": "fox"}      # who stands on the opening until there's one of your own
+static var force := false                 # tests
+static var ending := false                # the boar fight is over: show how it went
+static var won := false
+
+var stage: Stage
+var _screen: Control
+var _layer: CanvasLayer
+
+
+static func on() -> bool:
+	return force or OS.has_feature("concept") or "--concept" in OS.get_cmdline_user_args()
+
+
+func _ready() -> void:
+	stage = Stage.new()
+	stage.shift = 0.40
+	stage.walk = true
+	add_child(stage)
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	get_node("/root/Audio").music("music_loop")
+	get_node("/root/Settings").changed.connect(func(k: String): if k in ["text_size", "high_contrast"]: _build())
+	var r := MyPet.recipe()
+	stage.show_pet(r if not r.is_empty() else Recipe.clean(SAMPLE))
+	_build()
+
+
+func _process(_dt: float) -> void:
+	if absf(stage.spin) < 0.004:           # it turns by itself, slowly, until a finger turns it
+		stage.spin = 0.004
+
+
+func _build() -> void:
+	if _screen != null:
+		_screen.queue_free()
+	_screen = Control.new()
+	_screen.name = "Screen"
+	_screen.theme = UI.theme()
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.gui_input.connect(func(e: InputEvent): if (e is InputEventMouseMotion and e.button_mask & 1) or e is InputEventScreenDrag: stage.turn(-e.relative.x))
+	_layer.add_child(_screen)
+	var col := VBoxContainer.new()
+	col.name = "Menu"
+	var last: bool = ending and not MyPet.recipe().is_empty()
+	col.anchor_left = 0.50
+	col.anchor_right = 1.0
+	col.anchor_bottom = 1.0
+	col.offset_right = -28
+	col.offset_top = 14
+	col.offset_bottom = -14
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 12)
+	if last:                               # more to read here, so it gets a page of its own to stand on, like the myth maker's
+		var p := PanelContainer.new()
+		p.anchor_left = 0.50
+		p.anchor_right = 1.0
+		p.anchor_bottom = 1.0
+		p.offset_right = -20
+		p.offset_top = 14
+		p.offset_bottom = -14
+		_screen.add_child(p)
+		p.add_child(col)
+		_the_end(col)
+	else:
+		_screen.add_child(col)
+		_opening(col)
+
+
+func _words(t: String, size: int, c := Color(0, 0, 0, 0)) -> Label:
+	var l := UI.label(t, size, c)
+	l.add_theme_color_override("font_outline_color", UI.PAPER_INK)
+	l.add_theme_constant_override("outline_size", 7)
+	return l
+
+
+func _opening(col: VBoxContainer) -> void:
+	var name_ := TextureRect.new()
+	name_.texture = LOGO
+	name_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	name_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	name_.custom_minimum_size = Vector2(0, 176 if MyPet.recipe().is_empty() else 128)
+	name_.tooltip_text = "Wildmade"
+	col.add_child(name_)
+	col.add_child(_words("Ten questions. One animal that isn’t in any book.", 22))
+	var r := MyPet.recipe()
+	if r.is_empty():
+		var b: Button = UI.main(UI.button("FIND YOUR ANIMAL", quiz, 88))
+		b.name = "Start"
+		col.add_child(b)
+		col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_screen)))
+	else:
+		var Brawl: GDScript = load("res://scripts/brawl.gd")
+		var b: Button = UI.main(UI.button("BACK TO THE BOAR" if not Brawl.saved_fight().is_empty() else "FIGHT THE BOAR", fight, 88))
+		b.name = "Start"
+		col.add_child(b)
+		var g := UI.columns()
+		col.add_child(g)
+		g.add_child(UI.button("MYTH MAKER", change))
+		g.add_child(UI.button("ANOTHER ANIMAL", another))
+		g.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_screen)))
+	col.add_child(_words("This is a concept test. A full game is on the way.", 20))
+
+
+func _the_end(col: VBoxContainer) -> void:
+	var r := MyPet.recipe()
+	var a := Recipe.animals()
+	col.add_child(_words(r.name if r.name != "" else "Your animal", 38, UI.ACCENT))
+	col.add_child(_words("Part %s. All yours." % Recipe.listed(r.names.map(func(k: String) -> String: return (a[k].name as String).to_lower())), 21))
+	col.add_child(_words("It beat the boar." if won else "The boar won this one.", 21, UI.key("good") if won else UI.key("bad").lightened(0.35)))
+	col.add_child(_words("That’s the whole test. It’s a concept, and a full game is on the way.", 19))
+	var b: Button = UI.main(UI.button("MAKE ANOTHER ANIMAL", another, 84))
+	b.name = "Another"
+	col.add_child(b)
+	var g := UI.columns()
+	col.add_child(g)
+	g.add_child(UI.button("FIGHT AGAIN", fight))
+	g.add_child(UI.button("MYTH MAKER", change))
+	col.add_child(_words("Did it come out wrong? Its code is %s" % Recipe.code(r), 15))
+
+
+func _new_pet() -> GDScript:
+	return load("res://scripts/new_pet.gd")
+
+
+func quiz() -> void:
+	ending = false
+	var N := _new_pet()
+	N.own = false
+	N.after = "res://scenes/brawl.tscn"
+	get_tree().change_scene_to_file("res://scenes/new_pet.tscn")
+
+
+## The myth maker again, on the animal you have.
+func change() -> void:
+	_new_pet().straight = true
+	load("res://scripts/brawl.gd").forget_fight()
+	quiz()
+
+
+func another() -> void:
+	var s: Node = load("res://scripts/save_game.gd").new()
+	for p: String in [MyPet.path, _new_pet().DRAFT]:
+		s.path = p
+		s.clear()
+	s.free()
+	load("res://scripts/brawl.gd").forget_fight()
+	MyPet.let_go()
+	quiz()
+
+
+func fight() -> void:
+	ending = false
+	get_node("/root/Loader").go("res://scenes/brawl.tscn", MyPet.first())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var sheets := get_tree().get_nodes_in_group("sheet")
+		if sheets.size() > 0:
+			sheets[-1].queue_free()

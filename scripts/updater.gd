@@ -48,6 +48,8 @@ func _ready() -> void:
 
 
 func _enabled() -> bool:
+	if load("res://scripts/concept.gd").on():       # the concept test is its own app: the game's updates aren't for it
+		return false
 	return OS.get_environment("UPDATER_TEST") == "1" or OS.get_name() == "Android"
 
 

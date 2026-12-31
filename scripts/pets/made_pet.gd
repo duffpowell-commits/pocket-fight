@@ -8,6 +8,10 @@ const Maker = preload("res://scripts/pets/pet_maker.gd")
 const PetData = preload("res://scripts/pet_data.gd")
 const PET = preload("res://shaders/made_pet.gdshader")
 const PART = preload("res://shaders/made_part.gdshader")
+const HAND_PET = preload("res://shaders/hand_pet.gdshader")      # the same look for hand-shaped pets: their markings keep their pattern
+const HAND_PART = preload("res://shaders/hand_part.gdshader")
+const SKINS := [PET, HAND_PET]
+const PARTS := [PART, HAND_PART]
 const EYE = preload("res://shaders/made_eye.gdshader")
 const LINE = preload("res://shaders/made_line.gdshader")
 const TURN := Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0))      # x forward, y left, z up -> Godot, facing -z
@@ -35,7 +39,7 @@ static func data(g: Dictionary) -> Resource:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); mesh.surface_set_name(mesh.get_surface_count() - 1, "eye")
 	d.mesh = mesh; var ankle := 0.10
 	for b: Dictionary in g.bones: if b.n == "FL2": ankle = clampf((b.at as Vector3).z * 0.95, 0.06, 0.20)
-	mesh.set_meta("span", g.extra.span); d.set_meta("made", {"R": g.R, "colors": g.colors, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "limbs": g.limbs.map(func(l: Dictionary) -> Dictionary: return {"bone": l.bone, "at": Transform3D(TURN, Vector3.ZERO) * (l.at as PackedVector3Array), "r": l.r}), "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
+	mesh.set_meta("span", g.extra.span); d.set_meta("made", {"R": g.R, "colors": g.colors, "look": g.look, "joins": g.joins, "ankle": ankle, "wing": g.wb, "hand": g.get("hand", {}), "steps": g.get("steps", []), "fan": g.get("fan", []).map(func(f: Array) -> Array: return [f[0], Transform3D(TURN, Vector3.ZERO) * (f[1] as Vector3).normalized()]), "limbs": g.limbs.map(func(l: Dictionary) -> Dictionary: return {"bone": l.bone, "at": Transform3D(TURN, Vector3.ZERO) * (l.at as PackedVector3Array), "r": l.r}), "ms": g.ms, "size": AABB(Vector3(-g.hi.y, 0, -g.hi.x), Vector3(g.hi.y - g.lo.y, g.hi.z, g.hi.x - g.lo.x))})
 	return d
 
 
@@ -52,19 +56,20 @@ static func _stiff(a: Array, bone: PackedInt32Array, hang := {}) -> void:
 ## Puts the locked look on a grown pet. `mark` 1 is up close; the fight camera wants more (mix_look.gd). `lines` false drops the
 ## little marks and the outline, for a phone that struggles.
 static func dress(body: MeshInstance3D, made: Dictionary, mark := 1.0, lines := true) -> void:
-	var R: Dictionary = made.R; var j: Dictionary = made.joins; var v3 := func(v: Vector3) -> Vector3: return v
+	var hand: Dictionary = made.get("hand", {}); var R: Dictionary = made.R; var j: Dictionary = made.joins; var v3 := func(v: Vector3) -> Vector3: return v
 	for i in body.mesh.get_surface_count():
 		var nm := (body.mesh as ArrayMesh).surface_get_name(i); var m := ShaderMaterial.new()
 		match nm:
 			"body", "marks":
-				m.shader = PET; m.set_shader_parameter("marks", nm == "marks")
+				m.shader = PET if hand.is_empty() else HAND_PET; m.set_shader_parameter("marks", nm == "marks")
 				for k in [["H", "head"], ["B", "body"], ["T", "tail"]]:
 					var r: Dictionary = R[k[1]]; m.set_shader_parameter(k[0] + "c", Vector4(r.c.fur, r.c.scale, r.c.feather, r.c.gloss)); m.set_shader_parameter(k[0] + "p", Vector4(r.p.stripe, r.p.spot, r.p.diamond, r.p.dorsal))
 				var h: Dictionary = R.head.m; m.set_shader_parameter("fq", Vector3(R.head.p.freq, R.body.p.freq, R.tail.p.freq)); m.set_shader_parameter("line", h.line); m.set_shader_parameter("facem", Vector4(h.get("disc", 0), h.get("mask", 0), h.get("patch", 0), 0)); pass
 				m.set_shader_parameter("tip", R.tail.m.tip); m.set_shader_parameter("sock", R.body.m.sock); m.set_shader_parameter("joined", Vector4(j.head, j.tail, j.feet, j.ears)); m.set_shader_parameter("ankle", made.ankle)
-			"claws": m.shader = PART
+			"claws": m.shader = PART if hand.is_empty() else HAND_PART
 			"eye":
 				m.shader = EYE; m.set_shader_parameter("pupil", Vector4(made.look.pw, made.look.ph, made.look.tilt, made.look.bug)); body.set_surface_override_material(i, m); continue
+		if nm in ["body", "marks"]: for k: String in hand: m.set_shader_parameter(k, hand[k])
 		m.set_shader_parameter("mark", mark); m.set_shader_parameter("grain_tex", grain()); m.set_shader_parameter("dot_tex", dot_sheet())
 		if lines and nm != "marks":
 			var l := ShaderMaterial.new(); l.shader = LINE; l.set_shader_parameter("width", (0.0066 if nm == "body" else 0.0038) * lerpf(1.0, mark, 0.5)); m.next_pass = l
@@ -78,10 +83,11 @@ static func color(body: MeshInstance3D, c: Dictionary) -> void:
 	for i in body.mesh.get_surface_count():
 		var m := body.get_surface_override_material(i) as ShaderMaterial
 		if m == null: continue
-		if m.shader == PET:
+		if m.shader in SKINS:
 			for k in [["H", "face"], ["B", "all"], ["T", "tail"]]: m.set_shader_parameter(k[0] + "b", c[k[1]][0]); m.set_shader_parameter(k[0] + "l", c[k[1]][1]); m.set_shader_parameter(k[0] + "m", c[k[1]][2])
 			m.set_shader_parameter("pc", c.face[1])
-		elif m.shader == PART:
+		elif m.shader in PARTS:
+			m.set_shader_parameter("gold_", c.all[1]); m.set_shader_parameter("mark_", c.all[2])
 			m.set_shader_parameter("swap", swaps(c, body.mesh.get_meta("span")))
 		elif m.shader == EYE: m.set_shader_parameter("iris", c.eyes[0] * 1.25)
 
@@ -90,13 +96,13 @@ static func color(body: MeshInstance3D, c: Dictionary) -> void:
 ## A matching group follows color_rule.gd. One the player picked colors for wears those three, whatever it was made in: a pale wing too.
 static func swaps(c: Dictionary, span: PackedVector3Array) -> ImageTexture:
 	var im := Image.create(32, 8, false, Image.FORMAT_RGBA8); var Rule := Maker.Rule; var row := 0
-	for t: String in ["wings", "horns", "back", "arms", "tail"]:
-		row += 1; var o := span[row]
-		if o.y <= 0.0 or c.how[t] == Maker.OWN: continue
+	for t: String in ["wings", "horns", "back", "arms", "tail", "arms", "back"]: # the last two: a guest's, beside the coat's own (hand_maker.gd)
+		row += 1; var o := span[row]; var how: int = Maker.MATCH if row > 5 and c.how[t] == Maker.OWN else c.how[t]
+		if o.y <= 0.0 or how == Maker.OWN: continue
 		var three: Array = c[t].map(func(v: Vector3) -> Vector3: return Rule.lab(Maker.screen(v)))
 		for x in 32:
 			var l := x / 31.0; var q := Color(l * l * l, l * l * l, l * l * l).linear_to_srgb()
-			if c.how[t] == Maker.MATCH: q = Rule.move(q, c.rule, o)
+			if how == Maker.MATCH: q = Rule.move(q, c.rule, o)
 			elif t == "horns": q = Rule.rgb((three[2] as Vector3).lerp(three[1], smoothstep(minf(o.x, o.y - 0.25), o.y, l)))
 			else: q = Rule.rgb(((three[2] as Vector3).lerp(three[0], smoothstep(minf(o.x, o.z - 0.15), o.z - 0.02, l))).lerp(three[1], 0.8 * smoothstep(o.z + 0.02, maxf(o.y, o.z + 0.18), l)))
 			var k := q.srgb_to_linear(); im.set_pixel(x, row, Color(sqrt(k.r), sqrt(k.g), sqrt(k.b), 1.0))
@@ -107,7 +113,7 @@ static func swaps(c: Dictionary, span: PackedVector3Array) -> ImageTexture:
 static func set_raw(body: MeshInstance3D, raw: Vector3) -> void:
 	for i in body.mesh.get_surface_count():
 		var m := body.get_surface_override_material(i) as ShaderMaterial
-		if m != null and m.shader == PET: m.set_shader_parameter("raw", raw)
+		if m != null and m.shader in SKINS: m.set_shader_parameter("raw", raw)
 
 
 ## A 32-step block of random grey that tiles, so a point needs one look instead of eight sums.

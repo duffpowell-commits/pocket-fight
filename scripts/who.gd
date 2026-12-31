@@ -158,7 +158,7 @@ func _who() -> void:
 	_back(leave.bind("res://scenes/title.tscn"))
 	var own := UI.button("MAKE IT YOURS", func(): _make(design if design.get("from") == Person.WHO[picked] else Wardrobe.start(Person.WHO[picked])))      # backing out loses nothing
 	own.name = "Own"
-	own.position = Vector2(132, 14)
+	own.position = Vector2(20 + (_root.get_node("Back") as Control).get_combined_minimum_size().x + 14, 14)
 	own.size = Vector2(230, 72)
 	_root.add_child(own)
 	title.offset_left = own.position.x + maxf(230.0, own.get_combined_minimum_size().x) + 10      # between the buttons, whatever the text size
@@ -240,7 +240,7 @@ func _show(scroll_to := 0) -> void:
 		panel.offset_right = -12
 		panel.offset_top = 0
 	var box_: StyleBox = _root.theme.get_stylebox("panel", "PanelContainer").duplicate()
-	box_.set_content_margin_all(14)
+	box_.set_content_margin_all(14 if UI.contrast() else 30)      # the glass edge is 26 of it
 	panel.add_theme_stylebox_override("panel", box_)
 	_root.add_child(panel)
 	var col := VBoxContainer.new()
@@ -253,9 +253,9 @@ func _show(scroll_to := 0) -> void:
 		var b := UI.button(t, func(): tab = t; _show())
 		b.name = "Tab" + t
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", mini(UI.font_size(21), 23))      # five of them, side by side
+		b.add_theme_font_size_override("font_size", mini(UI.font_size(17), 19))      # five of them, side by side
 		for m in ["normal", "hover", "pressed", "focus"]:
-			var sb: StyleBox = (UI.paper("pressed" if t == tab else "normal") if not UI.contrast() else _root.theme.get_stylebox("pressed" if t == tab else "normal", "Button")).duplicate()
+			var sb: StyleBox = (UI.plank("pressed" if t == tab else "normal") if not UI.contrast() else _root.theme.get_stylebox("pressed" if t == tab else "normal", "Button")).duplicate()
 			sb.content_margin_left = 4
 			sb.content_margin_right = 4
 			b.add_theme_stylebox_override(m, sb)

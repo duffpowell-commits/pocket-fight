@@ -3,6 +3,7 @@ extends Node3D
 ## shake, sound, dirt, words). The rules live in brawl_rules.gd, the numbers in brawl_tuning.gd.
 ## Scope doc, section 6: this is the fight test. Duff should be able to say which part broke and what it changed.
 
+const Concept = preload("res://scripts/concept.gd")
 const UI = preload("res://scripts/ui.gd")
 const Sim = preload("res://scripts/brawl_sim.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
@@ -1012,13 +1013,20 @@ func _card(won: bool, n: Array) -> void:
 	_close_sheet()
 	Kept.show("over", "won" if won else "lost")
 	_sheet = UI.sheet(_over_layer(), 660)
-	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad").lightened(0.35)))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, %s detail." % [roundi(sim.time), n[0], n[1], fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
+	var how := "%d second%s. Fight %d, won %d." % [roundi(sim.time), "" if roundi(sim.time) == 1 else "s", n[0], n[1]]
+	_sheet.add_child(UI.label(how if Concept.on() else "%s %d FPS, %s detail." % [how, fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
 	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
-	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
-	_sheet.add_child(UI.button("TITLE", leave))
+	if Concept.on():
+		Concept.ending = true
+		Concept.won = won
+		_sheet.add_child(UI.main(UI.button("CARRY ON", leave, 88)))
+		_sheet.add_child(UI.button("FIGHT AGAIN", func(): Concept.ending = false; _begin()))
+	else:
+		_sheet.add_child(UI.main(UI.button("FIGHT AGAIN", _begin, 88)))
+		_sheet.add_child(UI.button("TITLE", leave))
 	if won:
 		get_node("/root/Audio").sfx("level")
 
@@ -1221,7 +1229,7 @@ func resume() -> void:
 func leave() -> void:
 	checkpoint()
 	get_node("/root/Audio").set_intensity(0.0)
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	get_tree().change_scene_to_file(Concept.SCENE if Concept.on() else "res://scenes/title.tscn")
 
 
 func _notification(what: int) -> void:

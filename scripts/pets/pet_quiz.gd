@@ -29,7 +29,7 @@ static func load_book() -> void:
 			for i in ax.size(): v[i] = (v[i] - mean[i]) / float(book.tuned.sd[i])
 			out.append(v)
 		_move.append(out)
-	var a := Recipe.animals(); var ids := Recipe.order(); var mean := PackedFloat64Array(); mean.resize(ax.size())
+	var a := Recipe.animals(); var ids := Recipe.open(); var mean := PackedFloat64Array(); mean.resize(ax.size())
 	for k: String in ids:
 		for i in ax.size(): mean[i] += float(a[k].traits[i]) / ids.size()
 	for k: String in ids:
@@ -53,7 +53,7 @@ static func _sum(log: Array) -> PackedFloat64Array:
 
 static func scores(log: Array) -> Dictionary:
 	load_book(); var u := _sum(log); var s := {}; var w := sqrt(float(log.size()) / TOTAL)
-	for k: String in Recipe.order(): s[k] = _dot(u, _at[k]) + float(book.tuned.bias[k]) * w
+	for k: String in Recipe.open(): s[k] = _dot(u, _at[k]) + float(book.tuned.bias[k]) * w
 	return s
 
 
@@ -62,7 +62,7 @@ static func next(log: Array) -> int:
 	load_book(); var n := log.size(); var fixed: int = book.fixed.size()
 	if n < fixed: return n
 	if n >= TOTAL - 1: return asks.size() - 1
-	var s := scores(log); var left := Recipe.order().duplicate(); var top: Array = []; var used := log.map(func(l: Array) -> int: return int(l[0])); var best := -1; var most := -1.0
+	var s := scores(log); var left := Recipe.open().duplicate(); var top: Array = []; var used := log.map(func(l: Array) -> int: return int(l[0])); var best := -1; var most := -1.0
 	for i in 6: var k: Variant = Recipe.best(left, func(q: String) -> float: return s[q]); top.append(k); left.erase(k)
 	for i in book.bank.size():
 		if fixed + i in used: continue
@@ -77,7 +77,7 @@ static func next(log: Array) -> int:
 
 ## The finished interview as a pet (pet_recipe.gd).
 static func pet(log: Array) -> Dictionary:
-	var a := Recipe.animals(); var ids := Recipe.order(); var s := scores(log); var raw := {}; var w := sqrt(float(log.size()) / TOTAL); var t: Dictionary = book.tuned
+	var a := Recipe.animals(); var ids := Recipe.open(); var s := scores(log); var raw := {}; var w := sqrt(float(log.size()) / TOTAL); var t: Dictionary = book.tuned
 	for k: String in ids: raw[k] = s[k] - float(t.bias[k]) * w
 	var lead: String = Recipe.best(ids, func(k: String) -> float: return s[k]); var names := [lead]; var left := raw.duplicate(); var last := lead
 	while names.size() < 3:

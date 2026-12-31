@@ -2,6 +2,7 @@ extends Control
 ## Boot: a short splash, then the intro (first launch only) or the title.
 
 const Quality = preload("res://scripts/quality.gd")
+const Concept = preload("res://scripts/concept.gd")
 
 
 func _ready() -> void:
@@ -11,5 +12,8 @@ func _ready() -> void:
 		Quality.restore(get_tree())
 	if not $StudioSplash.finished:
 		await $StudioSplash.dismissed
+	if Concept.on():                           # the public concept test opens on its own page
+		get_node("/root/Loader").go(Concept.SCENE)
+		return
 	var seen: bool = get_node("/root/Settings").get_value("intro_seen")
 	get_node("/root/Loader").go("res://scenes/title.tscn" if seen else "res://scenes/intro.tscn")

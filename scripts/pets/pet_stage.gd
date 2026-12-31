@@ -57,7 +57,10 @@ func _next(coarse: float) -> void:
 			if not is_inside_tree(): return
 		_out = _thread.wait_to_finish()
 	else: # a browser has no spare thread: let the screen draw once, then grow
-		await get_tree().process_frame; await get_tree().process_frame; _out = Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse)
+		await get_tree().process_frame; await get_tree().process_frame
+		if Maker.by_hand(want): _out = await Maker._hand().slowly(want, coarse, get_tree())
+		else: _out = Maker.whole(want) if coarse == 1.0 else Maker.build(want, coarse)
+		if not is_inside_tree(): return
 	_busy = false
 	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
 	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
