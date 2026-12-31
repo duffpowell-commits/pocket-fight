@@ -308,6 +308,7 @@ func test_a_fan_closes_for_a_fight() -> void: HandPets.a_fan_closes_for_a_fight(
 func test_wings_fold_when_its_out() -> void: HandPets.wings_fold_when_its_out(check, self)
 func test_browser_grows_the_same_pet() -> void: HandPets.browser_grows_the_same_pet(check)
 func test_change_your_mind_while_it_grows() -> void: await HandPets.change_your_mind_while_it_grows(check, self)
+func test_turns_in_its_own_half() -> void: HandPets.turns_in_its_own_half(check, self)
 func test_old_pets_stay_as_they_were() -> void: HandPets.old_pets_stay_as_they_were(check)
 func test_moss_rounds() -> void: Story.rounds(check, root)
 func test_moss_watched() -> void: Story.watched(check, root)
@@ -1746,11 +1747,14 @@ func test_wide_screens_fit() -> void:
 			var v := SubViewport.new()
 			v.size = m[0]
 			root.add_child(v)
+			ConceptTest.Concept.force = name.begins_with("concept")
 			screens[name].call(v)
 			for i in 5:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	ConceptTest.Concept.force = false
+	ConceptTest.Concept.ending = false
 	MyPet.Maker.again = false
 	save.clear()
 	save.path = "user://run.json"
@@ -1792,7 +1796,18 @@ func _check_fits(v: SubViewport, where: String) -> void:
 			if o[2] == (lists[0] if lists.size() > 0 else null):
 				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
 		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+		if b.autowrap_mode != TextServer.AUTOWRAP_OFF:           # a word is never cut in two
+			var box := b.get_theme_stylebox("normal")
+			for w: String in b.text.replace("\n", " ").split(" ", false):
+				var wide := b.get_theme_font("font").get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+				check(wide <= b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) + 0.5, "%s: %s is a whole word on its button (%d of %d)" % [where, w, wide, b.size.x])
 	check(seen.size() > 0, where + " has buttons")
+	for l: Label in top.find_children("*", "Label", true, false):    # words that can't be scrolled to are on screen, all of them
+		var p := l.get_parent()
+		while p != null and p != v and not p is ScrollContainer:
+			p = p.get_parent()
+		if l.is_visible_in_tree() and l.text != "" and not p is ScrollContainer and l.modulate.a > 0.0:
+			check(screen.grow(1).encloses(l.get_global_rect()), "%s: the words '%s' are on screen %s" % [where, l.text.left(30), l.get_global_rect()])
 
 
 ## The speed test's numbers: average over the whole run, and the slowest twentieth on its own.

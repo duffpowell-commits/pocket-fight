@@ -28,7 +28,7 @@ static func on() -> bool:
 
 func _ready() -> void:
 	stage = Stage.new()
-	stage.shift = 0.40
+	stage.shift = 0.5
 	stage.walk = true
 	add_child(stage)
 	_layer = CanvasLayer.new()
@@ -79,6 +79,25 @@ func _build() -> void:
 	else:
 		_screen.add_child(col)
 		_opening(col)
+		_make_room(col)
+
+
+## Big words need the room more than the picture does. What gives way, in order: the line about ten questions once you've answered them, the logo's
+## height, then the big button's. The line that says it's a concept test never does.
+func _make_room(col: VBoxContainer) -> void:
+	col.modulate.a = 0.0
+	await get_tree().process_frame               # words know how many lines they take once they know how wide they are
+	if not is_instance_valid(col) or col.is_queued_for_deletion():
+		return
+	var over := func() -> float: return col.get_combined_minimum_size().y - (_screen.size.y - 28.0)
+	if over.call() > 0.0 and not MyPet.recipe().is_empty():
+		col.get_node("Line").hide()
+		col.get_node("Gap").hide()
+	for q: Array in [["Logo", 72.0], ["Start", float(UI.MIN_TOUCH)]]:
+		var c: Control = col.get_node(q[0])
+		if over.call() > 0.0:
+			c.custom_minimum_size.y = maxf(q[1], c.custom_minimum_size.y - over.call())
+	col.modulate.a = 1.0
 
 
 func _words(t: String, size: int, c := Color(0, 0, 0, 0)) -> Label:
@@ -90,13 +109,22 @@ func _words(t: String, size: int, c := Color(0, 0, 0, 0)) -> Label:
 
 func _opening(col: VBoxContainer) -> void:
 	var name_ := TextureRect.new()
+	name_.name = "Logo"
 	name_.texture = LOGO
 	name_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	name_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	name_.custom_minimum_size = Vector2(0, 176 if MyPet.recipe().is_empty() else 128)
 	name_.tooltip_text = "Wildmade"
 	col.add_child(name_)
-	col.add_child(_words("Ten questions. One animal that isn’t in any book.", 22))
+	var line := _words("Ten questions. One animal that isn’t in any book.", 22)
+	line.name = "Line"
+	line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	line.add_theme_constant_override("line_spacing", 0)
+	col.add_child(line)
+	var gap := Control.new()                      # the big button's fox ears stand up into the words otherwise
+	gap.name = "Gap"
+	gap.custom_minimum_size.y = 2
+	col.add_child(gap)
 	var r := MyPet.recipe()
 	if r.is_empty():
 		var b: Button = UI.main(UI.button("FIND YOUR ANIMAL", quiz, 88))
@@ -116,13 +144,27 @@ func _opening(col: VBoxContainer) -> void:
 	col.add_child(_words("This is a concept test. A full game is on the way.", 20))
 
 
+## The words are in a list, so the biggest ones can't push the buttons off the page. What matters comes first in it.
 func _the_end(col: VBoxContainer) -> void:
 	var r := MyPet.recipe()
 	var a := Recipe.animals()
-	col.add_child(_words(r.name if r.name != "" else "Your animal", 38, UI.ACCENT))
-	col.add_child(_words("Part %s. All yours." % Recipe.listed(r.names.map(func(k: String) -> String: return (a[k].name as String).to_lower())), 21))
-	col.add_child(_words("It beat the boar." if won else "The boar won this one.", 21, UI.key("good") if won else UI.key("bad").lightened(0.35)))
-	col.add_child(_words("That’s the whole test. It’s a concept, and a full game is on the way.", 19))
+	var list := ScrollContainer.new()
+	list.name = "Scroll"
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.scroll_deadzone = 12
+	col.add_child(list)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 10)
+	list.add_child(v)
+	v.add_child(_words(r.name if r.name != "" else "Your animal", 38, UI.ACCENT))
+	v.add_child(_words("It beat the boar." if won else "The boar won this one.", 21, UI.key("good") if won else UI.key("bad").lightened(0.35)))
+	v.add_child(_words("That’s the whole test. It’s a concept, and a full game is on the way.", 19))
+	v.add_child(_words("Part %s. All yours." % Recipe.listed(r.names.map(func(k: String) -> String: return (a[k].name as String).to_lower())), 21))
+	v.add_child(_words("Did it come out wrong? Its code is %s" % Recipe.code(r), 15))
 	var b: Button = UI.main(UI.button("MAKE ANOTHER ANIMAL", another, 84))
 	b.name = "Another"
 	col.add_child(b)
@@ -130,7 +172,6 @@ func _the_end(col: VBoxContainer) -> void:
 	col.add_child(g)
 	g.add_child(UI.button("FIGHT AGAIN", fight))
 	g.add_child(UI.button("MYTH MAKER", change))
-	col.add_child(_words("Did it come out wrong? Its code is %s" % Recipe.code(r), 15))
 
 
 func _new_pet() -> GDScript:

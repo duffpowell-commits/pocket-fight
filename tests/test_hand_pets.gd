@@ -140,6 +140,25 @@ static func change_your_mind_while_it_grows(check: Callable, tree: SceneTree) ->
 	asked[0] = 0; t = Time.get_ticks_msec(); g = await H.slowly(a, 1.0, tree, func() -> bool: asked[0] += 1; return asked[0] < 3); check.call(g.is_empty() and asked[0] == 3, "the full-size one too")
 
 
+## Turn it all the way round and none of it leaves the left half, where it stands beside the menu: a claw went off the edge and a tail behind the
+## page (Vig, PR 24, Dec 31 2026).
+static func turns_in_its_own_half(check: Callable, tree: SceneTree) -> void:
+	var S: GDScript = load("res://scripts/pets/pet_stage.gd"); var v := SubViewport.new(); v.size = Vector2i(1170, 540); tree.root.add_child(v); var s: Node3D = S.new(); s.shift = 0.5; v.add_child(s)
+	for q: Array in [["shark", "scorpion", "owl"], ["octopus", "fox", "shark"], ["snake", "octopus", "peacock"], ["elephant", "scorpion", "peacock"], ["giraffe", "centipede", "scorpion"], ["centipede", "owl", "shark"]]:
+		var r := Recipe.fresh(q, q[0], q[0])
+		for p: String in Recipe.PARTS.slice(2): for k: String in q: if k in Recipe.gives(p) and r[p] == null: r[p] = k
+		var d: Resource = Made.data(Maker.build(r, 3.0)); s._box = S.room_for(d); var seen := Rect2(400, 200, 0, 0); var small := 9999.0
+		for a in 16:
+			s.yaw = TAU * a / 16.0; s._frame(1.0); var one := Rect2(s.cam.unproject_position(Vector3(0, 0.3, 0)), Vector2.ZERO)
+			for i in d.mesh.get_surface_count():
+				var P: PackedVector3Array = d.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				for j in range(0, P.size(), 5): one = one.expand(s.cam.unproject_position(P[j]))
+			seen = seen.merge(one); small = minf(small, maxf(one.size.x / 585.0, one.size.y / 540.0))
+		check.call(seen.position.x >= 0.0 and seen.end.x <= 585.0 and seen.position.y >= 0.0 and seen.end.y <= 540.0, "%s stays in its half all the way round: %s" % ["+".join(q), seen])
+		check.call(small > 0.35, "%s isn't a speck in it: %.2f" % ["+".join(q), small])
+	v.free()
+
+
 ## A fan as wide as the screen stood between you and the boar. It closes for a fight and goes up again when you've won.
 static func a_fan_closes_for_a_fight(check: Callable, tree: SceneTree) -> void:
 	var g := Maker.build(Recipe.fresh(["peacock", "fox"], "peacock", "peacock"), 2.6); var b: Node3D = load("res://scripts/beast.gd").new(); b.made = Made.data(g); tree.root.add_child(b)

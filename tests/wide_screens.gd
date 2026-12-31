@@ -32,8 +32,34 @@ static func _mine(v: Node) -> Node:
 	return _scene(v, "res://scenes/new_pet.tscn")
 
 
+## The public concept test's own pages: the fullest pet there is, in the middle of a fight. test_wide_screens_fit switches the test on for these.
+static func _concept(v: Node, over: bool, kept := true) -> void:
+	const Concept = preload("res://scripts/concept.gd")
+	if kept:
+		_keep()
+		var s: Node = Concept.SaveFile.new()
+		s.path = load("res://scripts/brawl.gd").save_path
+		s.write({"fight": {"half": "way"}, "whose": load("res://scripts/brawl.gd").whose()})
+		s.free()
+	Concept.ending = over
+	Concept.won = false
+	_scene(v, Concept.SCENE)
+
+
+static func _maker(v: Node) -> Node:
+	_keep()
+	load("res://scripts/new_pet.gd").straight = true
+	return _scene(v, "res://scenes/new_pet.tscn")
+
+
 static func all() -> Dictionary:
 	return {
+		"concept opening": func(v): _concept(v, false),
+		"concept first opening": func(v): _concept(v, false, false),
+		"concept ending": func(v): _concept(v, true),
+		"concept another": func(v): _maker(v).sure(),
+		"concept myth maker": func(v): _maker(v),
+		"concept colors": func(v): _maker(v).colors(),
 		"title": func(v): _scene(v, "res://scenes/title.tscn"),
 		"title with a save": func(v):
 			_root().get_node("Save").write({"monster": preload("res://scripts/monster.gd").fresh()})

@@ -26,6 +26,7 @@ var _out := {}
 var _box := AABB(Vector3(-0.4, 0, -0.8), Vector3(0.8, 1.0, 1.6))
 var _look := Vector3(0, 0.5, 0)
 var _far := 4.5
+const SLIM := 0.97                # nothing reaches right into the corners of the box round it
 
 
 func _ready() -> void:
@@ -68,7 +69,7 @@ func _next(coarse: float) -> void:
 	if Recipe.body_of(_wish) != Recipe.body_of(want): _next(1.55); return
 	_out.colors = Maker.colors_of(_wish); var d := Made.data(_out); var p := Pet.new(); p.made = d; p.treadmill = walk; p.mark = 1.0; add_child(p)
 	if pet != null: p._t = pet._t; p._phase = pet._phase; p._pace = pet._pace; pet.queue_free()
-	pet = p; pet.spread(true); pet.set_wing(1.0); _box = d.get_meta("made").size; full = coarse == 1.0; shown = Recipe.body_of(want); grew.emit(full)
+	pet = p; pet.spread(true); pet.set_wing(1.0); _box = room_for(d); full = coarse == 1.0; shown = Recipe.body_of(want); grew.emit(full)
 	if coarse > 1.0: _next(1.0)
 
 
@@ -82,8 +83,14 @@ func _process(dt: float) -> void:
 	_frame(1.0 - exp(-dt * 6.0))
 
 
+## All of it: the size it's given leaves out what sticks out, like a scorpion's claws or an octopus's arms.
+static func room_for(d: Resource) -> AABB: return (d.get_meta("made").size as AABB).merge(d.mesh.get_aabb())
+
+
+## Far enough back that it stays in its own part of the picture whichever way it's turned: the outermost corner sweeps a circle, and comes closer as it does.
 func _frame(k: float) -> void:
-	var view := get_viewport().get_visible_rect().size; var asp := maxf(0.5, view.x / view.y); var wide := maxf(_box.size.z, _box.size.x) * 1.12; var room := maxf(0.35, 1.0 - absf(shift)); var h := maxf(_box.size.y * 1.42, wide / (asp * room))
+	var view := get_viewport().get_visible_rect().size; var asp := maxf(0.5, view.x / view.y); var room := maxf(0.35, 1.0 - absf(shift)); var tall := tan(deg_to_rad(cam.fov * 0.5)); var side := tall * asp * room
+	var out := Vector2(_box.size.x, _box.size.z).length() * 0.5; var h := maxf(_box.size.y * 1.42 + out * 2.0 * tall, out * sqrt(1.0 + 1.0 / (side * side)) * 2.0 * tall * SLIM)
 	_look = _look.lerp(Vector3(0, _box.size.y * 0.48, _box.get_center().z), k); _far = lerpf(_far, h * 0.5 / tan(deg_to_rad(cam.fov * 0.5)), k)
 	cam.position = _look + Vector3(-sin(yaw) * 0.98, 0.19, -cos(yaw) * 0.98) * _far; cam.look_at(_look); cam.h_offset = shift * _far * tan(deg_to_rad(cam.fov * 0.5)) * asp
 

@@ -238,8 +238,22 @@ static func columns(n: int = 2, wrap := true) -> GridContainer:
 			var at := c.get_index()
 			(c as Button).theme_type_variation = "Cool" if (at / n + at % n) % 2 == 1 else ""
 		if wrap and c is Button:
-			(c as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART)
+			whole_words(c))
 	return g
+
+
+## Its words go on as many lines as they need, but one word is never cut in two: a long one makes the letters smaller (Octopu-s, Vig, Dec 31 2026).
+static func whole_words(b: Button) -> void:
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.resized.connect(func() -> void:
+		var now := b.get_theme_font_size("font_size")
+		if now != b.get_meta("fit_to", -1): b.set_meta("fit_from", now)          # somebody chose this size: start from there
+		var box := b.get_theme_stylebox("normal")
+		var room := Vector2(b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) - 2.0, INF)
+		var to := fit_size("\n".join(b.text.replace("\n", " ").split(" ", false)), b.get_meta("fit_from"), room, b.get_theme_font("font"))
+		if to != now:
+			b.set_meta("fit_to", to)
+			b.add_theme_font_size_override("font_size", to))
 
 
 
