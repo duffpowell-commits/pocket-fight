@@ -382,6 +382,67 @@ func test_people_stand_their_own_way() -> void:
 	check(hands["ponytail"].distance_to(hands["bob"]) > 0.08 and hands["locs"].distance_to(hands["bob"]) > 0.08, "they don't all hold their hands the same way")
 
 
+## Held upright, all four are in the picture with their own button over them, and in the maker the whole person stands clear of the panel, whatever
+## their build. Every button is on the screen and big enough, at any text size.
+func test_player_maker_fits_upright() -> void:
+	const Who = preload("res://scripts/who.gd")
+	var s := root.get_node("Settings")
+	var had: Variant = s.values["player"]
+	s.values["player"] = {}
+	var see := Vector2(960, 2078)
+	for size: int in [1, 3]:
+		s.values["text_size"] = size
+		var v := SubViewport.new()
+		v.size = Vector2i(see)
+		root.add_child(v)
+		var g: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		for i in 3:
+			await process_frame
+		var bounds := func(who: Node3D) -> Rect2:                # from the soles to over the hair, elbow to elbow
+			var k: Skeleton3D = who.skeleton
+			var r := Rect2(g.cam.unproject_position(k.global_position), Vector2.ZERO)
+			for b in k.get_bone_count():
+				r = r.expand(g.cam.unproject_position(k.global_transform * k.get_bone_global_pose(b).origin))
+			return r.expand(g.cam.unproject_position(k.global_transform * (k.get_bone_global_pose(who._ix["head"]).origin + Vector3(0, 0.24, 0))))
+		for i in 60:
+			g._process(1.0 / 60.0)
+		var top: float = g._root.get_node("Title").get_global_rect().end.y
+		for i in g.people.size():
+			var at: Rect2 = bounds.call(g.people[i])
+			var over: Rect2 = g._root.get_node("Row/P%d" % i).get_global_rect()
+			check(Rect2(Vector2.ZERO, see).encloses(at) and at.position.y > top and at.end.y < g._root.get_node("Own").get_global_rect().position.y, "text %d: %s is in the picture: %s" % [size, g.Person.WHO[i], at])
+			check(over.has_point(at.get_center()), "text %d: the button over %s is over them: %s, %s" % [size, g.Person.WHO[i], over, at])
+		for build: String in ["slim", "heavy"]:
+			for high: String in ["tiny", "giant"]:
+				var d: Dictionary = g.Wardrobe.start("locs")
+				d.size = build
+				d.height = g.Wardrobe.CHOICES.height.keys()[0 if high == "tiny" else -1]
+				g._make(d)
+				for i in 90:
+					g._process(1.0 / 60.0)
+				await process_frame
+				var at: Rect2 = bounds.call(g.people[g.picked])
+				var free := Rect2(0, g._root.get_node("Back").get_global_rect().position.y if g._root.has_node("Back") else 0.0, see.x, 0)
+				free.end.y = g._root.get_node("Panel").get_global_rect().position.y
+				check(g._root.get_node("Panel").get_global_rect().position.y > see.y * 0.4 and free.encloses(at), "text %d, %s and %s: stands clear of the panel: %s in %s" % [size, build, high, at, free])
+		for t: String in Who.TABS:
+			g.tab = t
+			g._show()
+			for i in 3:
+				await process_frame
+			await _check_fits(v, "player maker, %s, upright, text %d" % [t, size])
+		g._who()
+		for i in 3:
+			await process_frame
+		await _check_fits(v, "WHO ARE YOU?, upright, text %d" % size)
+		v.free()
+	s.values["player"] = had
+	s.reset_for_tests()
+
+
 ## A jaw you can see (Duff, Dec 30 2026: "jaws arent displaying correctly"): the head is its own shape, and its chin stands well clear of the
 ## throat, so the ink line runs under it. And no shadow of hair or leaves makes patches on a face.
 func test_people_have_a_jaw() -> void:

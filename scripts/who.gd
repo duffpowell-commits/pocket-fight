@@ -9,6 +9,7 @@ const Wardrobe = preload("res://scripts/people/wardrobe.gd")
 const Meadow = preload("res://scripts/meadow.gd")
 const APART := 0.92
 const PANEL_WIDE := 500.0          # the maker's panel, in the same units as every button
+const PANEL_TOP := 0.46            # held upright (a browser window can be) the panel is under them instead, from here down
 const TABS := {
 	"BODY": [["size", "BUILD"], ["height", "HEIGHT"]],
 	"FACE": [["face", "SHAPE"], ["skin", "SKIN"], ["eyes", "EYES"], ["eye_color", "EYE COLOR"]],
@@ -29,6 +30,7 @@ var _to := 0.0
 var _near := 0.0                   # 0 = head to shoes, 1 = just the head
 var _made := 0.0                   # 0 = all four in view, 1 = one of them and the panel
 var _root: Control
+var _k := 1.0                      # upright, everything is drawn this many times bigger, as in a fight (brawl.gd)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -60,6 +62,8 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.gui_input.connect(_drag)
 	layer.add_child(_root)
+	_fit()
+	get_viewport().size_changed.connect(_turned)
 	if (s.get_value("player") as Dictionary).is_empty():
 		_who()
 	else:                                          # somebody already made: go straight back to them
@@ -68,8 +72,42 @@ func _ready() -> void:
 		_aim()
 
 
+func upright() -> bool:
+	var see := get_viewport().get_visible_rect().size
+	return see.y > see.x
+
+
+func _fit() -> void:
+	var see := get_viewport().get_visible_rect().size
+	_k = clampf(see.y / maxf(see.x, 1.0), 1.0, 1.9)
+	_root.scale = Vector2.ONE * _k
+	_root.anchor_right = 1.0 / _k
+	_root.anchor_bottom = 1.0 / _k
+	if get_viewport() is Window:
+		get_viewport().oversampling_override = get_viewport().get_screen_transform().get_scale().x * _k if _k > 1.0 else 0.0
+
+
+func _turned() -> void:
+	if not is_inside_tree():
+		return
+	var was := _k
+	_fit()
+	if not is_equal_approx(was, _k):
+		if page == "who":
+			_who()
+		else:
+			_show()
+
+
+func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_turned):
+		get_viewport().size_changed.disconnect(_turned)
+	if get_viewport() is Window:
+		get_viewport().oversampling_override = 0.0
+
+
 func _spot(i: int, on: bool) -> Vector3:
-	return Vector3((i - 1.5) * APART, 0, 0.55 if on else 0.0)
+	return Vector3((i - 1.5) * (0.76 if upright() else APART), 0, (0.35 if upright() else 0.55) if on else 0.0)
 
 
 func _clear() -> void:
@@ -91,8 +129,9 @@ func _who() -> void:
 	var row := HBoxContainer.new()                # a tall, empty button over each of them
 	row.name = "Row"
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_top = 100
-	row.offset_bottom = -20
+	var tall := upright()
+	row.offset_top = 180 if tall else 100
+	row.offset_bottom = -110 if tall else -20
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,7 +140,7 @@ func _who() -> void:
 		var b := Button.new()
 		b.name = "P%d" % i
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(180, 0)
+		b.custom_minimum_size = Vector2(floorf(get_viewport().get_visible_rect().size.x / _k / 4.0) if tall else 180.0, 0)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.pressed.connect(pick.bind(i))
@@ -122,6 +161,18 @@ func _who() -> void:
 	own.size = Vector2(230, 72)
 	_root.add_child(own)
 	title.offset_left = own.position.x + maxf(230.0, own.get_combined_minimum_size().x) + 10      # between the buttons, whatever the text size
+	if tall:                                 # no room for three side by side: the words under them, and this one under their feet
+		title.offset_left = 0
+		title.offset_right = 0
+		title.offset_top = 116
+		own.anchor_left = 0.5
+		own.anchor_right = 0.5
+		own.anchor_top = 1.0
+		own.anchor_bottom = 1.0
+		own.offset_left = -160
+		own.offset_right = 160
+		own.offset_top = -100
+		own.offset_bottom = -22
 	var go := UI.main(UI.button("THIS IS ME", done, 84))
 	go.name = "Me"
 	go.anchor_left = 1.0
@@ -168,6 +219,9 @@ func _show(scroll_to := 0) -> void:
 	turn.offset_right = 130
 	turn.offset_top = -90
 	turn.offset_bottom = -18
+	if upright():
+		turn.anchor_top = PANEL_TOP
+		turn.anchor_bottom = PANEL_TOP
 	_root.add_child(turn)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
@@ -178,6 +232,12 @@ func _show(scroll_to := 0) -> void:
 	panel.offset_right = -14
 	panel.offset_top = 12
 	panel.offset_bottom = -12
+	if upright():
+		panel.anchor_left = 0.0
+		panel.anchor_top = PANEL_TOP
+		panel.offset_left = 12
+		panel.offset_right = -12
+		panel.offset_top = 0
 	var box_: StyleBox = _root.theme.get_stylebox("panel", "PanelContainer").duplicate()
 	box_.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", box_)
@@ -336,11 +396,24 @@ func leave(to: String) -> void:
 ## Where the camera is: all four; or one of them, in the middle of what the panel leaves free, whole or close.
 func _aim() -> void:
 	var see := get_viewport().get_visible_rect().size
+	var half := tan(deg_to_rad(cam.fov * 0.5))
 	var one := people[picked].position
 	var tall: float = people[picked].skeleton.scale.x if people[picked].skeleton != null else 1.0
+	if upright():
+		var free := Vector2(100.0 * _k / see.y, PANEL_TOP)                     # from under BACK to the panel, as shares of the screen
+		var high := lerpf(2.05 * tall, 0.62 * tall, _near)                     # how much of them that has to show
+		var away := high / (2.0 * half * (free.y - free.x))
+		var all := 3.35 / (2.0 * half * see.x / see.y)
+		var mid := Vector3(0, 0.95, 0).lerp(Vector3(one.x, lerpf(0.93 * tall, 1.55 * tall, _near), one.z), _made)
+		var back := lerpf(all, away, _made)
+		cam.h_offset = 0.0
+		cam.v_offset = -_made * (1.0 - free.x - free.y) * half * back           # they stand in the middle of it
+		cam.look_at_from_position(mid + Vector3(0, 0.06 * back * (1.0 - _near * _made), back), mid)
+		return
 	var at := Vector3(0, 1.35, 5.6).lerp(Vector3(one.x, lerpf(1.28, 1.60 * tall, _near), one.z + lerpf(4.55, 1.42 * tall, _near)), _made)
 	var to := Vector3(0, 1.02, 0).lerp(Vector3(one.x, lerpf(0.99, 1.50 * tall, _near), one.z), _made)
-	cam.h_offset = _made * PANEL_WIDE / maxf(see.x, 1.0) * at.distance_to(to) * tan(deg_to_rad(cam.fov * 0.5)) * see.x / maxf(see.y, 1.0)
+	cam.v_offset = 0.0
+	cam.h_offset = _made * PANEL_WIDE / maxf(see.x, 1.0) * at.distance_to(to) * half * see.x / maxf(see.y, 1.0)
 	cam.look_at_from_position(at, to)
 
 
