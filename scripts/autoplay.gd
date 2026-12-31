@@ -1004,6 +1004,46 @@ func _new_pet_checks() -> void:
 	await _shot("title_with_pet")
 
 
+## Stand the pet with its head touching the far side of a trunk (Vig, build 72: a strip of bark stayed across it). Gives how much of the head the
+## trees hide, in percent: head = what changes when the pet goes and there are no trees; hidden = what of that changes when they're back.
+func _head_behind(g: Node, tree: int, face: float, along: float) -> float:
+	var t: Array = g.sim.Map.trees()[tree]
+	g.sim.pet.face = face
+	var head: Vector3 = t[0] + Vector3(along, 0, -t[1] * 1.1 - 0.05)
+	for i in 40:
+		g._yaw = 0.0
+		g.sim.pet.at = (head - g.sim.pet.fwd() * g._ahead * 0.75) * Vector3(1, 0, 1)
+		g.sim.boar.at = Vector3(0, 0, -60)
+		g._process(1.0 / 60.0)
+	var trees: Array = g.find_children("*", "MultiMeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.material_override in g.place._wood)
+	var pics: Array[Image] = []
+	g._hud.visible = false
+	g.person.visible = false
+	for look: Array in [[true, true], [false, true], [false, false]]:      # as it is; no trees; no pet either
+		for m: Node3D in trees:
+			m.visible = look[0]
+		g.sim.pet.b.visible = look[1]
+		await _frames(2)
+		await RenderingServer.frame_post_draw
+		pics.append(get_viewport().get_texture().get_image())
+	for n: Node in trees + [g._hud, g.person, g.sim.pet.b]:
+		n.visible = true
+	var see: Vector2 = get_viewport().get_visible_rect().size
+	var c := Vector2i(g.cam.unproject_position(g._face()) / see * Vector2(pics[0].get_size()))
+	var r := int(0.30 / g.cam.global_position.distance_to(g._face()) * pics[0].get_height() / (2.0 * tan(deg_to_rad(g.cam.fov * 0.5))))
+	var all := 0
+	var hidden := 0
+	for y in range(maxi(c.y - r, 0), mini(c.y + r, pics[0].get_height())):
+		for x in range(maxi(c.x - r, 0), mini(c.x + r, pics[0].get_width())):
+			var open := pics[1].get_pixel(x, y)
+			var none := pics[2].get_pixel(x, y)
+			if absf(open.r - none.r) + absf(open.g - none.g) + absf(open.b - none.b) > 0.10:
+				var here := pics[0].get_pixel(x, y)
+				all += 1
+				hidden += int(absf(here.r - open.r) + absf(here.g - open.g) + absf(here.b - open.b) > 0.10)
+	return 100.0 * hidden / all if all > 100 else 100.0
+
+
 func _forest_checks() -> void:
 	await _click("BACK TO THE FOREST")
 	await _wait_scene("Forest")
@@ -1023,6 +1063,10 @@ func _forest_checks() -> void:
 	var walked: float = home.distance_to(g.sim.pet.at)
 	var beside: float = g.person.position.distance_to(g.sim.pet.at)
 	_check(walked > 8.0 and beside < 6.0 and not g._sleep_btn.visible, "FOREST WALK PASS (%.0f m from home, your person %.1f m away)" % [walked, beside])
+	var most := 0.0
+	for spot: Array in [[5, -PI / 2, -0.16], [5, -PI / 2, 0.0], [31, -PI / 2, -0.32], [31, -PI / 2, -0.16]]:
+		most = maxf(most, await _head_behind(g, spot[0], spot[1], spot[2]))
+	_check(most < 3.5, "FOREST TRUNK PASS (%.1f%% of your pet's head hidden at most, right behind a trunk)" % most)
 	g.sim.pet.at = Vector3(4.6, 0, -5.0)
 	g.sim.pet.face = 0.55
 	g._yaw = 0.55

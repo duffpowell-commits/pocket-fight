@@ -62,6 +62,9 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - 2026-12-30 Claude: the player maker, joined to main after the quiz. The rule tests run in two halves at once (`TESTS_HALF` in `tests/run_tests.gd`):
   CI gives them 120 seconds and one Godot needed 119. A person takes a sixth of a second to leave their stance (`_rests` in `person.gd`), so a hand no
   longer jumps 14 cm in a frame. The camera test now also limits how long anything may be cut off in a row (Codex, PR 20).
+- 2026-12-31 Claude: Vig's play of build 72. A trunk touching the pet's head left a strip of bark across it, because the dots stop 45 cm short. For the
+  face and the player it's now asked of the whole trunk (`before_them()` in `see_through.gdshaderinc`): nearer than they are, and all of it opens;
+  behind them, none of it. Autoplay counts the hidden pixels of the head behind a trunk: `FOREST TRUNK PASS` (7.8% before, 2.1% now).
 - 2026-12-31 Claude: Vig's play of build 71. On a wide screen SLEEP TILL MORNING is beside PAUSE, above where the camera lets a head go (`_sleep_here()`).
   Trunks and leaves break up into dots in front of the pet's face and the player too (`see_c`, `see_d` in `see_through.gdshaderinc`; it was the
   chest and the tail). Test: `test_nothing_covers_a_face_at_home`.

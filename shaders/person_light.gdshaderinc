@@ -6,4 +6,4 @@ float stipple(vec2 p, float size) { p /= size; vec2 i = floor(p); float b = 9.0;
 #include "res://shaders/see_through.gdshaderinc"
 varying vec3 world;
 // In the Forest a person between your pet and the camera breaks up into dots (Person.open_to). Never on the maker's screen.
-bool hides_it(vec3 p, vec3 eye, vec2 screen) { return see_r > 0.0 && (in_the_way(p, eye, screen) || too_close(p, eye, screen)); }
+bool hides_it(vec3 p, vec3 eye, vec2 screen) { return see_r > 0.0 && (in_the_way(p, eye, screen, vec2(0.0)) || too_close(p, eye, screen)); }
