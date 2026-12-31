@@ -11,7 +11,15 @@ const MadePets = preload("res://tests/test_made_pets.gd")
 const Story = preload("res://tests/test_story.gd")
 
 const PARTS := 3                           # Godots at once
-const MOVED := {"test_ladder_whatever_happens": 0, "test_octopus_arms_stay_up": 0}      # slow ones that would all land in the third one
+## What the slow ones cost, in tenths of a second. They're dealt out heaviest first, each to the part with the least to do; the rest go round.
+## A new test over two seconds goes in here, or one part has everybody waiting for it.
+const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117, "test_pets_fit_a_phone": 114,
+	"test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69,
+	"test_shells_sit_on_the_body": 65, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46, "test_a_leap_stays_in_the_picture": 43,
+	"test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35,
+	"test_ladder_whatever_happens": 34, "test_paws_on_the_ladder": 34, "test_moss_yields": 32, "test_long_pet_stays_on_screen_in_every_blow": 30,
+	"test_brawl_bodies_never_share_a_spot": 29, "test_kept_pet_fights_with_any_body": 28, "test_body_sizes": 28, "test_out_of_your_way": 26,
+	"test_brawl_moves_land_on_a_live_boar": 26, "test_last_word_is_kept": 25, "test_pet_grows_behind_the_loading_card": 23, "test_fight_in_his_grass": 21, "test_on_his_leash": 21}
 const PART := "TESTS_PART"                 # set to "2" and "3" in the ones this starts for itself
 static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(PART)
 
@@ -64,12 +72,13 @@ func _initialize() -> void:
 				others[pid] = said
 		OS.unset_environment(PART)
 	var alone := part == 1 and others.size() < PARTS - 1          # no room for more of them: every test is run here
+	var dealt := deal()
 	var i := -1
 	var counted := 0                       # broken lines already laid at a test's door
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
 			i += 1
-			if not alone and MOVED.get(m.name, i % PARTS) != part - 1:
+			if not alone and dealt.get(m.name, i % PARTS) != part - 1:
 				continue
 			n += 1
 			var before := bad
@@ -106,6 +115,19 @@ func _initialize() -> void:
 		check(n == i + 1, "all %d tests ran, not %d" % [i + 1, n])
 	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
+
+
+## Which part runs which slow test: the same every time.
+static func deal() -> Dictionary:
+	var out := {}
+	var load_ := []
+	load_.resize(PARTS)
+	load_.fill(0)
+	for name: String in SLOW:                      # written down heaviest first
+		var least := load_.find(load_.min())
+		out[name] = least
+		load_[least] += SLOW[name]
+	return out
 
 
 func check(ok: bool, what: String) -> void:
@@ -1699,6 +1721,7 @@ func test_wide_screens_fit() -> void:
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_wide.json"
 	var screens := Screens.all()
+	MyPet.Maker.again = true                 # the screens are what's measured here, not the growing
 	for m: Array in [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, true], [Vector2i(1170, 540), 1, true]]:
 		s.values["text_size"] = m[1]
 		s.values["left_handed"] = m[2]
@@ -1714,6 +1737,7 @@ func test_wide_screens_fit() -> void:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	MyPet.Maker.again = false
 	save.clear()
 	save.path = "user://run.json"
 	_no_pet()

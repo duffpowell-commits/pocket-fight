@@ -200,6 +200,25 @@ static func spacing(recipe: Dictionary, threads := true) -> float:
 ## Grows one pet. `pet` holds names, lead and the eleven parts (pet_recipe.gd checks it first). `coarse` 1 is the real thing, 1.55 a quicker
 ## body for the edit screen. `plain` = the numbers only, without the changes that help it walk (the tests compare those).
 static func build(pet: Dictionary, coarse := 1.0, threads := true, plain := false) -> Dictionary:
+	if not again:
+		return _build(pet, coarse, threads, plain)
+	var id := [pet, coarse, plain].hash()
+	_door.lock(); var had: Dictionary = _had.get(id, {}); _door.unlock()
+	if had.is_empty():
+		had = _build(pet, coarse, threads, plain); _door.lock(); _had[id] = had; _door.unlock()
+	return had.duplicate()
+
+
+## For a test that opens the same screens with the same pet over and over: grown once, it's handed out again. The game never sets this.
+static var again := false:
+	set(v):
+		again = v
+		_door.lock(); _had.clear(); _door.unlock()
+static var _had := {}
+static var _door := Mutex.new()
+
+
+static func _build(pet: Dictionary, coarse: float, threads: bool, plain: bool) -> Dictionary:
 	var clock := Time.get_ticks_usec(); var ms := {}; load_data()
 	var names: Array = pet.names; var y := _numbers(pet); var f: Dictionary = y.f; var h: Dictionary = y.h
 	var s := Shapes.new(); var hard: Array[Dictionary] = []; var Y := Vector3(0, 1, 0); var Z := Vector3(0, 0, 1); var sides := [1.0, -1.0]
