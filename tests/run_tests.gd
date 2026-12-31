@@ -2212,7 +2212,7 @@ func test_long_pets_stay_in_the_picture() -> void:
 
 
 ## Vig, Dec 30 2026: the tail was cut off for a moment, and the head went behind the health, in some attacks. Every frame of every move, and of being
-## thrown and bowled over, from four sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
+## thrown and bowled over, from three sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
 func test_a_leap_stays_in_the_picture() -> void:
 	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 	const Maker = preload("res://scripts/pets/pet_maker.gd")

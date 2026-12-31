@@ -646,13 +646,13 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 	var ends := []
 	for s: Array in sides:
 		var pet := _ends(_body, focus, out, s, s[2], s[3])
-		var it := _ends(boar, focus, out, s, s[4], s[5])
+		var it := _ends(boar, focus, out, s, s[4], s[5], 0.45)
 		ends.append([pet, it])
 		need = maxf(need, (pet[0] + pet[1]) / (s[1] * (s[2] + s[3])))
 		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
 	need = minf(need, dist + 3.0)
 	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
-	_give = lerpf(_give, more, 1.0 - exp(-9.0 * _tick))        # a charge past your pet doesn't jerk the camera
+	_give = lerpf(_give, more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
 	var keep := need                 # what to carry to the next frame: the boar's share isn't in it, or it would pile up
 	need += _give * foe
 	var slide := Vector3.ZERO
@@ -670,14 +670,14 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 
 
 ## How far these reach toward the + and the - edge, seen from no distance at all. Standing `far` back takes far * seen * free off each.
-func _ends(points: PackedVector3Array, focus: Vector3, out: Vector3, s: Array, minus: float, plus: float) -> Array:
+func _ends(points: PackedVector3Array, focus: Vector3, out: Vector3, s: Array, minus: float, plus: float, flesh := FLESH) -> Array:
 	var hi := -INF
 	var lo := -INF
 	for p in points:
 		var a: float = (p - focus).dot(s[0]) - s[6]
 		var b: float = (p - focus).dot(out) * s[1]
-		hi = maxf(hi, a + b * plus + FLESH)
-		lo = maxf(lo, -a + b * minus + FLESH)
+		hi = maxf(hi, a + b * plus + flesh)
+		lo = maxf(lo, -a + b * minus + flesh)
 	return [hi, lo]
 
 
