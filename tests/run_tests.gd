@@ -7,6 +7,7 @@ const Config = preload("res://scripts/config.gd")
 const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
+const MadePets = preload("res://tests/test_made_pets.gd")
 
 const OWN_FOLDER := "WildmadeTests"
 
@@ -33,6 +34,7 @@ func _initialize() -> void:
 		if m.name.begins_with("test_"):
 			n += 1
 			var before := bad
+			Engine.max_fps = 0             # nobody is watching: a test that waits for a frame doesn't wait for a sixtieth of a second
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
@@ -45,6 +47,325 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		bad += 1
 		print("  failed: " + what)
+
+
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+
+
+## As if nobody had made an animal yet.
+func _no_pet() -> void:
+	MyPet.let_go()
+	load("res://scripts/new_pet.gd").own = false
+	for p: String in [MyPet.path, "user://new_pet.json"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
+## The pet you kept is the one that fights, and its moves land whatever it's made of: a neck like a giraffe's used to swing right over
+## the boar, and a snake sank into the ground and bit behind itself.
+func test_kept_pet_fights_with_any_body() -> void:
+	const Recipe = MyPet.Recipe
+	for names: Array in [["fox", "owl", "snake", "deer", "octopus"], ["giraffe", "bat"], ["snake", "bear"], ["centipede", "eagle"], ["orca", "scorpion"]]:
+		_no_pet()
+		var r := Recipe.fresh(names, names[0], names[0])
+		check(Recipe.store(r, MyPet.path), "kept")
+		MyPet.adopt(r, MyPet.MadePet.data(MyPet.Maker.build(r, 2.6)))
+		var s := _brawl()
+		check(s.pet.b.made != null and s.boar.b.made == null, "%s: the kept pet walks in, the boar is still the boar" % names[0])
+		for m: Array in [["bite", ""], ["strike", "tusks"], ["pounce", "legs"], ["dive", "snout"]]:
+			for at: Array in [[2.0, 0.0], [2.4, 0.5]]:
+				_pose_fight(s, at[0], at[1])
+				s.press(m[0])
+				var low := 9.0
+				var hit := {}
+				for i in 96:
+					s.step(TICK)
+					low = minf(low, s.pet.b.ball(["chest", Vector3.ZERO, 0.0]).y)
+					for e: Dictionary in s.events:
+						if e.kind == "hit" and hit.is_empty():
+							hit = e
+					s.events.clear()
+					if not hit.is_empty():
+						break
+				check(not hit.is_empty() and (m[1] == "" or hit.part == m[1]), "%s: %s from %.1f m at %.1f hits %s" % [names[0], m[0], at[0], at[1], hit.get("part", "nothing")])
+				check(low > 0.05, "%s: %s leaves its chest above the ground, %.2f m" % [names[0], m[0], low])
+		s.free()
+	_no_pet()
+	var plain := _brawl()
+	check(plain.pet.b.made == null, "nobody has made a pet: the first one fights")
+	plain.free()
+
+
+## A pet that still has to grow does it behind the LOADING card, not in a frozen title.
+func test_pet_grows_behind_the_loading_card() -> void:
+	_no_pet()
+	check(not MyPet.first().is_valid(), "no pet, nothing to wait for")
+	var r: Dictionary = MyPet.Recipe.fresh(["frog", "bee"], "frog", "frog")
+	MyPet.Recipe.store(r, MyPet.path)
+	var ld: Node = load("res://scripts/loader.gd").new()
+	root.add_child(ld)
+	ld.set_process(false)
+	var seen := []
+	ld._path = "res://scenes/none.tscn"
+	ld._first = func() -> void: seen.append([ld._card != null and ld._card.is_inside_tree(), ld._card_frames])
+	check(MyPet.first().is_valid(), "a pet that isn't grown yet has to be waited for")
+	for i in 2:
+		ld._first_step()
+	check(seen.is_empty(), "the card gets two frames to be drawn")
+	ld._first_step()
+	check(seen == [[true, 3]], "then the pet grows, once, with the card up: %s" % [seen])
+	ld.free()
+	MyPet.body()
+	check(not MyPet.first().is_valid(), "and once it's grown there's nothing to wait for")
+	_no_pet()
+
+
+## A new game starts with the interview. Somebody who was already in the Forest goes on there and can make their animal when they like.
+func test_title_knows_your_animal() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.forest_path = "user://test_title_forest.json"
+	var words := func() -> Array:
+		var t: Node = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		var out: Array = t.find_children("*", "Button", true, false).map(func(b): return b.text)
+		t.free()
+		return out
+	_no_pet()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	var w: Array = words.call()
+	check(w[0] == "MEET YOUR ANIMAL" and not "THE FOREST" in w, "a new game: %s" % [w])
+	var save: Node = load("res://scripts/save_game.gd").new()
+	save.path = F.forest_path
+	save.write({"forest": {"day": 2}})
+	w = words.call()
+	check(w[0] == "BACK TO THE FOREST" and "MEET YOUR ANIMAL" in w, "in the Forest already, with the first pet: %s" % [w])
+	var r: Dictionary = MyPet.Recipe.fresh(["cat", "owl"], "cat", "cat")
+	r.name = "Pip"
+	MyPet.Recipe.store(r, MyPet.path)
+	w = words.call()
+	check(w[0] == "BACK TO THE FOREST" and "PIP" in w and not "MEET YOUR ANIMAL" in w, "with a pet of your own: %s" % [w])
+	save.clear()
+	save.free()
+	w = words.call()
+	check(w[0] == "THE FOREST" and "PIP" in w, "a pet, and no Forest yet: %s" % [w])
+	F.forest_path = "user://forest.json"
+	_no_pet()
+
+
+## The pet on the interview's screens is all there: once only its horns and claws showed, because its skin lost what its paint reads.
+func test_grown_pet_shows_on_every_screen() -> void:
+	var r: Dictionary = MyPet.Recipe.fresh(["rhino", "shark", "wolf"], "rhino", "rhino")
+	var d := MyPet.MadePet.data(MyPet.Maker.build(r, 2.6))
+	for make: Callable in [func() -> Node: return Pet.new(), func() -> Node: return load("res://scripts/beast.gd").new()]:
+		var p: Node = make.call()
+		p.made = d
+		root.add_child(p)
+		for i in d.mesh.get_surface_count():
+			var nm: String = d.mesh.surface_get_name(i)
+			check(p.body.mesh.surface_get_format(i) == d.mesh.surface_get_format(i), "%s keeps all it was grown with" % nm)
+			var m := p.body.get_surface_override_material(i) as ShaderMaterial
+			check(m != null and (m.shader != null or nm == "marks"), "%s is painted" % nm)
+		p.free()
+
+
+## Your animal's own screen: its name, its colors and its moves can change, and are kept. Its body can't.
+func test_your_animals_screen() -> void:
+	const Recipe = MyPet.Recipe
+	_no_pet()
+	Recipe.store(Recipe.fresh(["fox", "owl", "snake", "bear"], "fox", "fox"), MyPet.path)
+	var N := load("res://scripts/new_pet.gd")
+	N.own = true
+	var m: Node = load("res://scenes/new_pet.tscn").instantiate()
+	root.add_child(m)
+	check(m.page == "mine", "it opens on the pet you have")
+	check(m.find_child("Lock", true, false) == null and m.find_child("P_tail", true, false) == null and m.find_child("Name", true, false) != null, "a name to change, and no parts")
+	m.pet.name = "Bix"
+	m._change(Recipe.toggle(m.pet, "owl"))
+	m._change(Recipe.toggle(m.pet, "bear"))
+	m.colors()
+	await process_frame
+	await process_frame
+	for b: Button in m.find_children("*", "Button", true, false):
+		var wide := 0.0
+		for line in b.text.split("\n"):
+			wide = maxf(wide, b.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x)
+		var pad := b.get_theme_stylebox("normal").get_minimum_size().x
+		check(wide + pad <= b.size.x + 1.0, "the whole word shows on %s: %.0f in %.0f" % [b.text.replace("\n", " "), wide + pad, b.size.x])
+	m._change(Recipe.paint(m.pet, "all", 0, "Blue"))
+	m.back()
+	check(m.page == "mine", "BACK from the colors comes back here")
+	m.keep_draft()
+	var k: Dictionary = Recipe.kept(MyPet.path)
+	check(k.name == "Bix" and Recipe.fighters(k) == ["fox", "snake", "bear"] and k.colors == {"all": ["Blue", "", ""]} and k.names == ["fox", "owl", "snake", "bear"], "all of it is kept: %s" % [k])
+	m.free()
+	_no_pet()
+
+
+func test_quiz_matches_the_page() -> void: MadePets.quiz_matches_the_page(check)
+func test_recipes_stay_in_the_rules() -> void: MadePets.recipes_stay_in_the_rules(check)
+func test_hand_edit_keeps_a_whole_pet() -> void: MadePets.hand_edit_keeps_a_whole_pet(check)
+func test_pet_file() -> void: MadePets.pet_file(check)
+func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
+func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
+func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
+func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+## Old Moss sleeps till you're close, and lies down again. The otter keeps to the water and clear of you. The bat is only out at night.
+func test_forest_life() -> void:
+	const Map = preload("res://scripts/forest_map.gd")
+	const Life = preload("res://scripts/forest_life.gd")
+	check(Map.trees().size() > 50 and Map.trees().all(func(t: Array) -> bool: return t[0].distance_to(Map.MOSS) > 4.6), "his clearing is clear, %d trees round it" % Map.trees().size())
+	check(Map.push_out(Map.MOSS + Vector3(0.2, 0, 0), 0.3).distance_to(Map.MOSS) > 1.7, "nobody walks through him")
+	var l := Life.new()
+	root.add_child(l)
+	var seen := [0]
+	l.woke.connect(func() -> void: seen[0] += 1)
+	var far := Vector3(0, 0, 18)
+	for i in 60:
+		l.live(TICK, far, far, false, 9.0)
+	var asleep: float = l.moss.pose["body"].y
+	check(seen[0] == 0 and asleep < -0.25 and not l.bat.visible, "far off he sleeps: %.2f" % asleep)
+	var near: Vector3 = Map.MOSS + Vector3(-3.5, 0, 0)
+	for i in 240:
+		l.live(TICK, near, near, true, 22.0)
+	var to: Vector3 = near - l.moss.position
+	check(seen[0] == 1 and l.moss.pose["body"].y > -0.05 and absf(wrapf(atan2(-to.x, -to.z) - l.moss.rotation.y, -PI, PI)) < 0.5, "close by he's up and facing you, and says so once")
+	for i in 400:
+		l.live(TICK, far, far, true, 22.0)
+	check(l.moss.pose["body"].y < -0.25, "and lies down again")
+	for i in 1500:
+		var you: Vector3 = l.otter.position + Vector3(2.0, 0, 1.0) if i % 300 < 60 else far
+		l.live(TICK, you, far, false, 9.0)
+		if i % 100 == 0:
+			check(Map.wet(l.otter.position) and absf(l.otter.position.x) < 24.0, "the otter stays in the stream")
+	l.free()
+
+
+## WHO ARE YOU?: whoever is picked, all four faces are turned to you, and no button lies over anybody.
+func test_who_shows_every_face() -> void:
+	for wide: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1250, 540)]:
+		var v := SubViewport.new()
+		v.size = wide
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w.cam.make_current()
+		for i in 4:
+			w.picked = i
+			for k in 90:
+				w._process(1.0 / 30.0)
+			for n: int in 4:
+				var p: Node3D = w.people[n]
+				var way: Vector3 = p.global_basis * (p.skeleton.get_bone_global_pose(p._ix["head"]).basis * Vector3.FORWARD)
+				var to: Vector3 = w.cam.global_position - p.global_position
+				var off := rad_to_deg(Vector2(way.x, way.z).angle_to(Vector2(to.x, to.z)))
+				check(absf(off) < 25.0, "%s's face is %.0f degrees away from you when %d is picked" % [p.style, absf(off), i])
+				var box: AABB = p.global_transform * p.body.get_aabb()          # head to shoes, on the screen
+				var on := Rect2(w.cam.unproject_position(box.position), Vector2.ZERO)
+				for c in 8:
+					on = on.expand(w.cam.unproject_position(box.get_endpoint(c)))
+				check(Rect2(Vector2.ZERO, wide).encloses(on), "%s fits a %d wide screen: %s" % [p.style, wide.x, on])
+				var me: Control = w.find_child("Me", true, false)
+				var spot := Rect2(me.anchor_left * wide.x + me.offset_left, me.anchor_top * wide.y + me.offset_top, me.offset_right - me.offset_left, me.offset_bottom - me.offset_top)
+				check(not spot.intersects(on), "THIS IS ME covers %s on a %d wide screen: %s over %s" % [p.style, wide.x, spot, on])
+		v.free()
+
+
+## All four people stand on the ground, on the same bones, light enough for a phone, and their feet stay on it when they walk.
+func test_people() -> void:
+	const Person = preload("res://scripts/person.gd")
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		var tris := 0
+		for i in p.body.mesh.get_surface_count():
+			tris += p.body.mesh.surface_get_array_index_len(i) / 3
+		check(tris < 30000 and p.skeleton.get_bone_count() == 19, "%s: %d triangles, %d bones" % [who, tris, p.skeleton.get_bone_count()])
+		var tall := p.body.get_aabb()
+		check(absf(tall.position.y) < 0.03 and tall.end.y > 1.6 and tall.end.y < 1.95, "%s stands on the ground, %.2f to %.2f m" % [who, tall.position.y, tall.end.y])
+		for speed: float in [0.0, 1.3, 4.5]:
+			p.speed = speed
+			var low := 9.0
+			for i in 60:
+				p.pose(1.0 / 60.0)
+				if i > 20:
+					for s: String in ["L", "R"]:
+						low = minf(low, (p.skeleton.get_bone_global_pose(p._ix["leg%s2" % s])).origin.y)
+			check(low > 0.0 and low < 0.22, "%s at %.1f m/s: its lower ankle is %.2f m up" % [who, speed, low])
+		p.free()
+	check(Person.picked() in Person.WHO, "somebody is always picked")
+
+
+## Each of them stands their own way, with both feet flat on the ground wherever the hips sway, and walks out of it without a jump.
+func test_people_stand_their_own_way() -> void:
+	const Person = preload("res://scripts/person.gd")
+	var hands := {}
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		p.speed = 0.0
+		var k := p.skeleton
+		var off := 0.0
+		var tip := 0.0
+		var slid := 0.0
+		var stood := {}
+		for i in 240:
+			p.pose(1.0 / 60.0)
+			for s: String in ["L", "R"]:
+				var foot: int = p._ix["leg%s2" % s]
+				var at := k.get_bone_global_pose(foot)
+				off = maxf(off, absf(at.origin.y - k.get_bone_global_rest(foot).origin.y))
+				tip = maxf(tip, rad_to_deg(at.basis.y.angle_to(Vector3.UP)))
+				if s in stood:
+					slid = maxf(slid, stood[s].distance_to(at.origin))
+				stood[s] = at.origin
+		check(off < 0.006 and tip < 2.0 and slid < 0.001, "%s stands flat: ankles %.1f mm off, soles tipped %.1f degrees, slid %.2f mm" % [who, off * 1000.0, tip, slid * 1000.0])
+		hands[who] = k.get_bone_global_pose(p._ix["armR2"]).origin
+		var most := 0.0
+		var was: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+		for i in 60:
+			p.speed = move_toward(p.speed, 1.3, 9.0 / 60.0)
+			p.pose(1.0 / 60.0)
+			var now: Vector3 = k.get_bone_global_pose(p._ix["armR2"]).origin
+			most = maxf(most, was.distance_to(now))
+			was = now
+		check(most < 0.12, "%s walks off smoothly, the hand moves %.0f mm a frame at most" % [who, most * 1000.0])
+		p.free()
+	check(hands["ponytail"].distance_to(hands["bob"]) > 0.08 and hands["locs"].distance_to(hands["bob"]) > 0.08, "they don't all hold their hands the same way")
+
+
+## A jaw you can see (Duff, Dec 30 2026: "jaws arent displaying correctly"): the head is its own shape, and its chin stands well clear of the
+## throat, so the ink line runs under it. And no shadow of hair or leaves makes patches on a face.
+func test_people_have_a_jaw() -> void:
+	const Person = preload("res://scripts/person.gd")
+	for who: String in Person.WHO:
+		var p := Person.new()
+		p.style = who
+		root.add_child(p)
+		var points := {}
+		for i in p.body.mesh.get_surface_count():
+			points[p.body.mesh.surface_get_name(i)] = p.body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var chin := Vector3(0, 9, 0)                      # the lowest point of the front of the head, in the middle
+		for v: Vector3 in points["head"]:
+			if absf(v.x) < 0.006 and v.z < -0.05 and v.y < chin.y:
+				chin = v
+		var throat := 0.0
+		for v: Vector3 in points["body"]:
+			if absf(v.y - chin.y) < 0.02 and absf(v.x) < 0.03:
+				throat = minf(throat, v.z)
+		check(throat - chin.z > 0.02 and chin.y > 1.3, "%s's chin stands %.0f mm in front of the throat, %.2f m up" % [who, (throat - chin.z) * 1000.0, chin.y])
+		for i in p.body.get_surface_override_material_count():
+			check((p.body.get_surface_override_material(i) as ShaderMaterial).get_shader_parameter("cast") == 0.0, "%s keeps clean of patchy shadows" % who)
+		p.free()
+
+
+func test_octopus_arms_stay_up() -> void: MadePets.octopus_arms_stay_up(check, self)
+func test_pets_fit_a_phone() -> void: MadePets.pets_fit_a_phone(check)
+func test_made_pets_stay_above_ground() -> void: MadePets.made_pets_stay_above_ground(check, self)
+func test_colors_follow_the_lead() -> void: MadePets.colors_follow_the_lead(check)
+func test_new_pet_screen() -> void: MadePets.new_pet_screen(check, self)
+func test_new_pet_keeps_what_you_did() -> void: MadePets.new_pet_keeps_what_you_did(check, self)
 
 
 func test_save_roundtrip() -> void:
@@ -865,6 +1186,7 @@ func test_wide_screens_fit() -> void:
 		s.values["left_handed"] = m[2]
 		for name: String in screens:
 			save.clear()
+			_no_pet()
 			preload("res://scripts/brawl.gd").forget_fight()
 			var v := SubViewport.new()
 			v.size = m[0]
@@ -876,6 +1198,7 @@ func test_wide_screens_fit() -> void:
 			v.free()
 	save.clear()
 	save.path = "user://run.json"
+	_no_pet()
 	preload("res://scripts/brawl.gd").forget_fight()
 	s.reset_for_tests()
 	root.get_node("Subs").clear()
@@ -1756,8 +2079,449 @@ func test_brawl_strike_keeps_its_distance() -> void:
 			s.press("strike")
 			var e := _first_hit(s)
 			var gap: float = Vector2(s.pet.at.x - s.pet.mark.x, s.pet.at.z - s.pet.mark.z).length()
-			check(e.get("part") == "tusks" and gap > s.MOUTH_AHEAD + s.t.pet_strike_back * 0.4, "from %.1f m at %.1f: hits %s with the body %.2f m from them" % [d, angle, e.get("part", "nothing"), gap])
+			check(e.get("part") == "tusks" and gap > s.pet.b.mouth_ahead(0.6) + s.t.pet_strike_back * 0.4, "from %.1f m at %.1f: hits %s with the body %.2f m from them" % [d, angle, e.get("part", "nothing"), gap])
 	s.free()
+
+
+## Vig, build 59: standing and walking it fitted, but in an upright POUNCE the tail left the screen. Every frame of every move, his own pet.
+func test_long_pet_stays_on_screen_in_every_blow() -> void:
+	const Quiz = preload("res://scripts/pets/pet_quiz.gd")
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	var log_ := []
+	for a: int in [3, 2, 1, 3, 3, 1, 3, 2, 3, 4]:
+		log_.append([Quiz.next(log_), a - 1])
+	var was: String = MyPet.path
+	MyPet.path = "user://test_blows.json"
+	Recipe.store(Recipe.give(Quiz.pet(log_), "ears", ""), MyPet.path)
+	var F := load("res://scripts/brawl.gd")
+	var saves := [F.save_path, F.tally_path]
+	F.pretend()
+	var s := root.get_node("Settings")
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		for left: bool in [false, true]:
+			s.values.left_handed = left
+			var v := SubViewport.new()
+			v.size = see
+			root.add_child(v)
+			var g: Node = load("res://scenes/brawl.tscn").instantiate()
+			v.add_child(g)
+			g.set_process(false)
+			g.cam.make_current()
+			for m: String in ["bite", "strike", "pounce", "dive"]:
+				g.sim.reset()
+				g.sim._pause = 99.0
+				var off := 0
+				for i in 140:
+					if i == 60:
+						g.sim.press(m)
+					g.sim.step(1.0 / 60.0)
+					g.sim.events.clear()
+					g.sim.freeze = 0.0
+					g._camera(1.0 - exp(-7.0 / 60.0), 1.0 / 60.0)
+					var k: Skeleton3D = g.sim.pet.b.skeleton
+					var out := false
+					for b in k.get_bone_count():
+						var bone := k.get_bone_name(b)
+						if bone in ["hips", "mid", "chest", "neck1", "neck2", "head"] or bone.begins_with("tail"):
+							var at := k.global_transform * k.get_bone_global_pose(b).origin
+							if bone == "tail7":
+								at += (at - k.global_transform * k.get_bone_global_pose(b - 1).origin) * 1.8
+							out = out or not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(at))
+					off += int(out and i >= 60)
+				check(off == 0, "%s, %s, left hand %s: part of it off the screen in %d of 80 frames" % [see, m, left, off])
+			v.free()
+	s.values.left_handed = false
+	F.save_path = saves[0]
+	F.tally_path = saves[1]
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+
+
+## Vig, Dec 30 2026, playing a snake with octopus arms: the tail ran off the screen and under the buttons, and upright the buttons were tiny.
+## Every bone of a long pet is on the screen and clear of every button, wide or upright, walking or fighting, for either hand.
+func test_long_pets_stay_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_long.json"
+	var s := root.get_node("Settings")
+	var hand: bool = s.values.left_handed
+	for who: String in ["snake", "giraffe", "fox"]:
+		var r := Recipe.fresh([who, "octopus", "cat"] if who == "snake" else ["giraffe", "snake", "octopus"] if who == "giraffe" else ["fox", "owl"], who, who)
+		if who != "fox":
+			r.tail = "snake"
+			r.arms = "octopus"
+		r.name = "Long"
+		Recipe.store(r, MyPet.path)
+		MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+		for see: Vector2i in [Vector2i(960, 540), Vector2i(1168, 540), Vector2i(960, 2078)]:
+			for left: bool in [false, true]:
+				s.values.left_handed = left
+				var v := SubViewport.new()
+				v.size = see
+				root.add_child(v)
+				var g: Node = load("res://scenes/forest.tscn").instantiate()
+				v.add_child(g)
+				g.set_process(false)
+				g.cam.make_current()
+				g._begin()
+				var tall: bool = see.y > see.x
+				check(g.upright() == tall and is_equal_approx(g._hud_k, 1.9 if tall else 1.0), "%s: controls are drawn %.1f times as big" % [see, g._hud_k])
+				if who == "fox" and not tall:
+					check(g._room_for([g._end(false), g._end(true)], Vector3.ZERO, 0.4, 0.4, 40.0, 5.0) == [5.0, Vector3.ZERO], "a pet as short as the first fox is framed as it always was")
+				for fight: bool in [false, true]:
+					if fight:
+						g.sim._pause = 99.0
+						g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.6
+						g.sim.boar.face = g.sim.pet.face + PI
+						g.sim.boar_mood = "fight"
+					for i in 120:
+						g._process(1.0 / 60.0)
+					var k: Skeleton3D = g.sim.pet.b.skeleton
+					var lost := 0
+					var under := 0
+					for i in k.get_bone_count():
+						var at: Vector3 = k.global_transform * k.get_bone_global_pose(i).origin
+						var q: Vector2 = g.cam.unproject_position(at)
+						lost += int(g.cam.is_position_behind(at) or not Rect2(Vector2.ZERO, see).has_point(q))
+						for m: String in g.pad.SPOTS:
+							under += int(g.pad.spot(m).distance_to(q / g._hud_k) < g.pad.SPOTS[m][2])
+					if who != "fox" or tall:
+						check(lost == 0 and under == 0, "%s on %s, %s, left hand %s: %d bones off the screen, %d under a button" % [who, see, "fighting" if fight else "walking", left, lost, under])
+				# a thumb lands on the button it sees
+				var hit := []
+				g.pad.pressed.connect(func(m: String): hit.append(m))
+				for m: String in g.pad.SPOTS:
+					var inv: Transform2D = g.pad.get_global_transform_with_canvas().affine_inverse()
+					g.pad.finger(5, inv * (g.pad.spot(m) * g._hud_k), true)
+					g.pad.finger(5, Vector2.ZERO, false)
+				check(hit == g.pad.SPOTS.keys(), "%s: every button answers where it's drawn: %s" % [see, hit])
+				var pause: Rect2 = g._pause_btn.get_global_rect()
+				check(Rect2(Vector2.ZERO, see).encloses(pause), "%s: PAUSE is on the screen: %s" % [see, pause])
+				v.free()
+	s.values.left_handed = hand
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig, Dec 30 2026: the tail was cut off for a moment, and the head went behind the health, in some attacks. Every frame of every move, and of being
+## thrown and bowled over, from three sides, on both screens: the whole pet is in the picture and below the boar's health, and so is the boar.
+func test_a_leap_stays_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_leap.json"
+	var r := Recipe.fresh(["snake", "octopus", "cat"], "snake", "snake")
+	r.name = "Leap"
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		for move: String in ["strike", "dive", "dodge", "tossed", "bowled"]:
+			var off := 0
+			var hidden := 0
+			var boar := 0
+			var far := 0.0
+			for side in 3:
+				g.sim.reset()
+				g._begin()
+				var pet: Variant = g.sim.pet
+				pet.face = side * 2.1
+				g.sim.boar.at = pet.at + pet.fwd() * 2.8
+				g.sim.boar.face = pet.face + (PI if side % 2 else 1.9)
+				g.sim.boar_mood = "fight"
+				for i in 60:
+					g.sim._pause = 99.0
+					g._process(1.0 / 60.0)
+				if move in ["tossed", "bowled"]:
+					g.sim._knock(pet, move, -g.sim.boar.fwd().rotated(Vector3.UP, side * 0.9))
+				else:
+					g.press(move)
+				var k: Skeleton3D = pet.b.skeleton
+				var bars: Rect2 = g._boar_box()
+				for i in 50:
+					g.sim._pause = 99.0
+					g._process(1.0 / 60.0)
+					var out := 0.0
+					var under := false
+					for at: Vector3 in g._bones():             # and the end of the tail, past its last joint
+						var q: Vector2 = g.cam.unproject_position(at)
+						out = maxf(out, maxf(maxf(-q.x, q.x - see.x), maxf(-q.y, q.y - see.y)) if not g.cam.is_position_behind(at) else 999.0)
+						under = under or bars.has_point(q / g._hud_k)
+					off += int(out > 0.0)
+					far = maxf(far, out)
+					hidden += int(under)
+					boar += int(not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(g.sim.boar.at + Vector3(0, 0.6, 0))))
+			check(off == 0 and hidden == 0 and boar == 0, "%s, %s: of 150 frames the pet is cut off in %d (by %.0f at most) and behind the health in %d; the boar is out of sight in %d" % [see, move, off, far, hidden, boar])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Your person walks where your pet goes, now and then right up to the camera. Every part of them, pen line too, knows what to keep out of the way of.
+func test_your_person_never_blocks_the_view() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var v := SubViewport.new()
+	v.size = Vector2i(960, 540)
+	root.add_child(v)
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	v.add_child(g)
+	g.set_process(false)
+	g._begin()
+	for i in 10:
+		g._process(1.0 / 60.0)
+	var asked := 0
+	for i in g.person.body.get_surface_override_material_count():
+		var m: ShaderMaterial = g.person.body.get_surface_override_material(i)
+		while m != null:
+			asked += 1
+			var a: Variant = m.get_shader_parameter("see_a")
+			check(a is Vector3 and a.distance_to(g.sim.pet.at + Vector3(0, 0.7, 0)) < 0.05 and float(m.get_shader_parameter("see_r")) > 0.0, "part %d of your person keeps your pet in sight: %s" % [asked, a])
+			m = m.next_pass as ShaderMaterial
+	check(asked >= 2, "head and body: %d" % asked)
+	v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig, Dec 30 2026, twice: upright, the boar was off the side of the screen for over a second, and by a tree the tail was off it and under the
+## buttons. A pet steered at random through the trees, then pressed at random in a real fight: all of it (bones with the animal round them, and the
+## end of its tail) is in the picture and clear of the buttons, and so is the boar from snout to rump.
+func test_a_real_fight_stays_in_the_picture() -> void:
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Maker = preload("res://scripts/pets/pet_maker.gd")
+	const MadePet = preload("res://scripts/pets/made_pet.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var was: String = MyPet.path
+	MyPet.path = "user://test_real.json"
+	var r := Recipe.fresh(["snake", "octopus", "cat"], "snake", "snake")
+	r.name = "Real"
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MadePet.data(Maker.build(r, 3.0)))
+	for see: Vector2i in [Vector2i(1168, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		var screen := Rect2(Vector2.ZERO, see)
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 7
+		for fight: bool in [false, true]:
+			g.sim.reset()
+			g._begin()
+			g.sim.rng.seed = 11
+			g.sim.pet.face = 2.0
+			var way := Vector2.ZERO
+			var n := 0
+			var cut := 0
+			var under := 0
+			var lost := 0
+			for i in 960:
+				if fight and i == 0:
+					g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 3.0
+					g.sim.boar.face = g.sim.pet.face + PI
+					g.sim.boar_mood = "fight"
+				elif not fight:
+					g.sim.boar.at = Vector3(0, 0, -60)
+				g.sim.pet.f.hp = g.sim.pet.f.max_hp
+				g.sim.boar.f.hp = g.sim.boar.f.max_hp
+				if i % 40 == 0:
+					way = Vector2.from_angle(dice.randf() * TAU) if dice.randf() < 0.75 else Vector2.ZERO
+				if fight and i % 50 == 25:
+					g.press(["bite", "strike", "pounce", "dive", "dodge"][dice.randi() % 5])
+				g.pad.vec = way
+				g._process(1.0 / 60.0)
+				if fight and (not g.sim.fighting() or g.sim.over != ""):
+					break
+				if i < 60:                # it's still coming round
+					continue
+				n += 1
+				var out := false
+				var hid := false
+				var side: Vector3 = g.cam.global_basis.x * 0.12
+				for at: Vector3 in g._bones():
+					out = out or not screen.has_point(g.cam.unproject_position(at + side)) or not screen.has_point(g.cam.unproject_position(at - side))
+					var h: Vector2 = g.cam.unproject_position(at) / g._hud_k
+					for m: String in g.pad.SPOTS:
+						hid = hid or g.pad.spot(m).distance_to(h) < g.pad.SPOTS[m][2]
+				cut += int(out)
+				under += int(hid)
+				var gone := false
+				for end: float in [0.95, -0.95]:
+					gone = gone or not screen.has_point(g.cam.unproject_position(g.sim.boar.at + g.sim.boar.fwd() * end + Vector3(0, 0.6, 0)))
+				lost += int(fight and gone)
+			var doing := "%s, %s" % [see, "a real fight" if fight else "through the trees"]
+			check(n > 600, "%s: long enough to tell: %d frames" % [doing, n])
+			check(cut * 100 <= n and under * 50 <= n and lost * 50 <= n, "%s, %d frames: your pet is cut off in %d and under a button in %d; the boar is cut off in %d" % [doing, n, cut, under, lost])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = was
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## A phone never draws even frames. What was left of one after whole steps of a sixtieth was a step of next to no time, a bite's speed came out of it in
+## the thousands, and your pet was thrown up to 45 m across the Forest the moment it was free again.
+func test_uneven_frames_never_fling_your_pet() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	g.sim.rng.seed = 11
+	g.sim.boar.at = g.sim.pet.at + g.sim.pet.fwd() * 2.4
+	g.sim.boar_mood = "fight"
+	var most := 0.0
+	var top := 0.0
+	for i in 900:
+		g.sim.pet.f.hp = g.sim.pet.f.max_hp
+		g.sim.boar.f.hp = g.sim.boar.f.max_hp
+		if i % 25 == 5:
+			g.press("bite" if i % 50 == 5 else "strike")
+		var from: Vector3 = g.sim.pet.at
+		g._process([0.0171, 0.05, 0.0203, 0.0334, 0.016667][i % 5])
+		most = maxf(most, g.sim.pet.at.distance_to(from))
+		top = maxf(top, g.sim.pet.vel.length())
+	check(most < 3.5 and top < 120.0, "the most it moves in one frame is %.1f m, the most speed it has %.0f m/s" % [most, top])
+	g.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig, Dec 30 2026: the tent stood between the camera and the pet for two seconds. What's tall enough to hide an animal breaks up like a tree.
+func test_nothing_tall_hides_your_pet() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g._begin()
+	g._process(1.0 / 60.0)
+	var solid := []
+	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		var mat := m.material_override as ShaderMaterial
+		if mat == null or mat.shader.resource_path != "res://shaders/thing.gdshader" or not m.is_visible_in_tree():
+			continue
+		if (m.global_transform * m.get_aabb()).end.y > 0.9 and not float(mat.get_shader_parameter("see_r") if mat.get_shader_parameter("see_r") != null else 0.0) > 0.0:
+			solid.append((m.global_transform * m.get_aabb()).size)
+	check(solid.is_empty(), "nothing over 0.9 m stays solid in the way: %s" % [solid])
+	g.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig's console, Dec 30 2026: turning the screen in the frame the Forest is left laid out a screen that was already gone.
+func test_leaving_lets_go_of_the_screen() -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var s := root.get_node("Settings")
+	var v := SubViewport.new()
+	v.size = Vector2i(960, 540)
+	root.add_child(v)
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	v.add_child(g)
+	g.set_process(false)
+	check(v.size_changed.is_connected(g._turned), "it lays itself out again when the screen turns")
+	var before: Control = g._hud
+	v.remove_child(g)
+	check(not v.size_changed.is_connected(g._turned), "and stops listening once it's left")
+	v.size = Vector2i(540, 960)
+	s.changed.emit("text_size")
+	check(g._hud == before, "nothing is laid out after that")
+	g.free()
+	v.free()
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Vig's console, Dec 30 2026: "triangulation failed". The wait on a button is a slice of a circle, and a slice next to nothing, or a whole one, is
+## no shape the engine can fill.
+func test_every_wait_can_be_drawn() -> void:
+	const P = preload("res://scripts/fight_pad.gd")
+	var bad := []
+	for m: String in P.SPOTS:
+		for i in range(1, 2000):
+			for wait: float in [i / 2000.0, i * 1e-7]:
+				if wait >= P.WHOLE:
+					continue             # drawn as a circle
+				var pts := P.slice(Vector2(960 - P.SPOTS[m][0], 540 - P.SPOTS[m][1]), P.SPOTS[m][2], wait)
+				if not pts.is_empty() and Geometry2D.triangulate_polygon(pts).is_empty():
+					bad.append(wait)
+	check(bad.is_empty(), "every wait makes a shape that can be filled: %d can't, such as %s" % [bad.size(), bad.slice(0, 3)])
+	check(P.slice(Vector2.ZERO, 46.0, 0.5).size() == 26, "half a wait is half a circle")
+
+
+## Codex, Dec 30 2026: upright, the note that the last fight isn't cleared yet lay over the boar's health. Whatever the note, the hand or the text
+## size, it has a place of its own.
+func test_clear_note_has_its_own_place() -> void:
+	const N = preload("res://scripts/clear_note.gd")
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	F.forest_path = "user://test_note.json"
+	var s := root.get_node("Settings")
+	var was := [s.values.left_handed, s.values.text_size]
+	for see: Vector2i in [Vector2i(960, 540), Vector2i(1168, 540), Vector2i(960, 2078), Vector2i(960, 1280)]:
+		for left: bool in [false, true]:
+			for size_: int in [1, 3]:
+				s.values.left_handed = left
+				s.values.text_size = size_
+				var v := SubViewport.new()
+				v.size = see
+				root.add_child(v)
+				var g: Node = load("res://scenes/forest.tscn").instantiate()
+				v.add_child(g)
+				g.set_process(false)
+				var note: Label = g._hud.get_node("ClearNote")
+				note.set_process(false)
+				var w: float = see.x / g._hud_k
+				var pw := minf(230.0, w * 0.22)
+				var taken := {"the boar's health": g._boar_box().grow_individual(5, 26, 5, 6), "your pet's": Rect2(w - 20 - pw if left else 20.0, 14, pw, 46), "PAUSE": g._pause_btn.get_rect()}
+				if see.y > see.x:
+					taken["the big words"] = Rect2(0, g._banner.position.y, w, 90)
+				for state: int in N.WORDS:
+					if N.WORDS[state] == "":
+						continue
+					note.text = N.WORDS[state]
+					await process_frame
+					await process_frame
+					var tall := note.get_line_count() * note.get_line_height()
+					var at := Rect2(note.position, Vector2(note.size.x, tall))
+					check(at.position.x >= 0.0 and at.end.x <= w and tall > 0, "%s: the note is on the screen: %s" % [see, at])
+					for what: String in taken:
+						check(not at.intersects(taken[what]), "%s, left hand %s, text size %d, \"%s\" at %s covers %s at %s" % [see, left, size_, note.text, at, what, taken[what]])
+				v.free()
+	s.values.left_handed = was[0]
+	s.values.text_size = was[1]
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	F.forest_path = "user://forest.json"
+	F.save_path = "user://boar_fight.json"
+	F.tally_path = "user://brawl.cfg"
 
 
 ## START OVER in the middle of a throw: the first picture of the new fight is the first picture of any fight.
@@ -2512,6 +3276,39 @@ func test_brawl_says_until_the_old_fight_is_gone() -> void:
 	K.page = null
 	G.forget_fight()
 	G.save_path = "user://boar_fight.json"
+
+
+## SLEEP TILL MORNING: DAY 2 isn't shown until the browser has it (Vig's play of PR 19). A phone has it at once, and a slow browser can't keep it dark.
+func test_forest_morning_waits_for_the_save() -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	F.forest_path = "user://test_forest_morning.json"
+	F.tally_path = "user://test_forest_morning.cfg"
+	for how: String in ["phone", "browser", "stuck browser"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+		var web := SlowPage.new()
+		K.page = null if how == "phone" else web
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		root.add_child(g)
+		g.set_process(false)
+		OS.delay_msec(5)
+		g._banner.text = ""
+		g._sleep()
+		if how != "phone":
+			g._wake()
+			check(g._banner.text == "" and g._dark.modulate.a == 1.0, "%s: still dark while it's saving: '%s'" % [how, g._banner.text])
+			if how == "browser":
+				web.lands(F.forest_path)
+			else:
+				g._asleep_ms -= F.DARK_MOST_MS
+			g._wake()
+		check(g._banner.text == "DAY 2" and g._asleep_ms == 0, "%s: then it's morning: '%s'" % [how, g._banner.text])
+		g.free()
+	K.page = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.tally_path))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
 
 
 ## The same in the fight: it tells you, it goes on, and a kill brings back the last good save.

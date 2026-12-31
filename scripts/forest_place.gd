@@ -255,12 +255,14 @@ func _home(parent: Node3D) -> void:
 	var h := Node3D.new()
 	h.position = Map.HOME
 	parent.add_child(h)
+	var camp := Node3D.new()                     # the tent and its door
+	h.add_child(camp)
 	var tent := PrismMesh.new()
 	tent.size = Vector3(2.5, 1.7, 2.7)
-	_put(h, tent, Vector3(-2.3, 0.85, 1.7), "c08a4e", Vector3(0, 0.5, 0), 0.010)
+	_put(camp, tent, Vector3(-2.3, 0.85, 1.7), "c08a4e", Vector3(0, 0.5, 0), 0.010)
 	var door := PrismMesh.new()
 	door.size = Vector3(1.2, 1.15, 0.05)
-	_put(h, door, Vector3(-2.3, 0.58, 1.7) + Vector3(-sin(0.5), 0, -cos(0.5)) * 1.36, "3a2a30", Vector3(0, 0.5, 0), 0.0)
+	_put(camp, door, Vector3(-2.3, 0.58, 1.7) + Vector3(-sin(0.5), 0, -cos(0.5)) * 1.36, "3a2a30", Vector3(0, 0.5, 0), 0.0)
 	var log_ := CylinderMesh.new()
 	log_.top_radius = 0.19
 	log_.bottom_radius = 0.21
@@ -326,6 +328,17 @@ func _home(parent: Node3D) -> void:
 		reel.height = 0.05
 		reel.radial_segments = 12
 		_put(cam, reel, Vector3(0, 1.50, -0.07 + 0.19 * i), "4a3b33", Vector3(0, 0, PI / 2), 0.004)
+	see_past(camp)
+	see_past(cam)
+
+
+## Anything tall enough to hide an animal goes the way of the trees.
+func see_past(on: Node3D) -> void:
+	for m: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false):
+		var mat := m.material_override as ShaderMaterial
+		while mat != null:
+			_wood.append(mat)
+			mat = mat.next_pass as ShaderMaterial
 
 
 func _put(on: Node3D, mesh: Mesh, at_: Vector3, color: String, turn: Vector3, line: float) -> void:

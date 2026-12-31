@@ -419,11 +419,7 @@ func pick_field(f: String) -> void:
 ## Colour chips show the colour itself; the name stays on them, so colour is never the only cue.
 func _swatch(b: Button, c: Color) -> void:
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = c
-		sb.set_corner_radius_all(14)
-		sb.set_border_width_all(6 if st == "pressed" else 2)
-		sb.border_color = Color.WHITE if st == "pressed" else Color("1b2028")
+		var sb: StyleBox = UI.swatch(c, st == "pressed")
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
 		b.add_theme_stylebox_override(st, sb)

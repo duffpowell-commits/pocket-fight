@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"invert_y": false,     # look controls
 	"sensitivity": 1.0,    # 0.3 .. 2.0, look/drag speed
 	"low_graphics": false, # games turn off particles, glow, shadows etc. when true (set by tier)
+	"person": "ponytail",   # who walks with your pet: person.gd WHO
 	"tier": -1,            # graphics tier 0 LOW / 1 MEDIUM / 2 HIGH; -1 = pick on first launch (quality.gd)
 	"left_handed": false,  # mirror the touch controls
 	"subtitles": true,

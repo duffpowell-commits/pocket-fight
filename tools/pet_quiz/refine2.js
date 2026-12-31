@@ -1,0 +1,4 @@
+const {execSync}=require('child_process'),fs=require('fs');const t0=Date.now();let it=0,best=9,bt;
+while(Date.now()-t0<40000){execSync('node proof.js all & node proof.js taste & wait',{shell:'/bin/bash'});const A=JSON.parse(fs.readFileSync('proof_all.json')),B=JSON.parse(fs.readFileSync('proof_taste.json')),T=JSON.parse(fs.readFileSync('tuned.json')),I=Object.keys(T.bias);
+const sup=k=>((A.in[k]-A.lead[k])+(B.in[k]-B.lead[k]))/2,m=I.reduce((s,k)=>s+sup(k),0)/48,w=Math.max(...I.map(k=>Math.abs(Math.log((sup(k)+.01)/m))));if(w<best){best=w;bt=JSON.stringify(T)}it++;const lr=.55/(1+it*.12);I.forEach(k=>T.side[k]=+(T.side[k]-lr*Math.log((sup(k)+.02)/m)).toFixed(4));fs.writeFileSync('tuned.json',JSON.stringify(T));if(it%3===0)console.log(it,w.toFixed(3),m.toFixed(2))}
+fs.writeFileSync('tuned.json',bt);console.log('best',Math.exp(best).toFixed(2));

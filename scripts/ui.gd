@@ -15,11 +15,19 @@ const MIN_TOUCH := 72
 const GAP := 18
 const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
 
-const BG := Color("12161f")
-const PANEL := Color("1d2433")
-const INK := Color("e9e4d8")
-const DIM := Color("9aa3b5")
+## The locked look's colors (docs/style-guide.md): ink, paper and gold. Buttons are paper with ink words, panels are ink with a gold seam.
+const BG := Color("1b151d")
+const PANEL := Color("292029")
+const INK := Color("f6ecd6")
+const DIM := Color("bfb0a4")
 const ACCENT := Color("e8a33d")
+const PAPER := Color("f3e2bd")
+const PAPER_INK := Color("2f242f")
+const PAPER_ACCENT := Color("a63a10")       # gold is too pale to read on paper
+const MAIN := Color("e8762f")               # the one button a screen is for
+const InkBox = preload("res://scripts/ink_box.gd")
+const DISPLAY := preload("res://assets/fonts/londrina/LondrinaSolid-Black.ttf")
+const HAND := preload("res://assets/fonts/londrina/LondrinaSolid-Regular.ttf")
 
 ## Key gameplay colours. Normal set, then Okabe-Ito (safe for every common colour blindness).
 const KEYS := {
@@ -55,6 +63,11 @@ static func ink() -> Color:
 	return Color.WHITE if contrast() else INK
 
 
+## Words drawn straight on a screen (the fight's buttons and bars) use the same hand as the paper buttons.
+static func word_font() -> Font:
+	return ThemeDB.fallback_font if contrast() else HAND
+
+
 static func panel_color() -> Color:
 	return Color.BLACK if contrast() else PANEL
 
@@ -64,29 +77,29 @@ static func theme() -> Theme:
 	t.default_font_size = font_size(22)
 	var hc := contrast()
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("2b3448"), "hover": Color("33405a"), "pressed": Color("4a5878"),
-			"focus": Color("2b3448"), "disabled": Color("1f2533")}[state]
-		if hc:
-			sb.bg_color = Color.BLACK if state != "pressed" else Color("333333")
-		sb.set_corner_radius_all(14)
-		sb.set_border_width_all(3 if hc else 2)
-		sb.border_color = Color.WHITE if hc else (ACCENT if state == "pressed" else Color("4a5878"))
-		sb.content_margin_left = 18
-		sb.content_margin_right = 18
-		sb.content_margin_top = 10
-		sb.content_margin_bottom = 10
-		t.set_stylebox(state, "Button", sb)
-	t.set_color("font_color", "Button", ink())
-	t.set_color("font_pressed_color", "Button", ACCENT)
-	t.set_color("font_hover_color", "Button", ink())
-	t.set_color("font_disabled_color", "Button", DIM)
+		t.set_stylebox(state, "Button", _flat(state) if hc else paper(state))
+	t.set_color("font_color", "Button", Color.WHITE if hc else PAPER_INK)
+	t.set_color("font_pressed_color", "Button", ACCENT if hc else PAPER_INK)
+	t.set_color("font_hover_color", "Button", Color.WHITE if hc else PAPER_INK)
+	t.set_color("font_hover_pressed_color", "Button", ACCENT if hc else PAPER_INK)
+	t.set_color("font_disabled_color", "Button", DIM if hc else Color(PAPER_INK, 0.62))
+	if not hc:
+		t.set_font("font", "Button", HAND)
 	t.set_color("font_color", "Label", ink())
-	var p := StyleBoxFlat.new()
-	p.bg_color = panel_color()
-	p.set_corner_radius_all(20)
-	p.set_border_width_all(3 if hc else 2)
-	p.border_color = Color.WHITE if hc else ACCENT.darkened(0.3)
+	var p: StyleBox = InkBox.new()
+	if hc:
+		p = StyleBoxFlat.new()
+		p.bg_color = Color.BLACK
+		p.set_corner_radius_all(20)
+		p.set_border_width_all(3)
+		p.border_color = Color.WHITE
+	else:
+		p.fill = PANEL
+		p.line = Color("0f0a10")
+		p.dots = 0.0
+		p.gold = true
+		p.weight = 3.2
+		p.drop = 5.0
 	p.content_margin_left = 24
 	p.content_margin_right = 24
 	p.content_margin_top = 22
@@ -107,12 +120,63 @@ static func theme() -> Theme:
 	t.set_icon("grabber", "HSlider", grab)
 	t.set_icon("grabber_highlight", "HSlider", grab)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("4a5878")
+	track.bg_color = Color("6b5a5a")
 	track.content_margin_top = 8
 	track.content_margin_bottom = 8
 	track.set_corner_radius_all(6)
 	t.set_stylebox("slider", "HSlider", track)
 	return t
+
+
+## A piece of paper, cut and inked by hand, for a button. `color` for the one that matters most on a screen.
+static func paper(state: String = "normal", color := PAPER) -> StyleBox:
+	var b := InkBox.new()
+	b.fill = {"hover": color.lightened(0.12), "pressed": Color("e2ab45"), "disabled": color.lerp(BG, 0.45)}.get(state, color)
+	b.dots = 0.0 if state == "disabled" else 0.55
+	b.drop = 0.0 if state in ["pressed", "disabled"] else 3.0
+	for m in [[SIDE_LEFT, 18], [SIDE_RIGHT, 18], [SIDE_TOP, 10], [SIDE_BOTTOM, 10]]:
+		b.set_content_margin(m[0], m[1])
+	return b
+
+
+## A chip that shows a color, ringed when it's the one in use.
+static func swatch(c: Color, on: bool) -> StyleBox:
+	var b: StyleBox = StyleBoxFlat.new() if contrast() else InkBox.new()
+	if contrast():
+		b.bg_color = c
+		b.set_corner_radius_all(12)
+		b.set_border_width_all(5 if on else 2)
+		b.border_color = Color.WHITE if on else Color(0, 0, 0, 0.45)
+	else:
+		b.fill = c
+		b.dots = 0.4
+		b.line = INK if on else PAPER_INK
+		b.weight = 4.2 if on else 2.2
+		b.dot = Color(PAPER_INK, 0.55)
+	b.set_content_margin_all(2)
+	return b
+
+
+## High contrast: black, white and a plain line.
+static func _flat(state: String) -> StyleBox:
+	var b := StyleBoxFlat.new()
+	b.bg_color = Color("333333") if state == "pressed" else Color.BLACK
+	b.set_corner_radius_all(14)
+	b.set_border_width_all(3)
+	b.border_color = Color.WHITE
+	for m in [[SIDE_LEFT, 18], [SIDE_RIGHT, 18], [SIDE_TOP, 10], [SIDE_BOTTOM, 10]]:
+		b.set_content_margin(m[0], m[1])
+	return b
+
+
+## The one a screen is for: orange paper, bigger words.
+static func main(b: Button) -> Button:
+	if not contrast():
+		for state in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(state, paper(state, MAIN))
+		b.add_theme_font_override("font", DISPLAY)
+	b.add_theme_font_size_override("font_size", font_size(30))
+	return b
 
 
 static func button(text: String, on_press: Callable = Callable(), h: int = MIN_TOUCH) -> Button:
@@ -121,7 +185,7 @@ static func button(text: String, on_press: Callable = Callable(), h: int = MIN_T
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS   # a finger drag that starts on a button still scrolls its list
 	b.custom_minimum_size = Vector2(0, h)
-	b.add_theme_font_size_override("font_size", font_size(24))
+	b.add_theme_font_size_override("font_size", font_size(25))
 	if on_press.is_valid():
 		b.pressed.connect(func():
 			var a: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Audio")
@@ -137,6 +201,8 @@ static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", font_size(size))
+	if size >= 28 and not contrast():
+		l.add_theme_font_override("font", DISPLAY)
 	l.add_theme_color_override("font_color", color if color.a > 0 else ink())
 	return l
 
@@ -174,7 +240,7 @@ static func set_fitted(b: Button, text: String, base: int = 24) -> void:
 
 ## The biggest font size, up to `want`, at which `text` (one line per line break) fits `room`.
 static func fit_size(text: String, want: int, room: Vector2) -> int:
-	var f := ThemeDB.fallback_font
+	var f := word_font()
 	var n := want
 	while n > 12:
 		var s := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, n)

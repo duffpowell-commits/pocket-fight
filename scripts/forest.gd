@@ -6,10 +6,12 @@ const ForestSim = preload("res://scripts/forest_sim.gd")
 const Place = preload("res://scripts/forest_place.gd")
 const Person = preload("res://scripts/person.gd")
 const Map = preload("res://scripts/forest_map.gd")
+const Life = preload("res://scripts/forest_life.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
 const RESULT_TRIES := 10         # how often a result that couldn't be saved is tried again, one try every SAVE_EVERY seconds
+const DARK_MOST_MS := 2500      # shorter than SAVE_EVERY: a slow browser never keeps you in the dark
 const RESULT_WAITS := "This result isn't saved yet. Trying again. Close the game now and the fight won't count."
 const RESULT_STUCK := "This result can't be saved. Your phone may be full. Close the game now and the fight won't count."
 
@@ -17,10 +19,12 @@ var _tries := 0                  # tries since this result first failed to save
 var _in_tally := -1              # how many of the Forest's fights the tally has, as far as we know
 var place: Place
 var person: Person
+var life: Life
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
 var _dark: ColorRect
+var _asleep_ms := 0                # since when the screen has been dark, 0 = awake
 var _hour_drawn := -1.0
 var _last_step := 0
 
@@ -37,6 +41,13 @@ func _new_sim() -> Node:
 func _open() -> void:
 	person = Person.new()
 	add_child(person)
+	life = Life.new()
+	add_child(life)
+	place.see_past(life.get_node("Treehouse"))
+	life.woke.connect(func() -> void:
+		if not sim.fighting() and sim.over == "":
+			_say("OLD MOSS", "", 2.4)
+			_sfx("beast_grunt", 0.55, 0.0))
 	var s := Store.new()
 	s.path = forest_path
 	var d := s.read()
@@ -57,6 +68,7 @@ func _begin(from: Dictionary = {}) -> void:
 	_in_tally = -1
 	_clean()
 	_dist = 4.9
+	_measure()
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
 	_settle()
@@ -65,6 +77,7 @@ func _begin(from: Dictionary = {}) -> void:
 	_banner.add_theme_color_override("font_color", UI.ink())
 	_say("DAY %d" % sim.day, "", 2.0)
 	get_node("/root/Audio").set_intensity(0.0)
+	Kept.show("day", sim.day)
 	checkpoint()
 
 
@@ -140,6 +153,7 @@ static func saved() -> bool:
 
 func _process(dt: float) -> void:
 	super(dt)
+	_wake()
 	if paused:
 		return
 	if sim.over != "" and save_failed and _tries < RESULT_TRIES and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:
@@ -158,8 +172,11 @@ func _process(dt: float) -> void:
 	else:
 		person.follow(p.at - p.fwd() * 0.4 + Vector3(cos(p.face), 0, -sin(p.face)) * 1.1, p.at + p.fwd() * 4.0, 0.7, 6.4, dt)
 	person.position = Map.push_out(person.position, 0.25)
+	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
-	place.open_to(p.at + chest, sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest)
+	var foe: Vector3 = sim.boar.at + Vector3(0, 0.9, 0) if sim.fighting() else p.at + chest * 0.7 - p.fwd() * _behind * 0.7      # walking, the tail
+	place.open_to(p.at + chest, foe)
+	person.open_to(p.at + chest, foe if sim.fighting() else p.at + chest)      # beside the tail is where they belong
 	var foot := int(person._phase * 2.0)
 	if foot != _last_step and person.speed > 0.4:
 		_last_step = foot
@@ -180,20 +197,35 @@ func _camera(k: float, dt: float) -> void:
 	var off: float = wrapf(p.face - had[0], -PI, PI)
 	var push: float = clampf(p.vel.length() / 3.0, 0.0, 1.0) * clampf((PI - absf(off)) * 1.4, 0.0, 1.0)
 	var yaw: float = had[0] + clampf(off * 1.1, -1.5, 1.5) * push * dt
-	var focus: Vector3 = (had[1] as Vector3).lerp(p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8, k)
-	var dist: float = lerpf(had[2], 4.9, k * 0.5)
+	var to: Vector3 = p.at + Vector3(0, 0.95 + 0.6 * p.air, 0) + p.fwd() * 0.8
+	var room := _room_for([_end(false), _end(true)], to, yaw, 0.23, 50.0, 4.9)
+	var focus: Vector3 = (had[1] as Vector3).lerp(to + room[1], k)
+	var dist: float = lerpf(had[2], room[0], k * 0.5 if k < 1.0 else 1.0)
 	_yaw = lerp_angle(yaw, fight[0], m)
 	_focus = focus.lerp(fight[1], m)
 	_dist = lerpf(dist, fight[2], m)
 	var high := lerpf(0.23, cam_high, m)
 	cam.v_offset = lerpf(0.0, fight[3], m)
-	cam.fov = lerpf(50.0, fight[4], m)
+	cam.fov = lerpf(_lens(50.0), fight[4], m)
 	var out := Vector3(sin(_yaw) * cos(high), sin(high), cos(_yaw) * cos(high))
-	_room = lerpf(_room, _clear(_focus, out, _dist), 1.0 - exp(-(14.0 if _clear(_focus, out, _dist) < _room else 3.0) * dt)) if dt < 1.0 else _clear(_focus, out, _dist)
-	cam.global_position = _focus + out * _room + _shoved
+	var stay := 1.0 if upright() or _behind > 1.4 else m           # a small picture or a long pet: no room to come in
+	var free := _free(_focus, out, _dist, stay)
+	_room = lerpf(_room, free, 1.0 - exp(-(14.0 if free < _room else 3.0) * dt)) if dt < 1.0 else free
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m) if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
+	_focus += hold[1]
+	if hold[0] > _room:
+		_dist = maxf(_dist, hold[0])
+		_room = hold[0]
+	cam.global_position = _focus + out * (_room + hold[2]) + _shoved
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+
+
+## Walking, a trunk behind the camera brings it in. In a fight it stays where both animals fit: what's in the way there breaks up into dots, and
+## coming in lost the boar (Vig, Dec 30 2026: off an upright screen for over a second).
+func _free(from: Vector3, out: Vector3, want: float, fighting: float) -> float:
+	return lerpf(_clear(from, out, want), want, fighting)
 
 
 ## How far the camera can stand back before a trunk is in the way.
@@ -296,6 +328,14 @@ func _enter_fight() -> void:
 	add_trauma(0.35)
 
 
+func _dress() -> void:
+	super()
+	if person != null and person.detail != sim.pet.b.detail:
+		person.set_detail(sim.pet.b.detail)
+	if life != null:
+		life.set_detail(sim.pet.b.detail)
+
+
 # ---------------------------------------------------------------- after a fight
 
 func _card(won: bool, _n: Array) -> void:
@@ -341,9 +381,18 @@ func _sleep() -> void:
 	place.at(sim.hour)
 	_camera(1.0, 1.0)
 	_banner.add_theme_color_override("font_color", UI.ink())
-	_say("DAY %d" % sim.day, "", 2.0)
 	get_node("/root/Audio").set_intensity(0.0)
 	checkpoint()
+	_asleep_ms = Time.get_ticks_msec()
+	_wake()
+
+
+## It stays dark until the night is kept, so a morning you have seen is one you come back to. A phone keeps it at once; a browser takes a moment.
+func _wake() -> void:
+	if _asleep_ms == 0 or (kept.state() == Kept.PENDING and not save_failed and Time.get_ticks_msec() - _asleep_ms < DARK_MOST_MS):
+		return
+	_asleep_ms = 0
+	_say("DAY %d" % sim.day, "", 2.0)
 	var tw := create_tween()
 	tw.tween_property(_dark, "modulate:a", 0.0, 1.1)
 

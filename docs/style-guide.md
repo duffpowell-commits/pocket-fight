@@ -33,6 +33,19 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
   the colors on the pet screen. The boar is one wild animal and keeps its own.
 - Field: #9BAA61, #778F52, #526942, with ink-rooted grass.
 
+## People
+Duff, Dec 30, 2026: "jaws arent displaying correctly and they look to polygonal...I view the players looking as streamlined as animo but with out art style applied".
+Then, about the four people in `assets/people`: "Yes, that's it" (Dec 30, 2026). **Locked:** their faces, hair, outfits and proportions.
+- **Shapes like clean anime, drawn in our look.** Smooth heads, big rounded locks of hair, slim clothes without wrinkles. They're grown-ups: about
+  seven heads tall, with their own jaws, noses and builds.
+- **The jaw always shows:** the head is a shape of its own over a slim neck, so the pen line runs under it from every side, and the throat below it is
+  one flat shade.
+- **Faces are drawn, not modeled:** ink lashes, a two-tone iris, one light, thin brows, one mouth line. The pen goes thin round them.
+- One clean shadow from the light. Shadows of hair, leaves and other things never land on them.
+- Tattoo dots only on clothes, where the shade starts. Never on a face: there they read as stubble.
+- Gold for small things: the hair tie, hoops, a zip.
+- Each stands their own way, weight on one leg, both feet flat (`STANCE` in `scripts/person.gd`).
+
 ## Places
 - Same ink and dots, fewer of them. Flat color patches with hand-cut edges, dots only where a patch goes dark.
 - Plants, rocks and water get the outline and brush lines. The animals are always the brightest, busiest thing on screen.
@@ -44,13 +57,17 @@ A cartoon animal inked like a tattoo, with stained glass wings and gold where it
 
 ## In the code
 - `scripts/look.gd` dresses every animal (`Look.dress`) and every thing in the place (`Look.thing`). Nothing else picks a material.
-- `shaders/pet_look.gdshader` body and wings, `pet_line` the outline, `pet_eye`, `thing`, `meadow`, `grass_tuft`.
+- `shaders/person.gdshader` the people. `shaders/pet_look.gdshader` body and wings, `pet_line` the outline, `pet_eye`, `thing`, `meadow`, `grass_tuft`.
 - An animal's folder holds `pet.res`, `pet_0/1_color`, `pet_0/1_ink`, `pet_0/1_ink2`, `look.json` and its wings. The ink sheets are baked
   outside the game with the animal. All of an animal's sheets together stay under two 2048 sheets' worth.
 - Detail steps down for slow phones: FULL, MEDIUM (no dots), LOW (no outline either). A fight steps down by itself under 45 FPS.
 
 ## Buttons, bars and words: colours
-- Background `#12161f`, panels `#1d2433`, ink `#e9e4d8`, dim `#9aa3b5`, accent `#e8a33d` (scripts/ui.gd).
+- The same hand as the animals: **buttons are paper** (`#F3E2BD`, ink words), cut unevenly, the pen heavier underneath, tattoo dots in the
+  bottom corner. **Panels are ink** (`#292029`) with a gold seam at the top left. The one button a screen is for is orange (`UI.main`).
+- `scripts/ink_box.gd` draws them, as one piece each, so they're sharp at any size. High contrast turns it all into black, white and plain lines.
+- Words on buttons and big headings: Londrina Solid (OFL, `assets/fonts/londrina`). Everything you read at length stays in the plain font.
+- Title: the first pet at camp, rendered from the game (`tools/title_art.gd`), and the name joined with gold (`tools/make_logo.py`).
 - Gameplay meaning always goes through `UI.key("good"|"bad"|"info"|"warn")`; colorblind mode swaps
   to Okabe-Ito. Never let colour be the only cue: add a shape, icon or position difference.
 

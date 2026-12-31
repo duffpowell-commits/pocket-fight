@@ -49,6 +49,9 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
+var _give := 0.0                 # how much further back it stands to keep the boar in
+var _tick := 0.0
+var _body := PackedVector3Array()      # the pet, bone by bone, this frame
 var _trauma := 0.0
 var _up := 0.0                     # how high the pet is, as the camera has caught it
 var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
@@ -58,6 +61,9 @@ var _mo := 0.0                     # seconds of slow time left
 var _struck: Variant = null        # who took the last blow
 var _t := 0.0
 var _hud: Control
+var _hud_k := 1.0                 # how much bigger the controls are drawn: 1 sideways, up to 1.9 on an upright screen
+var _ahead := 0.9                 # how far the pet reaches in front of where it stands, and behind: some are all tail
+var _behind := 0.9
 var _bars: Control
 var _banner: Label
 var _sub: Label
@@ -102,7 +108,10 @@ func _ready() -> void:
 	_mark.visible = false
 	add_child(_mark)
 	_build_hud()
+	get_viewport().size_changed.connect(_turned)
 	get_node("/root/Settings").changed.connect(func(k: String):
+		if not is_inside_tree():
+			return
 		if k in ["text_size", "left_handed", "high_contrast", "colorblind"]:
 			_build_hud()
 		if k == "tier":
@@ -204,6 +213,7 @@ func _begin(from: Dictionary = {}) -> void:
 	Kept.show("fights", _begun)
 	_yaw = sim.pet.face + cam_side * (-1.0 if get_node("/root/Settings").get_value("left_handed") else 1.0)
 	_dist = cam_near + sim.pet.at.distance_to(sim.boar.at) * cam_gap
+	_measure()
 	_camera(1.0, 0.0)
 	var c := ConfigFile.new()
 	c.load(tally_path)
@@ -217,6 +227,7 @@ func _begin(from: Dictionary = {}) -> void:
 ## Nothing of the last fight's throws and blows is left in the camera or the air.
 func _clean() -> void:
 	_mo = 0.0
+	_give = 0.0
 	_punch = 0.0
 	_up = 0.0
 	_shoved = Vector3.ZERO
@@ -271,6 +282,7 @@ func _build_hud() -> void:
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_node("Screen").add_child(_hud)
+	_fit_hud()
 	var left: bool = get_node("/root/Settings").get_value("left_handed")
 	pad = Pad.new()
 	pad.left = left
@@ -283,8 +295,8 @@ func _build_hud() -> void:
 	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bars.draw.connect(_draw_bars)
 	_hud.add_child(_bars)
-	_banner = _line(38, 100)
-	_sub = _line(24, 148)
+	_banner = _line(38, 100 + (WORDS_LOWER if upright() else 0.0))
+	_sub = _line(24, 148 + (WORDS_LOWER if upright() else 0.0))
 	_say("", "", 0.0)       # The new HUD has no active break or reserved space.
 	_tell = _line(30, 0)
 	_tell.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -293,13 +305,20 @@ func _build_hud() -> void:
 	var note := ClearNote.new()              # under your own bar, clear of the boar's
 	note.anchor_left = 1.0 if left else 0.0
 	note.anchor_right = note.anchor_left
-	var w := get_viewport().get_visible_rect().size.x
+	var w := get_viewport().get_visible_rect().size.x / _hud_k
 	var wide := minf(330.0, (w - minf(420.0, w * 0.42)) * 0.5 - 28.0)
 	note.offset_left = -16.0 - wide if left else 16.0
 	note.offset_right = note.offset_left + wide
 	if left:
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	note.offset_top = 64
+	if upright():                            # no room beside the boar's health: a row of its own under it, all the way across
+		note.anchor_left = 0.0
+		note.anchor_right = 1.0
+		note.offset_left = 20
+		note.offset_right = -20
+		note.offset_top = _boar_box().end.y + 10
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud.add_child(note)
 	_pause_btn = UI.button("PAUSE", func(): pause())
 	_pause_btn.anchor_left = 0.0 if left else 1.0
@@ -314,6 +333,45 @@ func _build_hud() -> void:
 	get_node("/root/Subs").between(310.0 if left else 250.0, 250.0 if left else 310.0, self)      # captions stay clear of both thumbs
 
 
+## Held upright (a browser window can be), everything is measured against the narrow side and the controls would be the size of a fingernail:
+## they're drawn bigger, and the boar's health goes on a row of its own.
+const LOWER := 80.0                    # the boar's health
+const WORDS_LOWER := 200.0             # the big words, under that and under the note about the last fight, three lines of it
+func upright() -> bool:
+	var s := get_viewport().get_visible_rect().size
+	return s.y > s.x
+
+
+func _fit_hud() -> void:
+	var s := get_viewport().get_visible_rect().size
+	_hud_k = clampf(s.y / maxf(s.x, 1.0), 1.0, 1.9)
+	_hud.scale = Vector2.ONE * _hud_k
+	_hud.anchor_right = 1.0 / _hud_k
+	_hud.anchor_bottom = 1.0 / _hud_k
+	if get_viewport() is Window:
+		get_viewport().oversampling_override = get_viewport().get_screen_transform().get_scale().x * _hud_k if _hud_k > 1.0 else 0.0      # words drawn at the size they're shown, not blown up
+
+
+func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_turned):      # turning the phone as you leave would lay out a screen that's gone
+		get_viewport().size_changed.disconnect(_turned)
+	if get_viewport() is Window:
+		get_viewport().oversampling_override = 0.0
+
+
+func _turned() -> void:
+	if _hud == null:
+		return
+	var s := get_viewport().get_visible_rect().size
+	if not is_equal_approx(_hud_k, clampf(s.y / maxf(s.x, 1.0), 1.0, 1.9)):
+		_build_hud()
+
+
+## Where a place in the world is on the screen, in the controls' own measure.
+func _on_hud(p: Vector3) -> Vector2:
+	return cam.unproject_position(p) / _hud_k
+
+
 func _line(size: int, top: float) -> Label:
 	var l := UI.label("", size)
 	l.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -325,25 +383,34 @@ func _line(size: int, top: float) -> Label:
 	return l
 
 
+## The boar's health and its three parts under it.
+func _boar_box() -> Rect2:
+	var w := get_viewport().get_visible_rect().size.x / _hud_k
+	var bw := minf(420.0, w - 40.0 if upright() else w * 0.42)
+	return Rect2((w - bw) * 0.5, 36.0 + (LOWER if upright() else 0.0), bw, 58)
+
+
 func _draw_bars() -> void:
 	var w := _bars.size.x
 	var left: bool = pad.left
 	# the boar: middle of the top edge, its three parts under it
-	var bw := minf(420.0, w * 0.42)
-	var x := (w - bw) * 0.5
-	_bar(Rect2(x, 36, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
+	var box := _boar_box()
+	var bw := box.size.x
+	var x := box.position.x
+	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), "WILD BOAR")
 	var cw := (bw - 16.0) / 3.0
 	var i := 0
 	for m: String in ["charge", "hook", "fling"]:
 		var part: String = Rules.BOAR[m]
-		var r := Rect2(x + i * (cw + 8.0), 62, cw, 32)
+		var r := Rect2(x + i * (cw + 8.0), box.position.y + 26, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
 		var gone: bool = sim.boar.f.broken(part)
-		_bars.draw_rect(r, Color(0.08, 0.09, 0.13, 0.82))
+		_bars.draw_rect(Rect2(r.position - Vector2(3, 3), r.size + Vector2(6, 8)), UI.PAPER_INK)
+		_bars.draw_rect(r, UI.PANEL)
 		if not gone:
 			_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), Color(UI.key("bad").darkened(0.35), 0.9))
-		_bars.draw_rect(r, UI.key("bad") if gone else Color(1, 1, 1, 0.35), false, 2.0)
-		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(1, 1, 1, 0.55) if gone else Color.WHITE, cw)
+		_bars.draw_rect(r, UI.key("bad") if gone else Color(UI.PAPER, 0.8), false, 1.5)
+		_word(_bars, ("NO " + Rules.MOVE_WORDS[m]) if gone else Rules.WORDS[part], r.position + Vector2(cw * 0.5, 23), 19, Color(UI.INK, 0.6) if gone else UI.INK, cw)
 		if gone:
 			_bars.draw_line(r.position + Vector2(6, 15), r.position + Vector2(cw - 6, 15), Color(UI.key("bad"), 0.55), 3.0)
 		i += 1
@@ -353,9 +420,11 @@ func _draw_bars() -> void:
 
 
 func _bar(r: Rect2, k: float, c: Color, title: String) -> void:
-	_bars.draw_rect(r.grow(3), Color(0.05, 0.06, 0.09, 0.85))
+	_bars.draw_rect(Rect2(r.position - Vector2(5, 4), r.size + Vector2(10, 11)), UI.PAPER_INK)      # inked, heavier underneath
+	_bars.draw_rect(r.grow(1.5), UI.PAPER)
+	_bars.draw_rect(r, UI.PANEL)
 	_bars.draw_rect(Rect2(r.position, Vector2(bar_width(k, r.size.x), r.size.y)), c)
-	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 20, Color.WHITE, r.size.x)
+	_word(_bars, title, Vector2(r.get_center().x, r.position.y - 9), 22, UI.INK, r.size.x)
 
 
 ## An empty bar means down, and nothing else does: the last sliver of health still shows.
@@ -364,10 +433,10 @@ static func bar_width(k: float, full: float) -> float:
 
 
 func _word(on: Control, text: String, at: Vector2, base: int, c: Color, room: float) -> void:
-	var font := ThemeDB.fallback_font
+	var font := UI.word_font()
 	var s := UI.fit_size(text, mini(UI.font_size(base), base + 5), Vector2(room - 4.0, 40))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-	on.draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(0, 0, 0, 0.8))
+	on.draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 6, Color(UI.PAPER_INK, 0.95))
 	on.draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, c)
 
 
@@ -413,10 +482,9 @@ func _process(dt: float) -> void:
 	sim.stick = v.rotated(-_yaw)                  # "up" is away from you, whatever way the camera faces
 	sim.near_side = Vector3(sin(_yaw), 0, cos(_yaw))
 	sim.god = get_node("/root/DebugMenu").god_mode
-	var left := dt
-	while left > 0.0:                             # small even steps, so a slow frame can't jump past a blow
-		sim.step(minf(left, 1.0 / 60.0))
-		left -= 1.0 / 60.0
+	var steps := maxi(1, ceili(dt * 60.0 - 0.001))      # small even steps, so a slow frame can't jump past a blow. Even is the point: a sliver
+	for i in steps:                               # of a step left over made a speed out of next to no time, and threw your pet across the Forest
+		sim.step(dt / steps)
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
@@ -483,19 +551,26 @@ func add_trauma(a: float) -> void:
 
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
 func _camera(k: float, dt: float) -> void:
+	_tick = dt
 	var gap: Vector3 = sim.boar.at - sim.pet.at
 	var d := gap.length()
 	if d > 0.4:
 		var line := atan2(-gap.x, -gap.z)                       # looking from the pet to the boar
 		var a := wrapf(_yaw - line, -PI, PI)
-		var want := line + (cam_side if a >= 0.0 else -cam_side)
+		var side := cam_side * (1.0 - 0.7 * smoothstep(3.5, 7.0, d)) if upright() else cam_side      # upright, a boar far off is up the screen, not off its side
+		var want := line + (side if a >= 0.0 else -side)
 		var off := wrapf(want - _yaw, -PI, PI)
-		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * dt, -PI, PI)
+		var quick := 1.5 if upright() else 1.0        # less room at the sides, so it goes round sooner
+		_yaw = wrapf(_yaw + clampf(off * 1.6, -cam_turn, cam_turn) * quick * dt, -PI, PI)
 	_up = lerpf(_up, sim.pet.air, 1.0 - exp(-14.0 * dt))        # it looks up as fast as the pet climbs
 	var mid: Vector3 = sim.pet.at.lerp(sim.boar.at, 0.48) + Vector3(0, 0.30 + 0.95 * _up, 0)
+	var head: Vector3 = sim.pet.at + sim.pet.fwd() * _ahead * 0.5 + Vector3(0, 0.6 + _up * (1.0 + _ahead), 0)          # in a dive it stands on its tail
+	var room := _room_for([_end(false), _end(true), head, sim.boar.at + sim.boar.fwd() * 1.1 * sim.t.boar_size, sim.boar.at - sim.boar.fwd() * 1.1 * sim.t.boar_size],
+		mid, _yaw, cam_high, cam_fov, cam_near + d * cam_gap)
+	mid += room[1]
 	_focus = _focus.lerp(mid, k)
 	_focus.y = lerpf(_focus.y, mid.y, 1.0 - exp(-12.0 * dt))
-	_dist = lerpf(_dist, cam_near + d * cam_gap + sim.pet.air * 1.5, k * 0.7)
+	_dist = lerpf(_dist, maxf(room[0], cam_near + d * cam_gap + sim.pet.air * 1.5), k * 0.7 if k < 1.0 else 1.0)
 	cam.v_offset = -0.010 * _dist * maxf(0.0, 1.0 - _up)          # both animals sit above the thumbs
 	_trauma = maxf(0.0, _trauma - dt * 2.2)
 	var s := _trauma * _trauma * shake
@@ -503,10 +578,151 @@ func _camera(k: float, dt: float) -> void:
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-7.0 * dt))
 	_shoved = _shoved.lerp(Vector3.ZERO, 1.0 - exp(-8.0 * dt))
 	jig += _shoved
-	cam.fov = cam_fov * (1.0 - 0.16 * _punch)        # it leans in on a heavy blow
-	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * _dist + jig
+	cam.fov = _lens(cam_fov) * (1.0 - 0.16 * _punch)        # it leans in on a heavy blow
+	var more := 0.0
+	if k < 1.0:              # a cut goes straight to the place it settles in, and the body still stands as the last fight left it
+		_body = _bones()
+		var hold := _hold(_focus + jig, _yaw, cam_high, cam.fov, _dist)      # shaken and shoved as it is
+		_focus += hold[1]
+		_dist = hold[0]
+		more = hold[2]
+	cam.global_position = _focus + Vector3(sin(_yaw) * cos(cam_high), sin(cam_high), cos(_yaw) * cos(cam_high)) * (_dist + more) + jig
 	cam.look_at(_focus + jig * 0.4, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _tilt * _punch * 0.05)
+
+
+## How long this pet is, from the bones it stands on: nose to where it stands, and back to the tip of the tail.
+func _measure() -> void:
+	var b: Node3D = sim.pet.b
+	var k: Skeleton3D = b.skeleton
+	var to := b.global_transform.affine_inverse() * k.global_transform
+	_ahead = 0.0
+	_behind = 0.0
+	for i in k.get_bone_count():
+		var z := (to * k.get_bone_global_rest(i).origin).z
+		_ahead = maxf(_ahead, -z + 0.15)
+		_behind = maxf(_behind, z + 0.15)
+
+
+func _end(tail: bool) -> Vector3:
+	return sim.pet.at + sim.pet.fwd() * (-_behind if tail else _ahead) + Vector3(0, 0.3, 0)
+
+
+## Where every bone of the pet is right now, in the middle of whatever it's doing.
+func _bones() -> PackedVector3Array:
+	var k: Skeleton3D = sim.pet.b.skeleton
+	var out := PackedVector3Array()
+	var tip := -1
+	for i in k.get_bone_count():
+		out.append(k.global_transform * k.get_bone_global_pose(i).origin)
+		if k.get_bone_name(i).begins_with("tail"):
+			tip = i
+	if tip > 0:              # a tail goes on past its last joint: 0.26 to 0.36 m, tuft and all
+		out.append(out[tip] + (out[tip] - out[k.get_bone_parent(tip)]).normalized() * 0.36)
+	return out
+
+
+## The camera eases after the pet, and a leap or a dodge is quicker than that (Vig, Dec 30 2026: a tail cut off for a moment in some attacks). It
+## never falls further behind than this: the whole pet stays on the screen, under the health at the top. Does nothing while it fits, so standing and
+## walking are framed as they were. Gives how far back your pet needs it,
+## how far to slide what it looks at, and how much further back for the boar.
+const FLESH := 0.14                    # how much animal there is round a bone
+func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe := 1.0) -> Array:
+	var see := get_viewport().get_visible_rect().size
+	var tilt := upright()
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var out := Vector3(sin(yaw) * cos(high), sin(high), cos(yaw) * cos(high))
+	var tall := tan(deg_to_rad(fov * 0.5))
+	var thumbs := 0.95 if tilt else 1.0 - 2.0 * 275.0 / maxf(see.x, 1.0)      # where the buttons start
+	var top := 1.0 - 2.0 * (_boar_box().end.y + 8.0) * _hud_k / maxf(see.y, 1.0)
+	# which way, how much is seen, how much of each half your pet may use (the first is toward -), how much the boar may, how far off the middle is
+	var sides := [[right, tall * see.x / maxf(see.y, 1.0), thumbs if pad.left else 0.95, 0.95 if pad.left else thumbs, 0.95, 0.95, 0.0],
+		[out.cross(right), tall, 0.45 if tilt else 0.95, top, 0.90, top, cam.v_offset]]
+	var boar := PackedVector3Array()
+	for way: float in [1.1, -1.1]:
+		boar.append(sim.boar.at + sim.boar.fwd() * way * sim.t.boar_size + Vector3(0, 0.6, 0))
+	var need := dist
+	var both := dist
+	var ends := []
+	for s: Array in sides:
+		var pet := _ends(_body, focus, out, s, s[2], s[3])
+		var it := _ends(boar, focus, out, s, s[4], s[5], 0.45)
+		ends.append([pet, it])
+		need = maxf(need, (pet[0] + pet[1]) / (s[1] * (s[2] + s[3])))
+		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
+	need = minf(need, dist + 3.0)
+	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
+	_give = lerpf(_give, more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
+	var keep := need                 # what to carry to the next frame: the boar's share isn't in it, or it would pile up
+	need += _give * foe
+	var slide := Vector3.ZERO
+	for n in 2:
+		var s: Array = sides[n]
+		var pet: Array = ends[n][0]
+		var it: Array = ends[n][1]
+		var from: float = pet[0] - need * s[1] * s[3]
+		var to: float = need * s[1] * s[2] - pet[1]
+		var a: float = it[0] - need * s[1] * s[5]
+		var b: float = need * s[1] * s[4] - it[1]
+		var best := clampf(0.0, minf(a, b), maxf(a, b)) * foe      # what your pet leaves over goes to the boar
+		slide += (s[0] as Vector3) * (clampf(best, from, to) if from <= to else (from + to) * 0.5)
+	return [keep, slide, need - keep]
+
+
+## How far these reach toward the + and the - edge, seen from no distance at all. Standing `far` back takes far * seen * free off each.
+func _ends(points: PackedVector3Array, focus: Vector3, out: Vector3, s: Array, minus: float, plus: float, flesh := FLESH) -> Array:
+	var hi := -INF
+	var lo := -INF
+	for p in points:
+		var a: float = (p - focus).dot(s[0]) - s[6]
+		var b: float = (p - focus).dot(out) * s[1]
+		hi = maxf(hi, a + b * plus + flesh)
+		lo = maxf(lo, -a + b * minus + flesh)
+	return [hi, lo]
+
+
+## An upright screen sees very little to the sides, so it gets a wider lens.
+func _lens(f: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(f * 0.5)) * 1.9)) if upright() else f
+
+
+## Both ends of the pet and of the boar stay on the screen, clear of the buttons (Vig, Dec 30 2026: a snake's tail ran off the edge and under
+## STRIKE). Gives how far back the camera has to be, never less than `want`, and how far to slide what it looks at. A pet no longer than the first
+## fox is framed as it always was.
+func _room_for(points: Array, focus: Vector3, yaw: float, high: float, fov: float, want: float) -> Array:
+	var see := get_viewport().get_visible_rect().size
+	var much := 1.0 if upright() else smoothstep(1.4, 1.75, _behind)
+	if much <= 0.0:
+		return [want, Vector3.ZERO]
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var out := Vector3(sin(yaw) * cos(high), sin(high), cos(yaw) * cos(high))
+	var up := out.cross(right)
+	var tall := tan(deg_to_rad(_lens(fov) * 0.5))
+	var wide := tall * see.x / maxf(see.y, 1.0)
+	var thumbs := 0.80 if upright() else 1.0 - 2.0 * 285.0 / maxf(see.x, 1.0)       # where the buttons start, from the middle
+	var left: bool = pad.left
+	var edge := 0.80 if upright() else 0.92
+	var across := [edge if not left else thumbs, thumbs if not left else edge]      # how much of each half is free: toward -, toward +
+	var down := [0.40 if upright() else 0.86, 0.60 if upright() else 0.62]
+	var need := want
+	for axis: Array in [[right, wide, across], [up, tall, down]]:
+		var t: float = axis[1]
+		var lo: float = axis[2][0] * t
+		var hi: float = axis[2][1] * t
+		for p: Vector3 in points:
+			for q: Vector3 in points:             # p against the far edge while q is against the near one
+				need = maxf(need, ((p - q).dot(axis[0]) + hi * (p - focus).dot(out) + lo * (q - focus).dot(out)) / (hi + lo))
+	need = minf(need, maxf(want, 12.0) if upright() else want + 1.2)      # further back, and a wide screen is in the leaves
+	var slide := Vector3.ZERO
+	for axis: Array in [[right, wide, across], [up, tall, down]]:
+		var from := -INF
+		var to := INF
+		for p: Vector3 in points:
+			var far: float = need - (p - focus).dot(out)
+			from = maxf(from, (p - focus).dot(axis[0]) - axis[2][1] * axis[1] * far)
+			to = minf(to, (p - focus).dot(axis[0]) + axis[2][0] * axis[1] * far)
+		slide += (axis[0] as Vector3) * (clampf(0.0, from, to) if from <= to else (from + to) * 0.5)
+	return [lerpf(want, need, much), slide * much]
 
 
 func _telegraph() -> void:
@@ -532,8 +748,8 @@ func _telegraph() -> void:
 		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
 		if not cam.is_position_behind(p):
 			_tell.text = TELL_WORDS[b.move]
-			_tell.position = cam.unproject_position(p) - _tell.size * 0.5
-			_tell.position.y = maxf(_tell.position.y, 104.0 if _banner_left <= 0.0 else 184.0)       # never over the boar's health
+			_tell.position = _on_hud(p) - _tell.size * 0.5
+			_tell.position.y = maxf(_tell.position.y, (104.0 if _banner_left <= 0.0 else 184.0) + (WORDS_LOWER if upright() else 0.0))       # never over the boar's health
 			_tell.scale = Vector2.ONE * (1.0 + 0.12 * sin(k * 22.0))
 			_tell.pivot_offset = _tell.size * 0.5
 	else:
@@ -554,7 +770,7 @@ func _words(dt: float) -> void:
 			l.queue_free()
 			continue
 		l.visible = not cam.is_position_behind(f[1])
-		l.position = cam.unproject_position(f[1]) - l.size * 0.5
+		l.position = _on_hud(f[1]) - l.size * 0.5
 		if _banner_left > 0.0 and _break_half_width > 0.0 and l.visible:
 			# Place the broken part first, even if CLOSE! arrived before the hit.
 			if _banner.text.begins_with(l.text + " "):
@@ -583,7 +799,7 @@ func _place_break_cues(cues: Array[Label]) -> void:
 		if font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x <= rect.size.x - margin.x:
 			rect.position.y = rect.end.y - line.get_line_height() - margin.y
 			rect.size.y = line.get_line_height() + margin.y
-		reserved.append(rect)
+		reserved.append(Rect2(rect.position / _hud_k, rect.size / _hud_k))
 	for compact in [false, true]:
 		var placed := reserved.duplicate()
 		for l in cues:

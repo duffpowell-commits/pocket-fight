@@ -25,11 +25,20 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Not in it yet: scars that stay, losing ground, powers, the otter, the bat, Old Moss, the narrator, the treehouse, the challenger.
 - Browser check: `tools/web_save_check.mjs forest`.
 
+## This branch: a new game starts with the interview (goes up after the Forest merges)
+- Title: MEET YOUR ANIMAL (a new game) or THE FOREST, FIGHT THE BOAR, your animal's own screen, SETTINGS, MORE (START OVER lives there).
+- `scenes/new_pet.tscn` + `new_pet.gd`: ten questions, the pet they lead to, the hand edit, colors, a name, KEEP. `NewPet.own = true` opens the
+  pet you have: only its name, colors and moves can change. How the maker works: `docs/PET_MAKER.md`.
+- `scripts/pets/my_pet.gd`: the kept pet, grown once and shared by the fight and the Forest. `loader.gd` grows it behind the LOADING card.
+- `beast.gd`: `mouth_ahead()` stands each pet off by its own neck, low bodies stay above the ground. `tools/pet_sweep.gd` checks 49 pets.
+- Not in it yet: a pet's own moves (Flatten, Ram...) are words only, every pet fights with BITE, POUNCE, STRIKE and DIVE. Hit spots
+  are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
+
 ## Next, in order
 1. A playable Forest (this branch): free walking with the pet and the player's avatar, grass that hides you, a stream, day and night, home, and the boar
    living there. What the avatar looks like is Duff's pick; a plain stand-in goes in first.
 2. Lasting scars and the walk home, powers from what you beat, then the otter, the bat and Old Moss.
-3. The pet maker, the quiz and the hand edit, so a new game starts with the narrator's interview.
+3. The pet maker, the quiz and the hand edit (this branch): each animal's own move, then the writing review.
 4. The studio mascot: the three-eyed fox is a rare cameo, never a pal. Duff OKs its art first (docs/MASCOT.md in godot-game-starter).
 
 ## Waiting on Duff
@@ -48,6 +57,20 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Never force push, push to main, use `--no-verify`, or make a signing key.
 
 ## Log (newest first)
+- 2026-12-30 Claude: Vig's play of build 59: in some blows the snake's tail left the screen, or its head went behind the boar's health. `_hold()` in
+  `brawl.gd` has the last word after `_room_for()`: every bone of the pet, and the end of its tail, stays on the screen, below the health and clear of
+  the buttons. Tests: `test_a_leap_stays_in_the_picture`, `test_long_pet_stays_on_screen_in_every_blow`. Also from Vig's console: the Forest let go of
+  the screen too late when you left it, and a sliver of a button's wait couldn't be drawn. Your person breaks up into dots when they walk between
+  your pet and the camera (`Person.open_to`), like a tree.
+- 2026-12-30 Claude: a frame is split into even steps for the fight (`brawl.gd` `_process`). A leftover sliver of a step used to turn a bite into a speed
+  of thousands of metres a second and throw the pet up to 45 m. Test: `test_uneven_frames_never_fling_your_pet`.
+- 2026-12-30 Claude: Vig's play of build 64: upright or with a long pet the camera never comes in for a trunk now, walking too, and nothing widens the lens
+  instead. `_hold()` counts the animal round each bone (`FLESH`), keeps it above the buttons on an upright screen, and stands back until the boar fits
+  from snout to rump. `test_a_real_fight_stays_in_the_picture` walks through the trees and fights on both screens.
+- 2026-12-30 Claude: Vig's play of build 62: in a fight the camera no longer comes in for a trunk behind it (`_free` in `forest.gd`), upright it goes
+  round sooner and looks more along the line to a boar far off, and the room your pet leaves goes to the boar. The tent, the film camera and the
+  treehouse break up into dots like the trees (`see_past` in `forest_place.gd`). Tests: `test_a_real_fight_stays_in_the_picture`,
+  `test_nothing_tall_hides_your_pet`.
 - 2026-12-29 Claude: the Forest on build 53 (GPT's join of the saved Forest branch), plus what its review found: how a fight ended is saved the
   moment it ends (a loss is the morning after), so closing the app can't bring the fight back or count it twice; a save from a newer version is
   put aside, not written over. Also: a pet landing on the boar slides off it. It used to jump up to 1.7 m away for one frame and back.

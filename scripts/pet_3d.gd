@@ -8,6 +8,9 @@ extends Node3D
 
 const PetData = preload("res://scripts/pet_data.gd")
 const Look = preload("res://scripts/look.gd")
+const MadePet = preload("res://scripts/pets/made_pet.gd")
+const GroundGuard = preload("res://scripts/pets/ground_guard.gd")
+const ArmRig = preload("res://scripts/pets/arm_rig.gd")
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
 	"tail_swing": [0.0, 1.0]}
 const LEGS := {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}      # when each foot starts its step
@@ -15,6 +18,7 @@ const GALLOP := {"HL": 0.0, "FL": 0.42, "HR": 0.12, "FR": 0.56}  # the same at a
 const DUTY := 0.64                                                # share of a step the foot is planted
 
 @export var folder := "res://assets/pets/fso_owl"             # Duff's fox, snake and owl. Swap the pet here
+var made: Resource = null        # a pet grown on this device (pets/made_pet.gd data()). Set it before adding to the scene: `folder` is then ignored
 var walk_speed := 0.85
 var turn_speed := 2.6
 var stride := 0.42
@@ -60,13 +64,15 @@ var _ix := {}
 var mark := 1.0                  # 1 = seen up close; more for a far camera, so dots and gold hold their size on screen
 var detail := 2                  # Look.DETAIL: 0 LOW, 1 MEDIUM, 2 FULL
 var _ear := 0.0
+var _guard: GroundGuard            # a made pet keeps its head out of the ground
+var _arms: ArmRig                # an octopus's arms, if this pet has them
 var _crouch := 0.0               # how far the body sinks at a full walk
 var _reach_far := 9.0            # the longest stride these legs can plant without dragging a foot
 
 
 func _ready() -> void:
 	add_to_group("tunable")
-	var d: PetData = load(folder + "/pet.res")
+	var d: PetData = made if made != null else load(folder + "/pet.res")
 	skeleton = Skeleton3D.new()
 	add_child(skeleton)
 	for i in d.bone_names.size():
@@ -80,6 +86,8 @@ func _ready() -> void:
 			skeleton.set_bone_parent(i, p)
 		skeleton.set_bone_rest(i, Transform3D(Basis(), at))
 		skeleton.set_bone_pose_position(i, at)
+	if made != null and made.has_meta("made") and not made.get_meta("made").get("limbs", []).is_empty():
+		_arms = ArmRig.new(skeleton, made.get_meta("made").limbs)
 	_fit_stride()
 	body = MeshInstance3D.new()
 	body.mesh = _prepare(d.mesh)
@@ -87,6 +95,8 @@ func _ready() -> void:
 	skeleton.add_child(body)
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
+	if made != null:
+		_guard = GroundGuard.new(skeleton, body.mesh)
 	_add_wings()
 	set_detail(detail_for_tier())
 	var dm := get_node_or_null("/root/DebugMenu")
@@ -96,6 +106,9 @@ func _ready() -> void:
 
 
 func _add_wings() -> void:
+	if made != null:                 # its wings are in the mesh, on bones of their own
+		set_wing(0.0)
+		return
 	var path := folder + "/wings.res"
 	if not ResourceLoader.exists(path):
 		return
@@ -117,6 +130,10 @@ func _add_wings() -> void:
 ## 0 folded, 1 open. Two blend shapes carry it (half, open), so feathers keep their length on the way.
 func set_wing(v: float) -> void:
 	wing_open = clampf(v, 0.0, 1.0)
+	if made != null and _ix.has("wingL"):
+		var fold := (1.0 - wing_open) * 0.38
+		_turn_bone("wingL", Vector3(fold * 0.9, 0, fold))
+		_turn_bone("wingR", Vector3(fold * 0.9, 0, -fold))
 	for w in _wings:
 		w.set_blend_shape_value(0, 1.0 - absf(wing_open * 2.0 - 1.0))
 		w.set_blend_shape_value(1, maxf(0.0, wing_open * 2.0 - 1.0))
@@ -135,7 +152,7 @@ func _notification(what: int) -> void:
 
 
 func _prepare(m: ArrayMesh) -> ArrayMesh:
-	return Look.with_rest(m)         # beast.gd adds a wound map
+	return m if made != null else Look.with_rest(m)         # a grown pet's skin already remembers its rest. beast.gd adds a wound map
 
 
 ## The graphics setting picks how much is drawn: LOW, MEDIUM or FULL.
@@ -147,7 +164,10 @@ static func detail_for_tier() -> int:
 
 func set_detail(n: int) -> void:
 	detail = clampi(n, 0, 2)
-	Look.dress(body, _wings, folder, mark, detail)
+	if made != null:
+		MadePet.dress(body, made.get_meta("made"), mark, detail > 0)
+	else:
+		Look.dress(body, _wings, folder, mark, detail)
 
 
 ## Walk on the spot: every joint works, nothing travels (the speed test uses it).
@@ -235,8 +255,9 @@ func _pose(dt: float) -> void:
 	var w := _phase * TAU
 	var breath := sin(_t * 1.9) * (1.0 - g * 0.6)
 	# the trunk: a bob twice a step, a little roll, and a bend into the turn
-	skeleton.set_bone_pose_position(_ix["hips"], _rest["hips"] + Vector3(sin(w) * 0.010 * g, (cos(w * 2.0) * 0.010 - 0.016 - _crouch) * g + breath * 0.003 + sin(w) * 0.05 * run, 0) + ch3("body"))
-	var gal := sin(w + 0.9) * run * 0.13                    # a gallop rocks the trunk and flexes the back
+	var sink := _belly_room()
+	skeleton.set_bone_pose_position(_ix["hips"], _rest["hips"] + Vector3(sin(w) * 0.010 * g, ((cos(w * 2.0) * 0.010 - 0.016 - _crouch) * g + sin(w) * 0.05 * run) * sink + breath * 0.003, 0) + ch3("body"))
+	var gal := sin(w + 0.9) * run * 0.13 * sink                    # a gallop rocks the trunk and flexes the back
 	_turn_bone("hips", Vector3(sin(w * 2.0) * 0.015 * g + gal + ch("pitch"), _turn * 0.10 + ch("yaw"), sin(w) * 0.035 * g * (1.0 - run) + ch("roll")))
 	_turn_bone("mid", Vector3(breath * 0.008 - gal * 0.9 + ch("arch"), _turn * 0.14 - sin(w) * 0.03 * g + ch("bend"), -sin(w) * 0.03 * g))
 	_turn_bone("chest", Vector3(-breath * 0.010 - gal * 0.6 + ch("arch"), _turn * 0.12 + sin(w) * 0.02 * g + ch("bend"), -sin(w) * 0.03 * g))
@@ -268,6 +289,17 @@ func _pose(dt: float) -> void:
 	for l in LEGS:
 		_leg(l, g)
 	_tail_off_ground()
+	if _guard != null:
+		_guard.move(dt, global_position.y, reach_k)
+	if _arms != null:
+		_arms.move(dt, global_position.y)
+
+
+## 1 for an animal on legs, 0 for a snake: with its belly on the ground there's nothing to sink into, so it doesn't bob or gallop.
+func _belly_room() -> float:
+	if made == null:
+		return 1.0
+	return clampf((minf((_rest["chest"] as Vector3).y, (_rest["hips"] as Vector3).y) - 0.17) / 0.13, 0.0, 1.0)
 
 
 ## A long tail in a crouch would go through the ground: lift it from the root until none of it does, and let it lie back down past the bend.

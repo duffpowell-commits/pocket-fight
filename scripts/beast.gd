@@ -3,6 +3,8 @@ extends "res://scripts/pet_3d.gd"
 ## where it is and what it's doing; this makes the skeleton do it, and says where its teeth and parts really are,
 ## so a blow lands where you see it land.
 
+const MyPet = preload("res://scripts/pets/my_pet.gd")
+
 ## Wind-up and blow for each move, as pose numbers (pet_3d.gd `pose`). The walk carries on underneath.
 const MOVES := {
 	"bite": {"tell": {"body": Vector3(0, -0.02, 0.10), "neck": Vector3(0.55, 0, 0), "head": Vector3(0.35, 0, 0), "flat": 0.5},
@@ -91,8 +93,10 @@ static func make(which: String, from_folder: String) -> Node3D:
 	var b: Node3D = load("res://scripts/beast.gd").new()
 	b.kind = which
 	b.mark = 1.4                     # the fight's camera stands back
-	if from_folder != "":           # "" = the player's own pet (pet_3d.gd)
+	if from_folder != "":
 		b.folder = from_folder
+	else:                            # the player's own pet, or the first one (pet_3d.gd) until they've made theirs
+		b.made = MyPet.body()
 	return b
 
 
@@ -118,7 +122,7 @@ func set_detail(n: int) -> void:
 
 
 func _keep(m: Material) -> void:
-	if m is ShaderMaterial and m.shader == Look.BODY:
+	if m is ShaderMaterial and m.shader in [Look.BODY, MadePet.PET, MadePet.PART]:
 		_mats.append(m)
 
 
@@ -205,6 +209,10 @@ func ch(k: String) -> float:
 	var more: float = {"pitch": t.x, "yaw": t.y, "roll": t.z}.get(k, 0.0)
 	if k == "yaw" and held > 0.0:
 		more += sin(_t * 38.0) * 0.10                   # it shakes what it bit with its whole front
+	if k == "pitch" and made != null:                       # nose down only as far as there's room under its chest
+		var c: Vector3 = _rest["chest"]
+		var room := c.y + minf(0.0, ch3("body").y) + air / size - 0.12
+		return maxf(super(k) + more, -asin(clampf(room / absf(c.z - (_rest["hips"] as Vector3).z), 0.0, 1.0)) - minf(0.0, ch("arch")))
 	return super(k) + more
 
 
@@ -212,6 +220,8 @@ func ch3(k: String) -> Vector3:
 	var v := super(k)
 	if k == "body":
 		v += _jolt["body"]
+		if made != null:                                 # a snake can't crouch as deep as a fox: its belly is already on the ground
+			v.y = maxf(v.y, minf(0.0, 0.16 - (_rest["chest"] as Vector3).y))
 	elif k == "neck":
 		v += _jolt["neck"]
 		if held > 0.0:
@@ -253,6 +263,16 @@ func _blend(dt: float) -> void:
 	reach_k = lerpf(reach_k, to, 1.0 - exp(-(46.0 if to > 0.0 else 11.0) * dt))
 	if REACH.has(move):
 		reach_most = REACH[move]
+
+
+## How far in front of its middle its teeth land when it goes for a spot this high: a giraffe's neck isn't a fox's.
+func mouth_ahead(high: float) -> float:
+	if made == null:
+		return 0.72                      # the first pet, measured
+	var neck: Vector3 = _rest["neck1"]
+	var long := ((_rest["head"] as Vector3) + MOUTH - neck).length()
+	var drop := neck.y - high / size
+	return maxf(maxf(0.72, 0.25 - neck.z), (-neck.z + sqrt(maxf(long * long - drop * drop, 0.0))) * size - 0.12)      # a short one stretches
 
 
 func ball(b: Array) -> Vector3:
@@ -346,6 +366,8 @@ func _wound(part: String) -> void:
 ## Every point of skin learns how close it sits to a part, once, so the shader can turn a broken part raw:
 ## UV2.x above 0 = legs, below 0 = neck, UV2.y = claws or snout.
 func _prepare(m: ArrayMesh) -> ArrayMesh:
+	if made != null:                 # a grown pet already knows where its legs and neck are
+		return m
 	if _made.has(folder):
 		return _made[folder]
 	var out := ArrayMesh.new()
