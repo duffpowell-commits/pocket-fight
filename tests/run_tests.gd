@@ -3787,8 +3787,11 @@ class SlowPage extends RefCounted:
 		pass
 
 	var notes := {}                    # the page's small storage
+	var full := false
 
 	func hold(path: String, text: String) -> void:
+		if full and text != "":
+			return
 		if text == "":
 			notes.erase(path)
 		else:

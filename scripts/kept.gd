@@ -94,17 +94,39 @@ static func show(name: String, value: Variant) -> void:
 
 # ---------------------------------------------------------------- close the tab while it says "Saving..."
 # The browser takes seconds to put a file away on a slow machine, and a win is lost if the tab goes before that (Vig, Dec 31 2026, PR 23).
-# So the text goes in the page's small storage as well, which has it at once.
+# So the text goes in the page's small storage as well, which has it at once. Its fingerprint goes in front: with one letter of it changed or missing,
+# it doesn't count as a save at all.
 
 static func hold(path: String, text: String) -> void:
 	if page != null:
-		page.hold(path, text)
+		page.hold(path, text.sha256_text() + "\n" + text if text != "" else "")
 
 
-## What the page has of this one, or "". Whoever asks has to see if it's any good (forest.gd _read()).
+## What the page has of this one, letter for letter as it was written, or "".
 static func held(path: String) -> String:
-	var text: Variant = page.held(path) if page != null else ""
-	return text if text is String else ""
+	var raw: Variant = page.held(path) if page != null else ""
+	if not raw is String:
+		return ""
+	var text: String = raw.get_slice("\n", 1)
+	return text if text != "" and raw == text.sha256_text() + "\n" + text else ""
+
+
+## Before anything is written over it: one from a newer version of the game moves to a name of its own, in the same storage, so there is no moment
+## when the browser has neither. False if it couldn't, and then it has to stay where it is.
+static func make_room(path: String, version: int) -> bool:
+	var j := JSON.new()
+	if j.parse(held(path)) != OK or not j.data is Dictionary or not j.data.get("_version") is float or j.data["_version"] <= version:
+		return true
+	var raw: Variant = page.held(path)
+	for i in 9:
+		var to := "%s.v%d%s" % [path, j.data["_version"], "" if i == 0 else ".%d" % (i + 1)]
+		var there: Variant = page.held(to)
+		if there is String and there == "":
+			page.hold(to, raw)
+			there = page.held(to)
+		if there is String and there == raw:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- 1. is this save kept?
