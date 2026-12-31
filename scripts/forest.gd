@@ -114,9 +114,7 @@ func checkpoint() -> bool:
 	var since := Kept.now()
 	var ok := s.write({"forest": sim.to_dict()})
 	if ok:
-		_room_made = _room_made or Kept.make_room(forest_path, Store.VERSION)
-		if _room_made:
-			Kept.hold(forest_path, s.last_text)
+		Kept.hold(forest_path, s.last_text, Store.VERSION)
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
@@ -166,7 +164,7 @@ static func saved() -> bool:
 
 
 ## The save. Or what the page held on to, if that's newer because the tab was closed before the browser had put the file away. When it's the file
-## that can't be opened, the copy is better than nothing. One from a newer version of the game is left alone (Kept.make_room()).
+## that can't be opened, the copy is better than nothing. One from a newer version of the game is left alone (Kept.hold()).
 static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
@@ -178,9 +176,6 @@ static func _read() -> Dictionary:
 	var at: float = j.data["_saved_at"]
 	var file: Variant = d.get("_saved_at")
 	return j.data if at > (file if file is float else 0.0) or not ForestSim.opens(d.get("forest")) else d
-
-
-var _room_made := false              # what's held is ours to write over
 
 
 # ---------------------------------------------------------------- one frame

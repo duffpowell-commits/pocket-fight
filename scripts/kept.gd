@@ -59,10 +59,12 @@ class Page:
 	func answer(key: String) -> Variant:
 		return JavaScriptBridge.eval("(window.wmKept || {})[%s] || 0" % JSON.stringify(key), true)
 
-	## A note in the page's own small storage is there the moment it's written.
-	func hold(path: String, text: String) -> void:
-		var key := JSON.stringify("wildmade:" + path)
-		JavaScriptBridge.eval(("try { localStorage.setItem(%s, %s); } catch (e) { }" % [key, JSON.stringify(text)]) if text != "" else "try { localStorage.removeItem(%s); } catch (e) { }" % key, true)
+	## A note in the page's own small storage is there the moment it's written. Only if it still says what it said when we looked (`was`): another tab
+	## may have got in between.
+	func hold(path: String, text: String, was: Variant) -> void:
+		var put := "s.setItem(k, %s)" % JSON.stringify(text) if text != "" else "s.removeItem(k)"
+		JavaScriptBridge.eval("(function (k, was) { try { var s = localStorage; if ((s.getItem(k) || '') === was) %s; } catch (e) { } })(%s, %s)" % [put,
+			JSON.stringify("wildmade:" + path), JSON.stringify(was)], true)
 
 	func held(path: String) -> Variant:
 		return JavaScriptBridge.eval("(function () { try { return localStorage.getItem(%s) || ''; } catch (e) { return ''; } })()" % JSON.stringify("wildmade:" + path), true)
@@ -97,32 +99,37 @@ static func show(name: String, value: Variant) -> void:
 # So the text goes in the page's small storage as well, which has it at once. Its fingerprint goes in front: with one letter of it changed or missing,
 # it doesn't count as a save at all.
 
-static func hold(path: String, text: String) -> void:
-	if page != null:
-		page.hold(path, text.sha256_text() + "\n" + text if text != "" else "")
+## `version` is the save version of whoever is writing. Looked at anew every time: another tab may have a newer game in it.
+static func hold(path: String, text: String, version: int) -> void:
+	if page == null:
+		return
+	var was: Variant = page.held(path)
+	if was is String and _make_room(path, was, version):
+		page.hold(path, text.sha256_text() + "\n" + text if text != "" else "", was)
 
 
 ## What the page has of this one, letter for letter as it was written, or "".
 static func held(path: String) -> String:
 	var raw: Variant = page.held(path) if page != null else ""
-	if not raw is String:
-		return ""
+	return _whole(raw) if raw is String else ""
+
+
+static func _whole(raw: String) -> String:
 	var text: String = raw.get_slice("\n", 1)
 	return text if text != "" and raw == text.sha256_text() + "\n" + text else ""
 
 
-## Before anything is written over it: one from a newer version of the game moves to a name of its own, in the same storage, so there is no moment
+## One from a newer version of the game moves to a name of its own, in the same storage, so there is no moment
 ## when the browser has neither. False if it couldn't, and then it has to stay where it is.
-static func make_room(path: String, version: int) -> bool:
+static func _make_room(path: String, raw: String, version: int) -> bool:
 	var j := JSON.new()
-	if j.parse(held(path)) != OK or not j.data is Dictionary or not j.data.get("_version") is float or j.data["_version"] <= version:
+	if j.parse(_whole(raw)) != OK or not j.data is Dictionary or not j.data.get("_version") is float or j.data["_version"] <= version:
 		return true
-	var raw: Variant = page.held(path)
 	for i in 9:
 		var to := "%s.v%d%s" % [path, j.data["_version"], "" if i == 0 else ".%d" % (i + 1)]
 		var there: Variant = page.held(to)
 		if there is String and there == "":
-			page.hold(to, raw)
+			page.hold(to, raw, "")
 			there = page.held(to)
 		if there is String and there == raw:
 			return true

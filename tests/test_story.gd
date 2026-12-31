@@ -1110,7 +1110,7 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	var later := newer.duplicate(true)                                  # what a copy that got ahead of the file looks like
 	later["_saved_at"] = newer["_saved_at"] + 60.0
 	later["forest"]["pet"]["hp"] = 12.5
-	Kept.hold(path, JSON.stringify(later))
+	Kept.hold(path, JSON.stringify(later), 99)
 	check.call(F._read() == later, "a newer copy is used")
 	var raw: String = web.held(path)
 	var broken := []
@@ -1133,18 +1133,18 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 		web.hold(path, b[0])
 		check.call(F._read() == newer and FileAccess.get_file_as_string(path) == good, "never a broken one: " + b[1])
 	for text: String in ["{\"_version\": 1, \"_saved_at\": 99999999999}", "{\"_version\": 1, \"_saved_at\": 99999999999, \"forest\": {}}"]:
-		Kept.hold(path, text)
+		Kept.hold(path, text, 99)
 		check.call(F._read() == newer, "nor one that opens nothing, fingerprint and all")
 	web.hold(path, broken[int(broken.size() * 0.5)][0])                    # open it like that: the good one is what you get, all of it
 	g = reopen(on, g)
 	check.call(JSON.parse_string(FileAccess.get_file_as_string(path))["forest"] == newer["forest"], "a broken copy opens the good file and nothing in it changes")
 	later["_saved_at"] = newer["_saved_at"] - 60.0
-	Kept.hold(path, JSON.stringify(later))
+	Kept.hold(path, JSON.stringify(later), 99)
 	check.call(F._read()["forest"] == newer["forest"], "an older one is never used")
 	# A copy from a newer version of the game is never used and never lost: it moves over, in the same storage, before anything takes its place.
 	later["_saved_at"] = newer["_saved_at"] + 60.0
 	later["_version"] = 99.0
-	Kept.hold(path, JSON.stringify(later))
+	Kept.hold(path, JSON.stringify(later), 99)
 	raw = web.held(path)
 	web.full = true
 	g = reopen(on, g)
@@ -1153,21 +1153,40 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	web.full = false
 	g.checkpoint()                                                       # and close the tab this moment: nothing here waited for a file
 	check.call(web.held(path + ".v99") == raw and Kept.held(path) == FileAccess.get_file_as_string(path), "and once there is room, it has a name of its own")
-	Kept.hold(path, JSON.stringify(later).replace("12.5", "13.5"))
+	Kept.hold(path, JSON.stringify(later).replace("12.5", "13.5"), 99)
 	var other: String = web.held(path)
 	g = reopen(on, g)
 	check.call(web.held(path + ".v99") == raw and web.held(path + ".v99.2") == other, "a second one doesn't push out the first")
+	g.checkpoint()                                                       # this one has been open for a while, and a newer game in another tab saves
+	Kept.hold(path, JSON.stringify(later).replace("12.5", "14.5"), 99)
+	other = web.held(path)
+	web.full = true
+	g.checkpoint()
+	check.call(web.held(path) == other, "with no room for it, that one stays where it is")
+	web.full = false
+	g.checkpoint()
+	check.call(web.held(path + ".v99.3") == other and Kept.held(path) == FileAccess.get_file_as_string(path), "and with room it is kept, however long this tab has been open")
+	Kept.hold(path, JSON.stringify(later).replace("12.5", "15.5"), 99)
+	other = web.held(path)
+	Kept.hold(path, "", 1)                                                # START OVER in the old one
+	check.call(web.held(path) == "" and web.held(path + ".v99.4") == other, "and starting over doesn't throw it away either")
+	g.checkpoint()
+	web.in_between[path] = other
+	g.checkpoint()
+	check.call(web.held(path) == other, "one that comes in while we're writing isn't written over")
+	g.checkpoint()
+	check.call(web.held(path + ".v99.4") == other and Kept.held(path) == FileAccess.get_file_as_string(path), "and the next save makes room for it")
 	var f2 := FileAccess.open(path, FileAccess.WRITE)
 	f2.store_string("{cut sho")
 	f2.close()
 	check.call(F.saved() and F._read()["forest"]["forest"]["mine"] == true, "and when it's the file that's broken, the copy opens")
 	newer = JSON.parse_string(Kept.held(path))
-	Kept.hold(path, JSON.stringify(newer))
+	Kept.hold(path, JSON.stringify(newer), 99)
 	var t: Node = load("res://scenes/title.tscn").instantiate()
 	on.add_child(t)
 	check.call(F.saved(), "the title knows about it")
 	t.free()
-	Kept.hold(path, "")
+	Kept.hold(path, "", 99)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check.call(not F.saved(), "and not once it's gone")
 	Kept.page = null

@@ -3789,8 +3789,13 @@ class SlowPage extends RefCounted:
 	var notes := {}                    # the page's small storage
 	var full := false
 
-	func hold(path: String, text: String) -> void:
-		if full and text != "":
+	var in_between := {}               # another tab writes this the moment after we've looked
+
+	func hold(path: String, text: String, was: Variant = null) -> void:
+		if was != null and in_between.has(path):
+			notes[path] = in_between[path]
+			in_between.erase(path)
+		if full and text != "" or was != null and notes.get(path, "") != was:
 			return
 		if text == "":
 			notes.erase(path)

@@ -23,7 +23,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
 - In a browser the Forest's save also goes in the page's small storage, which has it at once (`Kept.hold()`), with its fingerprint in front. `_read()` in `forest.gd` takes
   that one if it's newer: the tab was closed before the file got there. One changed letter and it doesn't count. One from a newer version of the game moves to a
-  name of its own there first (`Kept.make_room()`). Check it by hand with `tools/web_save_check.mjs tab`.
+  name of its own there first (`_make_room()`), looked at anew with every save, because another tab may have a newer game in it. Check it by hand with `tools/web_save_check.mjs tab`.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
 - Not in it yet: scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
 - Browser check: `tools/web_save_check.mjs forest`.
