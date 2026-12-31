@@ -1203,15 +1203,65 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	g.set_process(false)
 	check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled", "you come back and the Forest is yours: %s, %d won, owed '%s'" % [g.sim.mine, g.sim.wins, g.sim.story.owed])
 	check.call(F._read()["forest"]["forest"]["mine"] == true and FileAccess.get_file_as_string(path) != had, "and the file has caught up")
-	var newer: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var old := newer.duplicate(true)
-	old["_saved_at"] = newer["_saved_at"] - 60.0
-	old["forest"]["forest"]["mine"] = false
-	web.hold(path, JSON.stringify(old))
-	check.call(F._read()["forest"]["forest"]["mine"] == true, "an older one is never used")
-	for junk: String in ["", "{", "[1]", "{}", "{\"_saved_at\": \"soon\"}"]:
+	var c := ConfigFile.new()
+	for again in 2:
+		g.free()
+		g = load("res://scenes/forest.tscn").instantiate()
+		on.add_child(g)
+		g.set_process(false)
+		c.load(F.tally_path)
+		check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled" and c.get_value("forest", "won", 0) == 1, "and again: still one win")
+	var good := FileAccess.get_file_as_string(path)
+	var newer: Dictionary = JSON.parse_string(good)
+	var held := func(change: Callable) -> void:                        # a copy that says it's a minute newer
+		var d := newer.duplicate(true)
+		d["_saved_at"] = newer["_saved_at"] + 60.0
+		change.call(d)
+		web.hold(path, JSON.stringify(d))
+	held.call(func(d: Dictionary) -> void:
+		d["_saved_at"] = newer["_saved_at"] - 60.0
+		d["forest"]["forest"]["mine"] = false)
+	check.call(F._read() == newer, "an older one is never used")
+	var broken := {"nothing in it": func(d: Dictionary) -> void: d.erase("forest"), "an empty Forest": func(d: Dictionary) -> void: d["forest"] = {},
+		"no pet": func(d: Dictionary) -> void: d["forest"].erase("pet"), "a dead boar": func(d: Dictionary) -> void: d["forest"]["boar"]["hp"] = 0.0,
+		"half a story": func(d: Dictionary) -> void: d["forest"]["forest"]["story"].erase("owed"), "no time on it": func(d: Dictionary) -> void: d["_saved_at"] = "soon"}
+	for k: String in newer["forest"]["forest"]:                         # and with any one thing gone, or something else in its place
+		broken["no " + k] = func(d: Dictionary) -> void: d["forest"]["forest"].erase(k)
+		broken["a bad " + k] = func(d: Dictionary) -> void: d["forest"]["forest"][k] = "x"
+	for what: String in broken:
+		held.call(broken[what])
+		check.call(F._read() == newer and FileAccess.get_file_as_string(path) == good, "nor a newer one with %s" % what)
+	for junk: String in ["", "{", "[1]", "{}", "{\"_version\": 1, \"_saved_at\": 99999999999}"]:
 		web.hold(path, junk)
 		check.call(F._read() == newer, "nor nonsense: " + junk)
+	held.call(broken["an empty Forest"])                                # open it like that: nothing is lost
+	g.free()
+	g = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	check.call(g.sim.mine and g.sim.wins == 1 and g.sim.fights == 1 and g.sim.story.owed == "ruled", "a broken copy opens the good file: %s, %d won" % [g.sim.mine, g.sim.wins])
+	# A copy from a newer version of the game: what this one can't read is put beside the file before it's written over.
+	held.call(func(d: Dictionary) -> void:
+		d["_version"] = 99.0
+		d["forest"] = {"another": "shape"})
+	var from_later: String = web.held(path)
+	var beside := path + ".v99"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(beside + "/in_the_way"))
+	g.free()
+	g = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	check.call(g.sim.mine and web.held(path) == from_later, "it can't be put aside: it stays where it is, and you play on")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside + "/in_the_way"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside))
+	g.checkpoint()
+	check.call(FileAccess.get_file_as_string(beside) == from_later and web.held(path) == FileAccess.get_file_as_string(path), "and once it can be, it is")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(beside))
+	var f2 := FileAccess.open(path, FileAccess.WRITE)
+	f2.store_string("{cut sho")
+	f2.close()
+	check.call(F.saved() and F._read()["forest"]["forest"]["mine"] == true, "and when it's the file that's broken, the copy opens")
+	newer = JSON.parse_string(web.held(path))
 	web.hold(path, JSON.stringify(newer))
 	var t: Node = load("res://scenes/title.tscn").instantiate()
 	on.add_child(t)
