@@ -173,7 +173,7 @@ static func saved() -> bool:
 
 func _process(dt: float) -> void:
 	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
-		_show = maxf(0.0, _show - minf(dt, 0.05)) if not sim.fighting() else 0.0
+		_show = maxf(0.0, _show - minf(dt, 0.05)) if sim.boar_mood != "fight" else 0.0
 		pad.let_go()
 		_bands.queue_redraw()
 		_hud.modulate.a = 1.0 - _showing()

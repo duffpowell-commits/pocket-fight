@@ -487,7 +487,10 @@ func _moss(dt: float) -> void:
 				_moss_at = 0.0
 		"guard":
 			turn = _turn(moss, _moss_to(pet.at), 2.2, dt)
-			if moss.move == "":
+			if moss.move == "" and boar_mood == "fight":        # one at a time. He lets the boar have you
+				_moss_calm(0.5)
+				say("ruler_calm")
+			elif moss.move == "":
 				_moss_fight(false)
 				return
 		"down":                                  # catching his breath. Then up, and back to it
@@ -535,7 +538,7 @@ func _moss_fight(surprised: bool) -> void:
 	moss.phase = "rest"
 	moss.safe = 0.0
 	time = 0.0
-	_pause = 0.5
+	_pause = 1.4                             # the picture is his a moment longer (forest.gd SHOW)
 	_last_move = ""
 	say("moss_fight", {"at": moss.at, "surprised": surprised})
 
