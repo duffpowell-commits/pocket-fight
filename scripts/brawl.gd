@@ -14,6 +14,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
 const Kept = preload("res://scripts/kept.gd")
+const MyPet = preload("res://scripts/pets/my_pet.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
@@ -148,7 +149,15 @@ static func saved_fight() -> Dictionary:
 	s.path = save_path
 	var d := s.read()
 	s.free()
+	if d.has("whose") and str(d.whose) != whose():     # you keep another animal now. Nothing has to be thrown away for that: its fight just isn't yours
+		return {}
 	return d.get("fight") if d.get("fight") is Dictionary else {}
+
+
+## Whose fight it is: the animals and parts of the pet you keep. A new name or new colors are still the same animal.
+static func whose() -> String:
+	var r := MyPet.recipe()
+	return "" if r.is_empty() else MyPet.Recipe.code(r)
 
 
 ## For tools that film or photograph a fight: everything goes to files of their own, so the player's fight and tally stay as they are.
@@ -195,7 +204,7 @@ func checkpoint() -> bool:
 	var s := Store.new()
 	s.path = save_path
 	var since := Kept.now()
-	var ok := s.write({"fight": sim.to_dict()})
+	var ok := s.write({"fight": sim.to_dict(), "whose": whose()})
 	if ok:
 		kept.ask(save_path, s.last_text, since)
 		Kept.replaced()

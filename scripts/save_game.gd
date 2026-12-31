@@ -119,29 +119,6 @@ func clear() -> bool:
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
 
 
-## Forget several saves together, or none of them: when one won't go, the ones before it come back as they were.
-static func clear_all(paths: Array) -> bool:
-	var s: Node = load("res://scripts/save_game.gd").new()
-	var was := {}
-	var ok := true
-	for p: String in paths:
-		s.path = p
-		var had := FileAccess.get_file_as_bytes(p) if s.exists() else PackedByteArray()
-		if not s.clear():
-			ok = false
-			break
-		if not had.is_empty():
-			was[p] = had
-	if not ok:
-		for p: String in was:
-			var f := FileAccess.open(p, FileAccess.WRITE)
-			if f != null:
-				f.store_buffer(was[p])
-				f.close()
-	s.free()
-	return ok
-
-
 func _empty() -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:

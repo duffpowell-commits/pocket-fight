@@ -7,6 +7,7 @@ const Recipe = preload("res://scripts/pets/pet_recipe.gd")
 const Made = preload("res://scripts/pets/made_pet.gd")
 const Pet = preload("res://scripts/pet_3d.gd")
 const Meadow = preload("res://scripts/meadow.gd")
+static var bare := false         # tests that only read the words around it: no body is grown
 signal grew(real: bool)          # a body is on screen: false = the rough one, the real one follows
 
 var pet: Pet
@@ -46,7 +47,7 @@ func show_pet(recipe: Dictionary) -> void:
 		if pet != null: Made.color(pet.body, Maker.colors_of(_wish))
 		return
 	full = false
-	if not _busy: _next(1.55 if pet != null else 1.0)
+	if not _busy and not bare: _next(1.55 if pet != null else 1.0)
 
 
 func _next(coarse: float) -> void:

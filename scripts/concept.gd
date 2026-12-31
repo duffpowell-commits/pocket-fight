@@ -151,26 +151,23 @@ func change() -> void:
 	quiz()
 
 
-## Your animal goes when a new one starts, so ask first.
+## A new interview. The animal you have stays yours until the new one is kept, so nothing is thrown away here and BACK loses nothing.
+## One that was left half way goes on where it was.
 func another() -> void:
-	var r := MyPet.recipe()
-	var box := UI.sheet(_screen, 560)
-	box.add_child(UI.label("MAKE ANOTHER ANIMAL?", 28, UI.ACCENT))
-	box.add_child(UI.label("%s makes room for the new one, so it will be gone." % (r.name if r.get("name", "") != "" else "This one"), 22))
-	box.add_child(UI.button("KEEP %s" % (r.name.to_upper() if r.get("name", "") != "" else "THIS ONE"), func(): UI.close_sheet(box), 88))
-	box.add_child(UI.button("YES, A NEW ONE", func(): UI.close_sheet(box); fresh()))
-
-
-## All of the old one goes, or none of it: a new quiz never starts on top of half an old animal or its fight.
-func fresh() -> void:
-	if not SaveFile.clear_all([_new_pet().DRAFT, MyPet.path, load("res://scripts/brawl.gd").save_path]):
-		var box := UI.sheet(_screen, 560)
-		box.name = "Sorry"
-		box.add_child(UI.label("Your phone couldn’t clear the old animal, so nothing has changed. Close the game, open it and try again.", 22, UI.key("warn")))
-		box.add_child(UI.button("OK", func(): UI.close_sheet(box), 88))
+	var s: Node = SaveFile.new()
+	s.path = _new_pet().DRAFT
+	var d: Dictionary = s.read()
+	var log: Array = d.get("log") if d.get("log") is Array else []
+	var made := Recipe.clean(d.get("pet"))
+	var old: bool = log.is_empty() or log.size() >= _new_pet().Quiz.TOTAL and not made.is_empty() and Recipe.code(made) == Recipe.code(MyPet.recipe())      # its own interview
+	var ok: bool = not old or d.is_empty() or s.write({"log": [], "pet": {}, "held": {}})
+	s.free()
+	if ok:
+		quiz()
 		return
-	MyPet.let_go()
-	quiz()
+	var box := UI.sheet(_screen, 560)
+	box.add_child(UI.label("Your phone couldn’t save the start of a new one, so nothing has changed. Free some space, then try again.", 22, UI.key("warn")))
+	box.add_child(UI.button("OK", func(): UI.close_sheet(box), 88))
 
 
 func fight() -> void:

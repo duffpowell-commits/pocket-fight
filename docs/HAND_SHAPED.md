@@ -29,5 +29,7 @@ To add an animal: a kit file, its name in `KIT` and `SHAPED`, then balance the q
 never opens it: it's on only in an export with the feature `concept`, or with `-- --concept`. Its saves have a folder of their own.
 
 - Browser: `tools/concept/web.sh <commit> <empty folder>`. It works on a copy, so `export_presets.cfg` and CI stay as they are.
-- `tests/test_concept.gd` walks the whole way, won and lost.
+- Nothing is cleared to make room for another animal. The one you have stays until the new one is kept (one write, in one step), a fight's save says
+  whose it is (`Brawl.whose()`), and what the myth maker is trying has a file of its own (`new_pet.gd`, `TRIED`), so the interview is left alone.
+- `tests/test_concept.gd` walks the whole way, won and lost, and every way back, with saves that fail.
 - Not known yet: how it runs on a real iPhone, and what the longest wait is there while an animal grows.

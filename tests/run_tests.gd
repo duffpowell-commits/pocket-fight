@@ -12,11 +12,11 @@ const HandPets = preload("res://tests/test_hand_pets.gd")
 const ConceptTest = preload("res://tests/test_concept.gd")
 const Story = preload("res://tests/test_story.gd")
 
-const PARTS := 3                           # Godots at once
+const PARTS := 4                           # Godots at once
 ## What the slow ones cost, in tenths of a second. They're dealt out heaviest first, each to the part with the least to do; the rest go round.
 ## A new test over two seconds goes in here, or one part has everybody waiting for it.
 const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117,
-	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_concept_the_whole_way": 75, "test_concept_back_and_forth": 105,
+	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93,
 	"test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 75,
 	"test_hand_shaped_every_one_grows": 60, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46,
 	"test_a_leap_stays_in_the_picture": 43, "test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40,
@@ -25,7 +25,7 @@ const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173,
 	"test_kept_pet_fights_with_any_body": 28, "test_body_sizes": 28, "test_out_of_your_way": 26, "test_brawl_moves_land_on_a_live_boar": 26,
 	"test_last_word_is_kept": 25, "test_browser_grows_the_same_pet": 25, "test_pet_grows_behind_the_loading_card": 23, "test_fight_in_his_grass": 21,
 	"test_on_his_leash": 21}
-const PART := "TESTS_PART"                 # set to "2" and "3" in the ones this starts for itself
+const PART := "TESTS_PART"                 # set to "2", "3" and "4" in the ones this starts for itself
 static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(PART)
 
 var n := 0
@@ -62,7 +62,7 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
-## The tests are shared out over three Godots at once, each with its own folder: CI gives them 120 seconds, and with Old Moss's fight two needed 122.
+## The tests are shared out over four Godots at once, each with its own folder: CI gives them 120 seconds, and on a slow day there three needed 119.
 ## The others write to a file each, which is printed here when they're done. If one doesn't get to its last line, that's a failure too.
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame

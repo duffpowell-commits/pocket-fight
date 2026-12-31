@@ -12,7 +12,8 @@ const SaveFile = preload("res://scripts/save_game.gd")
 const Kept = preload("res://scripts/kept.gd")
 const MyPet = preload("res://scripts/pets/my_pet.gd")
 const Concept = preload("res://scripts/concept.gd")
-const DRAFT := "user://new_pet.json"
+const DRAFT := "user://new_pet.json"                 # the interview, and the animal it's making
+const TRIED := "user://new_pet_tried.json"           # what the myth maker is trying on the animal you have. It goes with that one alone
 const NAMES := {"body": "Body", "face": "Face", "eyes": "Eyes", "ears": "Ears", "horns": "Horns", "wings": "Wings", "back": "Back", "arms": "Arms", "coat": "Coat", "tail": "Tail", "feet": "Feet"}
 signal kept(recipe: Dictionary)
 static var own := false                              # open on the pet they already have: only its name, colors and moves can change
@@ -55,13 +56,17 @@ func _open() -> void:
 	for l in (d.get("log") if d.get("log") is Array else []): # only as far as the answers still make sense
 		if log.size() >= Quiz.TOTAL or not l is Array or l.size() != 2 or int(l[0]) != Quiz.next(log) or int(l[1]) < 0 or int(l[1]) > 3: break
 		log.append([int(l[0]), int(l[1])])
-	held = d.get("held") if d.get("held") is Dictionary else {}; direct = straight; straight = false; var e := Recipe.clean(d.get("pet"))
-	if log.size() == Quiz.TOTAL: born = Quiz.pet(log)
-	else:
-		born = Recipe.kept(MyPet.path) if direct else {}      # its answers are gone, but the animal isn't
-		if born.is_empty(): direct = false; ask(); return
-	pet = e if not e.is_empty() else born.duplicate(true); stage.show_pet(pet)
-	if direct or _changed(): edit()
+	held = d.get("held") if d.get("held") is Dictionary else {}; direct = straight; straight = false
+	if direct:
+		born = Recipe.kept(MyPet.path); direct = not born.is_empty()
+	if direct: # the interview, a half-finished one too, is left alone
+		var t: Node = SaveFile.new(); t.path = TRIED; var had: Dictionary = t.read(); t.free(); log = []; held = {}
+		pet = Recipe.clean(had.get("pet")) if Recipe.clean(had.get("on")) == born else {}
+		if pet.is_empty(): pet = born.duplicate(true)
+		stage.show_pet(pet); edit(); return
+	if log.size() < Quiz.TOTAL: ask(); return
+	born = Quiz.pet(log); var e := Recipe.clean(d.get("pet")); pet = e if not e.is_empty() else born.duplicate(true); stage.show_pet(pet)
+	if _changed(): edit()
 	else: meet()
 
 
@@ -76,7 +81,9 @@ func _warn(ok: bool) -> void:
 func keep_draft() -> void:
 	if own and page != "": Recipe.store(Recipe.clean(pet), MyPet.path); return
 	if page == "done": return
-	var s: Node = SaveFile.new(); s.path = DRAFT; _warn(s.write({"log": log, "pet": pet if page in ["meet", "edit", "pick", "sure", "colors"] else {}, "held": held})); s.free()
+	var s: Node = SaveFile.new()
+	if direct: s.path = TRIED; _warn(s.write({"on": born, "pet": pet})); s.free(); return
+	s.path = DRAFT; _warn(s.write({"log": log, "pet": pet if page in ["meet", "edit", "pick", "sure", "colors"] else {}, "held": held})); s.free()
 
 
 func _notification(what: int) -> void:
@@ -182,7 +189,7 @@ func edit() -> void:
 	var many: bool = pet.names.size() > Recipe.FIGHT
 	if not Concept.on(): v.add_child(_text("Moves" + (", %d of %d" % [Recipe.fighters(pet).size() if pet.fight.is_empty() else pet.fight.size(), Recipe.FIGHT] if many else ""), 21, UI.ACCENT)); _moves(v)      # the boar fight has the same moves for everyone so far, so the concept test doesn't promise others
 	v.add_child(_text("Name", 21, UI.ACCENT)); v.add_child(_name_box())
-	if _changed(): var u := UI.button("PUT IT BACK HOW %s" % ("THE QUIZ MADE IT" if log.size() == Quiz.TOTAL else "IT WAS"), func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
+	if _changed(): var u := UI.button("PUT IT BACK HOW %s" % ("IT WAS" if direct else "THE QUIZ MADE IT"), func(): var nm: String = pet.name; pet = born.duplicate(true); pet.name = nm; _scroll = 0; stage.show_pet(pet); edit()); u.name = "Undo"; _wrap(u); v.add_child(u)
 	var ok := UI.button("THIS IS MY ANIMAL", sure); ok.name = "Lock"; _box.add_child(ok); keep_draft(); _to(y)
 
 
@@ -295,21 +302,17 @@ func _picker() -> void:
 
 
 func sure() -> void:
-	_mark(); _clear("sure"); var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", UI.GAP); _box.add_child(v); v.add_child(_text("Ready?" if Concept.on() else "You only get one.", 34, UI.ACCENT)); v.add_child(_text("Next it meets a boar. You can change it or make another one after the fight." if Concept.on() else "Its animals and its parts are set from here on. You can still change its color, its name, and which moves it fights with.", 20))
+	var old: Dictionary = Recipe.kept(MyPet.path) if Concept.on() and not direct else {}; var goes := "" if old.is_empty() else "There’s room for one, so %s goes when you keep this one. " % (old.name if old.name != "" else "the one you have")
+	_mark(); _clear("sure"); var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", UI.GAP); _box.add_child(v); v.add_child(_text("Ready?" if Concept.on() else "You only get one.", 34, UI.ACCENT)); v.add_child(_text(goes + "Next it meets a boar. You can change it or make another one after the fight." if Concept.on() else "Its animals and its parts are set from here on. You can still change its color, its name, and which moves it fights with.", 20))
 	var y := UI.button("KEEP %s" % (pet.name.to_upper() if pet.name != "" else "IT"), keep, 88); y.name = "Keep"; v.add_child(y); v.add_child(UI.button("LOOK AGAIN", edit))
 
 
 func keep() -> void:
-	var r := Recipe.clean(pet); var was := Recipe.kept(MyPet.path); var ok := not r.is_empty() and Recipe.store(r, MyPet.path)
-	if ok and Concept.on() and not load("res://scripts/brawl.gd").forget_fight(): # never the new animal in the old one's fight
-		ok = false
-		if not was.is_empty(): Recipe.store(was, MyPet.path)
-	if not ok: # a full phone: say so and lose nothing
+	var r := Recipe.clean(pet)
+	if r.is_empty() or not Recipe.store(r, MyPet.path): # one write, in one step: a full phone says so and loses nothing
 		_box.add_child(_text("Your phone couldn’t save it. Free some space, then try again.", 18, UI.key("warn"))); return
-	pet = r
-	if Concept.on(): keep_draft()                   # the concept test lets you go back and change it, name and all
-	_clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
-	if not Concept.on(): s.clear()
+	pet = r; _clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
+	if not direct: s.clear()                        # if that fails it's still its own interview, and the next one starts over it
 	s.free(); stage.walk = true; stage.shift = 0.46; var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); _box.add_child(v)
 	v.add_child(_text(r.name if r.name != "" else "No name yet", 40, UI.ACCENT)); v.add_child(_text(_first(Recipe.listed(r.names.map(_low))) + ". One animal.", 20))
 	if not Concept.on(): v.add_child(_text("First fight: %s." % Recipe.listed(Recipe.fighters(r).map(func(k: String) -> String: return Recipe.move(r, k).name)), 18, UI.DIM))
