@@ -3783,11 +3783,14 @@ class SlowPage extends RefCounted:
 
 	func answer(key: String) -> Variant:
 		var a: Array = asked.get(key, [0, null, 0])
+		if tired:
+			return -float(a[0])
 		return float(a[0]) if stored.at >= a[2] and (a[1] == null or a[1] == stored.text) else 0.0
 
 	func show(_name: String, _value: Variant) -> void:
 		pass
 
+	var tired := false                 # it gave up: the storage took longer than it waits
 	var notes := {}                    # the page's small storage
 	var full := false
 

@@ -1210,6 +1210,15 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	for i in 40:
 		g._process(TICK)
 	check.call(g.sim.mine and g.sim.wins == 1 and g.kept.state() == Kept.PENDING, "he's beaten, and it's still saving")
+	web.tired = true                                                     # a slow browser: it's asked for too long, but the small storage has the win (Vig, PR 23)
+	check.call(g.kept.state() == Kept.NO and g.save_words() == g.SAVE_WORDS[Kept.YES], "so nobody says it's lost: " + g.save_words())
+	var mine: Dictionary = web.notes.duplicate()
+	web.notes = {}
+	check.call(g.save_words() == g.SAVE_WORDS[Kept.NO], "but with nothing held it says so: " + g.save_words())
+	web.notes = {Kept.note(F.forest_path, 1): "0" + mine.values()[0]}
+	check.call(g.save_words() == g.SAVE_WORDS[Kept.NO], "nor does a broken copy count: " + g.save_words())
+	web.notes = mine
+	web.tired = false
 	var path: String = F.forest_path
 	g.free()
 	var f := FileAccess.open(path, FileAccess.WRITE)
