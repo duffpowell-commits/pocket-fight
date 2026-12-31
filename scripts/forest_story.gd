@@ -22,6 +22,10 @@ const SAYS := {
 	"rounds": ["Here we see the ruler of the Forest doing what every ruler"],        # he stops there
 	"ran": ["The specimen has remembered something it left at home."],
 	"home": ["No notes today."],
+	"ruled": ["The Forest has a new ruler. The old one went straight back to his treehouse. Nobody knows why."],
+	"ruled_watched": ["He pushes that ladder up every night. Somebody must have asked him to."],
+	"river": ["They say the river went quiet the first time it came down to drink."],
+	"moved": ["The otter moved over this morning. He has never moved over."],
 }
 const PACE := 26.0               # letters a second, as they're written
 const BREATH := 7.0              # and at least this long before he speaks again
@@ -49,7 +53,9 @@ func left(what: String) -> bool:
 func hear(kind: String, sim: Node) -> void:
 	match kind:
 		"over":
-			if sim.over == "won":
+			if sim.over == "won" and sim.boar == sim.moss:
+				_soon("ruled_watched" if sim.moss_watched else "ruled")
+			elif sim.over == "won":
 				_soon("won")
 			else:
 				owed = "lost"
@@ -60,6 +66,8 @@ func hear(kind: String, sim: Node) -> void:
 			_soon("lost_you")
 		"ruler_calm":
 			_soon("ran")
+		"mine":
+			hush = false
 		"watched":
 			hush = true
 			_wait.clear()
@@ -78,7 +86,7 @@ func step(sim: Node, dt: float) -> String:
 		w[1] -= dt
 		if w[1] <= 0.0:
 			_wait.erase(w)
-	if sim.fighting() or sim.over != "" or sim.moss_mood == "guard":
+	if sim.fighting() or sim.over != "" or sim.moss_mood in ["guard", "down"]:
 		return ""
 	if hush:
 		if not sim.Map.at_home(sim.pet.at):
@@ -96,7 +104,7 @@ func step(sim: Node, dt: float) -> String:
 		return _say(what)
 	if not _wait.is_empty():
 		return _say(_wait.pop_front()[0])
-	for what: String in ["wake", "near", "boar_seen", "hide", "stream", "bat", "night", "otter"]:
+	for what: String in ["wake", "river", "moved", "near", "boar_seen", "hide", "stream", "bat", "night", "otter"]:
 		if left(what) and _now(what, sim):
 			return _say(what)
 	return ""
@@ -118,9 +126,13 @@ func _now(what: String, sim: Node) -> bool:
 		"night":
 			return sim.night()
 		"near":
-			return at.distance_to(sim.Map.TREE) < 16.0
+			return not sim.mine and at.distance_to(sim.Map.TREE) < 16.0
 		"boar_seen":
 			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.boar.at) < 11.0
+		"river":
+			return sim.mine and sim.Map.wet(at)
+		"moved":
+			return sim.mine and sim.hour < 12.0 and near.get("otter", INF) < 4.0
 		"rounds":
 			return sim.watching() and sim.moss_soon()
 	return false

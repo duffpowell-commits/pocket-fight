@@ -35,9 +35,9 @@ func think(sim: Node, dt: float) -> void:
 		_seen = tell
 		_will_dodge = rng.randf() < (0.97 if skill == "good" else 0.5)
 		_react = rng.randf_range(0.10, 0.2)
-	if tell != "" and _will_dodge and boar.left < 0.02 + _react and d < {"charge": 9.0, "fling": 5.2}.get(tell, 2.6):
+	if tell != "" and _will_dodge and boar.left < 0.02 + _react and d < {"charge": 9.0, "fling": 5.2, "bellow": 6.0, "slam": 3.6, "gore": 3.6}.get(tell, 2.6):
 		var side := Vector2(-to.y, to.x)
-		sim.stick = side if tell in ["charge", "fling"] else (side * 0.8 - to * 0.6).normalized()
+		sim.stick = side if tell in ["charge", "fling", "bellow"] else (side * 0.8 - to * 0.6).normalized()
 		sim.press("dodge")
 		return
 	if not pet.idle():
@@ -47,7 +47,7 @@ func think(sim: Node, dt: float) -> void:
 	if open:
 		for m: String in ["strike", "pounce", "dive"]:
 			var far: float = {"dive": 3.6, "pounce": 3.4, "strike": 2.9}[m]
-			if sim.pet.f.ready(m) and d < far and (skill == "ok" or not sim.boar.f.broken({"dive": "snout", "pounce": "legs", "strike": "tusks"}[m]) or d < 2.0):
+			if sim.pet.f.ready(m) and d < far and (skill == "ok" or not sim.boar.f.broken(sim.Rules.GOES_FOR[boar.who][m]) or d < 2.0):
 				sim.press(m)
 				return
 		if d < 2.3:
@@ -69,7 +69,7 @@ static func play(sim: Node, how: String, seed_: int = 1, most: float = 240.0) ->
 			if e.kind == "hit":
 				var k: String = "%s>%s" % [e.move, e.part if e.part != "" else "body"]
 				out.hits[k] = out.hits.get(k, 0) + 1
-			if e.kind == "tell" and e.who == "boar":
+			if e.kind == "tell" and e.who != "pet":
 				out.swings[e.move] = out.swings.get(e.move, 0) + 1
 			out.order.append(e.kind)
 		sim.events.clear()

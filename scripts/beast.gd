@@ -33,6 +33,13 @@ const MOVES := {
 	"doze": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.35, 0.15), "head": Vector3(-0.15, 0, 0.1), "flat": 0.8, "tail": -0.8, "front": Vector3(0, 0.02, -0.14), "hind": Vector3(0, 0.02, 0.10)}},
 	"creep": {"live": {"body": Vector3(0, -0.15, 0), "neck": Vector3(-0.35, 0, 0), "head": Vector3(0.25, 0, 0), "flat": 0.9, "tail": -0.3}},
 	"alert": {"live": {"body": Vector3(0, 0.02, 0.05), "neck": Vector3(0.30, 0, 0), "head": Vector3(0.05, 0, 0), "flat": -0.2}},
+	"gore": {"tell": {"body": Vector3(0, -0.08, 0.16), "pitch": -0.16, "yaw": 0.16, "neck": Vector3(-1.05, 0.75, 0.35), "head": Vector3(-0.35, 0, 0.25)},
+		"live": {"body": Vector3(0, 0.05, -0.20), "pitch": 0.26, "yaw": -0.12, "neck": Vector3(0.85, -0.70, -0.45), "head": Vector3(0.35, 0, -0.2), "stretch": 0.12}},
+	"slam": {"tell": {"body": Vector3(0, 0.04, 0.12), "pitch": 0.85, "arch": 0.05, "neck": Vector3(-0.35, 0, 0), "front": Vector3(0, 0.62, -0.06), "splay": Vector3(0.04, 0, 0)},
+		"live": {"body": Vector3(0, -0.12, -0.10), "pitch": -0.16, "arch": -0.05, "neck": Vector3(-0.25, 0, 0), "head": Vector3(0.2, 0, 0), "front": Vector3(0, 0.0, -0.12), "splay": Vector3(0.10, 0, 0)}},
+	"bellow": {"tell": {"body": Vector3(0, -0.10, 0.18), "pitch": 0.20, "neck": Vector3(0.75, 0, 0), "head": Vector3(-0.55, 0, 0), "splay": Vector3(0.06, 0, 0)},
+		"live": {"body": Vector3(0, -0.06, -0.16), "pitch": -0.06, "neck": Vector3(-0.20, 0, 0), "head": Vector3(0.25, 0, 0), "stretch": 0.30, "splay": Vector3(0.09, 0, 0), "flat": 1.0}},
+	"yield": {"live": {"body": Vector3(0, -0.36, 0), "pitch": -0.02, "neck": Vector3(-0.75, 0.30, 0.12), "head": Vector3(-0.20, 0, 0.10), "flat": 0.9, "tail": -0.8, "front": Vector3(0, 0.0, -0.22), "hind": Vector3(0, 0.02, 0.12), "splay": Vector3(0.08, 0, 0)}},
 	# Old Moss: sat down like a bear, lying down, up on his hind legs at the ladder, and the roar.
 	"sit": {"live": {"body": Vector3(0, -0.20, 0.10), "pitch": 0.55, "arch": 0.06, "neck": Vector3(-0.55, 0, 0), "head": Vector3(-0.15, 0, 0), "front": Vector3(0, 0, 0.10), "hind": Vector3(0, 0.02, -0.16), "splay": Vector3(0.06, 0, 0), "tail": -0.4}},
 	"rest": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.25, 0.10), "head": Vector3(-0.10, 0, 0.08), "flat": 0.7, "tail": -0.6, "front": Vector3(0, 0.02, -0.16), "hind": Vector3(0, 0.02, 0.10)}},
@@ -60,8 +67,15 @@ const BOAR_BALLS := {
 	"": [["head", Vector3(0, 0.06, -0.02), 0.19], ["chest", Vector3(0, 0.02, 0.02), 0.30], ["mid", Vector3(0, 0.02, 0), 0.28], ["hips", Vector3(0, 0, 0.02), 0.25],
 		["HL1", Vector3(0, -0.02, 0.06), 0.15], ["HR1", Vector3(0, -0.02, 0.06), 0.15], ["HL2", Vector3(0, -0.08, 0), 0.12], ["HR2", Vector3(0, -0.08, 0), 0.12]],
 }
+const MOSS_BALLS := {
+	"antlers": [["head", Vector3(0.24, 0.42, -0.06), 0.17], ["head", Vector3(-0.24, 0.42, -0.06), 0.17], ["head", Vector3(0.44, 0.66, -0.10), 0.18], ["head", Vector3(-0.44, 0.66, -0.10), 0.18]],
+	"throat": [["head", Vector3(0, -0.20, -0.16), 0.14], ["neck1", Vector3(0, -0.20, -0.04), 0.15]],
+	"legs": [["FL1", Vector3(0, -0.04, -0.02), 0.12], ["FR1", Vector3(0, -0.04, -0.02), 0.12], ["FL3", Vector3(0, 0.03, -0.04), 0.11], ["FR3", Vector3(0, 0.03, -0.04), 0.11]],
+	"": [["head", Vector3(0, 0.04, -0.22), 0.19], ["chest", Vector3(0, 0.02, 0.04), 0.29], ["mid", Vector3(0, 0.02, 0), 0.30], ["hips", Vector3(0, 0, 0.04), 0.28],
+		["HL1", Vector3(0, -0.02, 0.04), 0.15], ["HR1", Vector3(0, -0.02, 0.04), 0.15]],
+}
 ## Parts that come clean off when they break: nothing left to see, and nothing left to hit.
-const COMES_OFF := ["tusks"]
+const COMES_OFF := ["tusks", "antlers"]
 ## What does the hitting: move -> balls.
 const WEAPONS := {
 	"bite": [["head", Vector3(0, -0.02, -0.18), 0.17]],
@@ -70,6 +84,7 @@ const WEAPONS := {
 	"dive": [["FL3", Vector3(0, 0, 0), 0.20], ["FR3", Vector3(0, 0, 0), 0.20]],
 	"shove": [["head", Vector3(0, 0, -0.10), 0.26], ["chest", Vector3(0, 0, -0.15), 0.30]],
 	"hook": [["head", Vector3(0, 0, -0.12), 0.24], ["chest", Vector3(0, -0.05, -0.25), 0.26], ["head", Vector3(0.12, -0.16, -0.44), 0.20], ["head", Vector3(-0.12, -0.16, -0.44), 0.20]],
+	"gore": [["head", Vector3(0, 0.05, -0.25), 0.26], ["head", Vector3(0.26, 0.40, -0.10), 0.24], ["head", Vector3(-0.26, 0.40, -0.10), 0.24], ["chest", Vector3(0, -0.10, -0.25), 0.26]],
 	"charge": [["head", Vector3(0, -0.12, -0.30), 0.28], ["chest", Vector3(0, -0.10, -0.15), 0.32],
 		["head", Vector3(0.12, -0.18, -0.46), 0.20], ["head", Vector3(-0.12, -0.18, -0.46), 0.20]],       # the tusks it lowers: they get there first
 }
@@ -166,7 +181,7 @@ var left_up := 0.0
 func jolt(way: Vector3, power: float, part: String, down: bool = false) -> void:
 	var d := (global_basis.orthonormalized().inverse() * way).limit_length(1.0)
 	var p := power * (1.5 if kind == "pet" else 2.7)      # a boar is hit by something a third of its weight: show it anyway
-	var front := part in ["tusks", "snout", "neck", "claws"]
+	var front := part in ["tusks", "snout", "neck", "claws", "antlers", "throat"]
 	_jolt_v["body"] += Vector3(d.x * 1.5, -0.5, d.z * 1.7) * p
 	_jolt_v["turn"] += Vector3(d.z * 3.2, d.x * (-3.4 if front else 2.6), d.x * -7.5) * p
 	_jolt_v["neck"] += Vector3(d.z * 9.0, d.x * -13.0, d.x * -6.0) * p * (1.5 if front else 0.7)
@@ -238,7 +253,7 @@ func ch3(k: String) -> Vector3:
 func _blend(dt: float) -> void:
 	var want: Dictionary = {}
 	if move != "" and phase != "rest" and MOVES.has(move):
-		want = MOVES[move].get(phase, {})
+		want = MOVES["yield" if move == "down" and kind == "moss" else move].get(phase, {})      # he lies down, he doesn't fall over
 	elif move == "" and mood != "":
 		want = MOVES[mood]["live"]
 	var k := 1.0 - exp(-(SNAP[phase if want.size() > 0 else "rest"] if move != "" else (4.0 if mood != "" else SNAP["rest"])) * dt)
@@ -258,7 +273,7 @@ func _blend(dt: float) -> void:
 		elif c in ["yaw", "roll", "bend"]:
 			to = to * side
 		pose[c] = lerp(from, to, k)
-	if phase == "tell" and move in ["charge", "hook", "strike", "dive"]:       # a coiled body trembles
+	if phase == "tell" and move in ["charge", "hook", "strike", "dive", "gore", "bellow"]:       # a coiled body trembles
 		pose["yaw"] = pose.get("yaw", 0.0) + sin(_t * 47.0) * 0.012
 	if shown_broken.has("neck") and move == "":                                 # a hurt neck hangs
 		pose["neck"] = (pose.get("neck", Vector3.ZERO) as Vector3).lerp(Vector3(-0.55, 0.15, 0.2), k)
@@ -286,7 +301,7 @@ func ball(b: Array) -> Vector3:
 
 
 func parts() -> Dictionary:
-	return {"pet": PET_BALLS, "boar": BOAR_BALLS}.get(kind, {})      # nobody hits Old Moss yet
+	return {"pet": PET_BALLS, "boar": BOAR_BALLS, "moss": MOSS_BALLS}[kind]
 
 
 func part_at(part: String) -> Vector3:
@@ -336,7 +351,7 @@ func show_break(part: String) -> void:
 	shown_broken[part] = true
 	_wound(part)
 	if part == "legs":
-		limp = {"FR": 1.0} if kind == "boar" else {"HR": 1.0}
+		limp = {"HR": 1.0} if kind == "pet" else {"FR": 1.0}
 	if part == "claws":
 		limp["FL"] = 0.7
 	_take_off(part)
@@ -363,7 +378,7 @@ func shows(part: String) -> bool:
 
 
 func _wound(part: String) -> void:
-	raw = raw + {"legs": Vector3(1, 0, 0), "neck": Vector3(0, 1, 0), "claws": Vector3(0, 0, 1), "snout": Vector3(0, 0, 1)}.get(part, Vector3.ZERO)
+	raw = raw + {"legs": Vector3(1, 0, 0), "neck": Vector3(0, 1, 0), "claws": Vector3(0, 0, 1), "snout": Vector3(0, 0, 1), "throat": Vector3(0, 1, 0)}.get(part, Vector3.ZERO)
 	raw = raw.clamp(Vector3.ZERO, Vector3.ONE)
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
@@ -386,7 +401,7 @@ func _prepare(m: ArrayMesh) -> ArrayMesh:
 			var near := {}
 			for p: String in ["legs", "neck", "claws", "snout"]:
 				near[p] = []
-				for b: Array in parts().get(p, []):
+				for b: Array in parts().get("throat" if p == "neck" and kind == "moss" else p, []):
 					near[p].append((_rest[b[0]] as Vector3) + (b[1] as Vector3))
 			for k in v.size():
 				var w := {}

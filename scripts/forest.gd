@@ -387,7 +387,7 @@ func _draw_bars() -> void:
 		_word(_bars, "HIDDEN", Vector2(w * 0.5, 104), 22, UI.key("good"), 200)
 	# How sure the boar is, over its head: an eye that fills up.
 	if sim.notice > 0.02 and sim.boar_mood != "gone":
-		var at: Vector3 = sim.boar.at + Vector3(0, 1.75 * sim.t.boar_size, 0)
+		var at: Vector3 = sim.hog.at + Vector3(0, 1.75 * sim.t.boar_size, 0)
 		if not cam.is_position_behind(at):
 			var c := _bars.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(at)
 			c = Vector2(clampf(c.x, 60.0, w - 60.0), clampf(c.y, 96.0, _bars.size.y - 60.0))
@@ -458,6 +458,14 @@ func _react(e: Dictionary) -> void:
 			get_node("/root/Feel").buzz(160)
 			add_trauma(1.0)
 			_dust(e.at, 18, 1.6)
+		"moss_fight":
+			if e.surprised:
+				_say("OLD MOSS", "He never saw you.", 2.0)
+				_banner.add_theme_color_override("font_color", UI.key("good"))
+				_sfx("beast_roar", 0.50, 2.0)
+			get_node("/root/Audio").set_intensity(1.0)
+		"mine":
+			checkpoint()
 		"ruler_calm":
 			get_node("/root/Audio").set_intensity(0.0)
 
@@ -491,6 +499,8 @@ func _dress() -> void:
 		person.set_detail(sim.pet.b.detail)
 	if life != null:
 		life.set_detail(sim.pet.b.detail)
+	if sim.hog.b.detail != sim.pet.b.detail:
+		sim.hog.b.set_detail(sim.pet.b.detail)
 	if sim.moss.b.detail != sim.pet.b.detail:
 		sim.moss.b.set_detail(sim.pet.b.detail)
 
@@ -501,10 +511,12 @@ func _card(won: bool, _n: Array) -> void:
 	pad.let_go()
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 660)
-	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	var him: bool = sim.boar == sim.moss
+	var title := ("THE FOREST IS YOURS" if won else "OLD MOSS WINS") if him else ("THE BOAR IS DOWN" if won else "THE BOAR WINS")
+	_sheet.add_child(UI.label(title, 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("Another boar moves in at dawn." if won else "Your person carries it home.", 20, UI.DIM))
+	_sheet.add_child(UI.label(("Old Moss won't stand in your way again." if him else "Another boar moves in at dawn.") if won else "Your person carries it home.", 20, UI.DIM))
 	_add_save_line()
 	if won:
 		get_node("/root/Audio").sfx("level")

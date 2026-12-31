@@ -13,7 +13,6 @@ const STICK_HOME := Vector2(140, 140)        # in from the outer edge, up from t
 ## move -> [in from the outer edge, up from the bottom, radius]. BITE is the one you tap most.
 const SPOTS := {"bite": [86.0, 88.0, 62.0], "dodge": [206.0, 66.0, 46.0], "strike": [226.0, 172.0, 46.0],
 	"pounce": [160.0, 262.0, 46.0], "dive": [58.0, 226.0, 46.0]}
-const HITS := {"pounce": "hits legs", "strike": "hits tusks", "dive": "hits snout"}
 const WHOLE := 0.999               # this much of a wait is all of it
 const SLOP := 9.0                 # a thumb may miss the circle by this much
 
@@ -161,9 +160,10 @@ func _button(m: String) -> void:
 		_word(words, p + Vector2(0, 0), 17, ink, r * 1.9)
 		_word("%s hurt" % Rules.WORDS[part].to_lower(), p + Vector2(0, 18), 14, UI.key("bad").lightened(0.35), r * 1.9)
 		return
-	_word(words, p + Vector2(0, 2 if HITS.has(m) else 8), 27 if m == "bite" else 21, ink, r * 1.9)
-	if HITS.has(m):
-		_word(HITS[m], p + Vector2(0, 20), 16, Color(ink, ink.a * 0.8), r * 1.9)
+	var part_of: String = Rules.GOES_FOR[sim.boar.who if sim != null else "boar"].get(m, "")
+	_word(words, p + Vector2(0, 2 if part_of != "" else 8), 27 if m == "bite" else 21, ink, r * 1.9)
+	if part_of != "":
+		_word("hits " + part_of, p + Vector2(0, 20), 16, Color(ink, ink.a * 0.8), r * 1.9)
 
 
 ## The part of a button still to wait for. A sliver too thin to see has no shape the engine can draw, so there's none.
