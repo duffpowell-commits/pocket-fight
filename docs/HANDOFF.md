@@ -41,7 +41,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - His moves: TOSS (antlers), SLAM (front legs), BELLOW (throat), and a SHOVE nothing stops. POUNCE goes for his legs, STRIKE for the throat, DIVE for the antlers.
   Slower than the boar and hits harder. He stays within `moss_leash` of his tree; leave it for `moss_lose_secs` and he lets you go, whole again. His wounds aren't saved.
 - Beaten (`mine`): he lies down, his antlers come off for good, and after the card he gets up and goes on with his rounds, slower. The narrator says one of two things.
-  Flowers come up, fireflies after dark, the antlers lie by the fire at home, the boar gets out of your way (`gives_way`) unless you start something, and the otter lets
+  Flowers come up, fireflies after dark, the antlers hang over the tent's door, the boar gets out of your way (`gives_way`) unless you start something, and the otter lets
   you near. All in `yours()` in `forest_place.gd`, `forest_life.gd` and `_think()`.
 - The camera stands further back and lower for him (`_big` in `brawl.gd`). Films: `tools/moss_film.gd` (`--moves=1`, `--end=1`). Bot, 8 fights each: see DECISIONS.
 
