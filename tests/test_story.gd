@@ -612,8 +612,11 @@ static func ladder_whatever_happens(check: Callable, on: Node) -> void:
 		var s: Node = g.sim
 		s._moss_calm(0.34)
 		s.pet.at = Map.HOME
-		while s.ladder > part / 7.0 + 0.001:
+		for i in int(30.0 / TICK):
+			if s.ladder <= part / 7.0 + 0.001:
+				break
 			g._process(TICK)
+		check.call(absf(s.ladder - part / 7.0) < 0.01, "it comes down to %d rungs up (%.2f)" % [part, s.ladder])
 		s.moss_mood = "guard"
 		s.moss.at = s.moss_spot(TAU - 0.3, s.t.moss_round)
 		s._moss_left = 0.0
@@ -626,6 +629,7 @@ static func ladder_whatever_happens(check: Callable, on: Node) -> void:
 				break
 		check.call(moods.slice(-2) == ["push", "sit"] and s.ladder == 1.0 and s.moss.b.hold.is_empty(), "seen with %d rungs up: %s, and it's up (%.2f)" % [part, moods, s.ladder])
 		done(g)
+	# He walks 0.8 m/s or more in these: slower than that a round takes minutes, and so does the ladder, on purpose.
 	var rng := RandomNumberGenerator.new()
 	var sits := 0
 	for go in 3:
