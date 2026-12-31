@@ -36,6 +36,7 @@ var _dark: ColorRect
 var _asleep_ms := 0                # since when the screen has been dark, 0 = awake
 var _hour_drawn := -1.0
 var _last_step := 0
+var _text := ""                    # the save as it was last written
 
 
 func _place(low: bool) -> void:
@@ -115,6 +116,7 @@ func checkpoint() -> bool:
 	var ok := s.write({"forest": sim.to_dict()})
 	if ok:
 		Kept.hold(forest_path, s.last_text, Store.VERSION)
+		_text = s.last_text
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
 	_note(ok)
@@ -155,7 +157,10 @@ func _forget() -> bool:
 func save_words() -> String:
 	if save_failed and sim.over != "":
 		return RESULT_WAITS if _tries < RESULT_TRIES else RESULT_STUCK
-	return CANT_SAVE if save_failed else SAVE_WORDS[kept.state()]
+	var at := kept.state()
+	if at == Kept.NO and _text != "" and Kept.held(forest_path, Store.VERSION) == _text:
+		at = Kept.YES                    # the browser took too long over the file, but the small storage has all of it, so you do come back to this
+	return CANT_SAVE if save_failed else SAVE_WORDS[at]
 
 
 ## Is there a Forest to come back to? (The title asks.)
