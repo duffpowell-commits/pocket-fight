@@ -206,7 +206,7 @@ func _process(dt: float) -> void:
 	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
 	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
-	life.set_ladder(sim.ladder, sim.lifting, sim.t.moss_size)
+	life.set_ladder(sim.ladder, sim.lifting, sim.moss_size())
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
 	var chest := Vector3(0, 0.7 + p.air, 0)
@@ -355,7 +355,7 @@ func _his_name() -> void:
 
 ## The first time he sees you: from low down on your side, looking up at all of him. Not through the tall grass, and not from behind a trunk.
 func _his_picture(k: float) -> void:
-	var to: Vector3 = sim.moss.at + Vector3(0, 1.25 * sim.t.moss_size, 0)
+	var to: Vector3 = sim.moss.at + Vector3(0, 1.25 * sim.moss_size(), 0)
 	var way: Vector3 = (sim.pet.at - sim.moss.at) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
 	var far := 6.4 if not upright() else 8.6
