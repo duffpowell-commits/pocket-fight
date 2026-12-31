@@ -689,6 +689,108 @@ func test_player_maker_turns_with_the_phone() -> void:
 	s.values = was
 
 
+## Vig, build 70: people in the row got in each other's way when one was picked. Stepping back plays the walk backwards, and the easing out of a
+## stance ran away with it: legs went 80 cm to the side. Whoever is picked, nobody reaches past their own place.
+func test_nobody_in_the_row_reaches_the_next() -> void:
+	var s := root.get_node("Settings")
+	var was: Dictionary = s.values.duplicate(true)
+	s.values["player"] = {}
+	s.values["person"] = "ponytail"
+	for see: Vector2i in [Vector2i(960, 2078), Vector2i(1168, 540)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var w: Node = load("res://scenes/who.tscn").instantiate()
+		v.add_child(w)
+		w.set_process(false)
+		w.cam.make_current()
+		var reach := 0.0
+		var gap := INF
+		for who: int in [0, 1, 2, 3, 1, 0]:
+			w.pick(who)
+			for k in 80:
+				w._process(1.0 / 60.0)
+				var before := -INF                       # how far right the one before them comes, on the screen
+				for p: Node3D in w.people:
+					var lo := INF
+					var hi := -INF
+					for b in p.skeleton.get_bone_count():
+						var at: Vector3 = p.skeleton.global_transform * p.skeleton.get_bone_global_pose(b).origin
+						reach = maxf(reach, absf(at.x - p.position.x))
+						lo = minf(lo, w.cam.unproject_position(at - Vector3(0.08, 0, 0)).x)
+						hi = maxf(hi, w.cam.unproject_position(at + Vector3(0.08, 0, 0)).x)
+					gap = minf(gap, lo - before)
+					before = hi
+		check(reach < 0.32 and gap > 0.0, "%s: arms and legs go %.0f cm to the side at most, and there's %.0f between two people" % [see, reach * 100.0, gap])
+		v.free()
+	s.values = was
+
+
+## Vig, build 70: on an upright screen the player stood half off the right edge in the Forest, for as long as they rested there. Walking and
+## resting, the picture is of the two of you.
+func test_you_stay_in_the_picture_beside_your_pet() -> void:
+	const Recipe = MyPet.Recipe
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	var had: String = MyPet.path
+	MyPet.path = "user://test_beside.json"
+	var r := Recipe.fresh(["fox", "owl"], "fox", "fox")
+	Recipe.store(r, MyPet.path)
+	MyPet.adopt(MyPet.recipe(), MyPet.MadePet.data(MyPet.Maker.build(r, 2.6)))
+	for see: Vector2i in [Vector2i(960, 2078), Vector2i(1168, 540)]:
+		var v := SubViewport.new()
+		v.size = see
+		root.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		g.cam.make_current()
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		var way := Vector2.ZERO
+		var n := 0
+		var cut := 0
+		var resting := 0
+		var still := 0
+		var pet := 0
+		for i in 1500:
+			if i % 60 == 0 and dice.randf() < 0.8:
+				way = Vector2.from_angle(dice.randf() * TAU)
+			if i % 300 > 180:                        # and a rest, wherever that is
+				way = Vector2.ZERO
+			still = still + 1 if way == Vector2.ZERO else 0
+			g.sim.boar.at = Vector3(0, 0, -60)
+			g.pad.vec = way
+			g._process(1.0 / 60.0)
+			if i < 60:                               # it's still coming round
+				continue
+			n += 1
+			var k: Skeleton3D = g.person.skeleton
+			var off := false
+			for b in k.get_bone_count():
+				off = off or not _on_screen(g.cam, k.global_transform * k.get_bone_global_pose(b).origin, 0.08, see)
+			cut += int(off)
+			resting += int(off and still > 60)
+			for at: Vector3 in g._bones():
+				if not _on_screen(g.cam, at, 0.08, see):
+					pet += 1
+					break
+		check(resting == 0 and cut < n / 25 and pet == 0, "%s: you're cut off in %d of %d frames, %d of them resting, and your pet in %d" % [see, cut, n, resting, pet])
+		v.free()
+	MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = had
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+func _on_screen(cam: Camera3D, at: Vector3, wide: float, see: Vector2) -> bool:
+	for o: Vector3 in [cam.global_basis.x, -cam.global_basis.x, cam.global_basis.y, -cam.global_basis.y]:
+		if cam.is_position_behind(at + o * wide) or not Rect2(Vector2.ZERO, see).has_point(cam.unproject_position(at + o * wide)):
+			return false
+	return true
+
+
 ## The maker's screen: nothing off the side, everything big enough for a thumb, changes show at once, and backing out loses nothing.
 func test_player_maker_screen() -> void:
 	const W = preload("res://scripts/people/wardrobe.gd")

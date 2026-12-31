@@ -49,7 +49,7 @@ var seed_ := 0
 var _yaw := 0.7
 var _focus := Vector3.ZERO
 var _dist := 6.0
-var _give := 0.0                 # how much further back it stands to keep the boar in
+var _give := {"boar": 0.0, "person": 0.0}      # how much further back it stands to keep them in
 var _tick := 0.0
 var _body := PackedVector3Array()      # the pet, bone by bone, this frame
 var _trauma := 0.0
@@ -227,7 +227,7 @@ func _begin(from: Dictionary = {}) -> void:
 ## Nothing of the last fight's throws and blows is left in the camera or the air.
 func _clean() -> void:
 	_mo = 0.0
-	_give = 0.0
+	_give = {"boar": 0.0, "person": 0.0}
 	_punch = 0.0
 	_up = 0.0
 	_shoved = Vector3.ZERO
@@ -582,7 +582,7 @@ func _camera(k: float, dt: float) -> void:
 	var more := 0.0
 	if k < 1.0:              # a cut goes straight to the place it settles in, and the body still stands as the last fight left it
 		_body = _bones()
-		var hold := _hold(_focus + jig, _yaw, cam_high, cam.fov, _dist)      # shaken and shoved as it is
+		var hold := _hold(_focus + jig, _yaw, cam_high, cam.fov, _dist, 1.0, "boar")      # shaken and shoved as it is
 		_focus += hold[1]
 		_dist = hold[0]
 		more = hold[2]
@@ -627,7 +627,8 @@ func _bones() -> PackedVector3Array:
 ## walking are framed as they were. Gives how far back your pet needs it,
 ## how far to slide what it looks at, and how much further back for the boar.
 const FLESH := 0.14                    # how much animal there is round a bone
-func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe := 1.0) -> Array:
+func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe: float, who: String) -> Array:
+	var boar := _others(who)
 	var see := get_viewport().get_visible_rect().size
 	var tilt := upright()
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
@@ -638,9 +639,6 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 	# which way, how much is seen, how much of each half your pet may use (the first is toward -), how much the boar may, how far off the middle is
 	var sides := [[right, tall * see.x / maxf(see.y, 1.0), thumbs if pad.left else 0.95, 0.95 if pad.left else thumbs, 0.95, 0.95, 0.0],
 		[out.cross(right), tall, 0.45 if tilt else 0.95, top, 0.90, top, cam.v_offset]]
-	var boar := PackedVector3Array()
-	for way: float in [1.1, -1.1]:
-		boar.append(sim.boar.at + sim.boar.fwd() * way * sim.t.boar_size + Vector3(0, 0.6, 0))
 	var need := dist
 	var both := dist
 	var ends := []
@@ -652,9 +650,9 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 		both = maxf(both, maxf(maxf(pet[0] + it[1], it[0] + pet[1]) / (s[1] * minf(s[3] + s[4], s[5] + s[2])), (it[0] + it[1]) / (s[1] * (s[4] + s[5]))))
 	need = minf(need, dist + 3.0)
 	var more := (minf(both, maxf(need, 13.0 if tilt else dist + 1.2)) - need)      # further back than that and a boar is a dot
-	_give = lerpf(_give, more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
+	_give[who] = lerpf(_give[who], more, 1.0 - exp(-14.0 * _tick))        # a charge past your pet doesn't jerk the camera
 	var keep := need                 # what to carry to the next frame: the boar's share isn't in it, or it would pile up
-	need += _give * foe
+	need += _give[who] * foe
 	var slide := Vector3.ZERO
 	for n in 2:
 		var s: Array = sides[n]
@@ -667,6 +665,13 @@ func _hold(focus: Vector3, yaw: float, high: float, fov: float, dist: float, foe
 		var best := clampf(0.0, minf(a, b), maxf(a, b)) * foe      # what your pet leaves over goes to the boar
 		slide += (s[0] as Vector3) * (clampf(best, from, to) if from <= to else (from + to) * 0.5)
 	return [keep, slide, need - keep]
+
+
+func _others(_who: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for way: float in [1.1, -1.1]:
+		out.append(sim.boar.at + sim.boar.fwd() * way * sim.t.boar_size + Vector3(0, 0.6, 0))
+	return out
 
 
 ## How far these reach toward the + and the - edge, seen from no distance at all. Standing `far` back takes far * seen * free off each.

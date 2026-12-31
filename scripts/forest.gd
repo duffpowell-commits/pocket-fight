@@ -19,6 +19,7 @@ var _tries := 0                  # tries since this result first failed to save
 var _in_tally := -1              # how many of the Forest's fights the tally has, as far as we know
 var place: Place
 var person: Person
+var _side := 1.0                         # which side of the pet they walk on
 var life: Life
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
@@ -170,7 +171,11 @@ func _process(dt: float) -> void:
 		var spot: Vector3 = (p.at + sim.boar.at) * 0.5 + (off.normalized() if off.length() > 0.1 else Vector3.RIGHT) * 5.2
 		person.follow(spot, sim.boar.at, 0.4, 4.2, dt)
 	else:
-		person.follow(p.at - p.fwd() * 0.4 + Vector3(cos(p.face), 0, -sin(p.face)) * 1.1, p.at + p.fwd() * 4.0, 0.7, 6.4, dt)
+		var side := Vector3(cos(p.face), 0, -sin(p.face))
+		var far: float = side.dot(cam.global_position - p.at) / maxf(cam.global_position.distance_to(p.at), 0.1)      # is that side of the pet the near one?
+		if far * _side > 0.35:                          # the other one then: between your pet and the picture is where nobody sees them
+			_side = -_side
+		person.follow(p.at - p.fwd() * 0.4 + side * 1.1 * _side + p.vel * 0.6, p.at + p.fwd() * 4.0, 0.3, 6.4, dt)
 	person.position = Map.push_out(person.position, 0.25)
 	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour)
 	var chest := Vector3(0, 0.7 + p.air, 0)
@@ -211,7 +216,7 @@ func _camera(k: float, dt: float) -> void:
 	var stay := 1.0 if upright() or _behind > 1.4 else m           # a small picture or a long pet: no room to come in
 	var free := _free(_focus, out, _dist, stay)
 	_room = lerpf(_room, free, 1.0 - exp(-(14.0 if free < _room else 3.0) * dt)) if dt < 1.0 else free
-	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, m) if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
+	var hold := _hold(_focus + _shoved, _yaw, high, cam.fov, _room, absf(m * 2.0 - 1.0), "person" if m < 0.5 else "boar") if k < 1.0 else [0.0, Vector3.ZERO, 0.0]      # mid-leap too, and with a trunk behind the camera
 	_focus += hold[1]
 	if hold[0] > _room:
 		_dist = maxf(_dist, hold[0])
@@ -220,6 +225,14 @@ func _camera(k: float, dt: float) -> void:
 	cam.global_position.y = maxf(cam.global_position.y, 0.35)
 	if m < 0.999:
 		cam.look_at(_focus, Vector3.UP)
+
+
+## Your person from the hips to the head: walking, the picture is of the two of you.
+func _others(who: String) -> PackedVector3Array:
+	if who == "boar":
+		return super(who)
+	var tall: float = person.skeleton.scale.y * 1.6
+	return PackedVector3Array([person.position + Vector3(0, 0.5, 0), person.position + Vector3(0, tall, 0)])
 
 
 ## Walking, a trunk behind the camera brings it in. In a fight it stays where both animals fit: what's in the way there breaks up into dots, and

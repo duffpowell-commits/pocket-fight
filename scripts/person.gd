@@ -235,6 +235,7 @@ func pose(dt: float) -> void:
 	_tilt = 0.0
 	var run := clampf((speed - 2.0) / 2.5, 0.0, 1.0)
 	_phase = fposmod(_phase + speed * dt / lerpf(1.35, 2.5, run), 1.0)
+	dt = absf(dt)                    # stepping back plays the walk backwards; everything that eases still goes forward
 	var k := clampf(speed / 1.2, 0.0, 1.0)
 	var w := _phase * TAU
 	var breath := sin(_t * 1.7)
