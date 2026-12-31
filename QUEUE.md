@@ -3,6 +3,7 @@ Work only on NOW. New asks go under IDEAS with a date until Duff swaps them into
 This repo is a **one-week side test** (verdict Nov 30, 2026). Lethemoor is the active game.
 
 ## NOW
+- **The Forest's story (Duff, Dec 31, 2026: "time to add the story").** First piece: the narrator and Old Moss's rounds. Then his fight. docs/HANDOFF.md.
 - **The boar fight test (Duff, on his phone).** docs/BOAR_FIGHT.md. Passes if he starts five more fights without being asked and
   can say which part broke and what that changed. The Forest waits for it.
 - **One blended pet on Duff's phone (Duff, Dec 22, 2026: "Yes, go ahead").** Cat + snake + zebra as one animal, based

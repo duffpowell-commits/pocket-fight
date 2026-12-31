@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-31: the story starts, in the Forest
+- **Duff:** "Ok, sounds like its time to add the story to wildmade". The story itself was locked on Dec 22 (scope doc, sections 3, 5 and 6).
+- **He writes, he doesn't talk.** Captions on paper, whatever the Subtitles setting says, because there's no voice. A recorded one would be Duff's decision.
+- **Every line once.** Almost no words, so nothing repeats: a second boar gets a second line and a third gets none.
+- **Watching costs you nothing and nobody suggests it.** The tall grass by the treehouse was already there. The reward is that he stops talking.
+- **Old Moss isn't killed when he's beaten** (builder's pick, for the next piece): he still does the last thing his person taught him.
+
 ## 2026-12-24 (2:35 PM CT): one animal's colors, all over the pet
 - **Duff:** "We just need to figure out how to make the colors more cohesive to the overall animal once that's chosen. The scaly snake tail
   being green stands out." Shown three ways: "1, all over". And: "customizable at the pet screen", which comes with the pet maker.

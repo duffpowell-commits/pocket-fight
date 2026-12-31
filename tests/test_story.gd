@@ -1,0 +1,579 @@
+extends RefCounted
+## Rule tests for the Forest's story: Old Moss's rounds, watching him or walking in on him, and what the narrator says. Run by run_tests.gd.
+
+const Map = preload("res://scripts/forest_map.gd")
+const Story = preload("res://scripts/forest_story.gd")
+const Narrator = preload("res://scripts/narrator.gd")
+const UI = preload("res://scripts/ui.gd")
+const TICK := 1.0 / 60.0
+const GRASS := Vector3(14.8, 0, -6.2)          # the tall grass by the treehouse
+
+
+static func forest(on: Node) -> Node:
+	var s: Node = load("res://scripts/forest_sim.gd").new()
+	on.add_child(s)
+	s.rng.seed = 4
+	s.reset()
+	s.boar.at = Vector3(-14, 0, -14)
+	return s
+
+
+## Let it run. Gives everything that happened, in order.
+static func run(s: Node, secs: float, stick := Vector2.ZERO) -> Array:
+	var out := []
+	for i in int(secs / TICK):
+		s.stick = stick
+		s.boar_mood = "doze" if s.boar_mood != "gone" else "gone"          # the boar isn't in this
+		s.notice = 0.0
+		s.boar.at = Vector3(-14, 0, -14)
+		s.step(TICK)
+		out.append_array(s.events)
+		s.events.clear()
+	return out
+
+
+static func lines(got: Array) -> Array:
+	return got.filter(func(e: Dictionary) -> bool: return e.kind == "narrator").map(func(e: Dictionary) -> String: return e.line)
+
+
+static func kinds(got: Array) -> Array:
+	return got.map(func(e: Dictionary) -> String: return e.kind)
+
+
+## Round the tree, push the ladder up, sit under it, and again. Nobody has to be there.
+static func rounds(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s._moss_calm(0.02)
+	var moods := []
+	var low := 1.0
+	var widest := 0.0
+	var half := false
+	for i in int(75.0 / TICK):
+		run(s, TICK)
+		if moods.is_empty() or moods[-1] != s.moss_mood:
+			moods.append(s.moss_mood)
+			if s.moss_mood == "sit":
+				check.call(s.ladder == 1.0 and low < 0.05, "the ladder had come all the way down (%.2f) and is up again (%.2f)" % [low, s.ladder])
+				run(s, 5.0)
+				check.call(s.moss_mood == "sit" and s.moss.b.mood == "sit" and s.moss.at.distance_to(s.moss_spot(0.0, 2.6)) < 0.3, "and he sits under it, %.1f m from the tree" % s.moss.at.distance_to(Map.TREE))
+				low = 1.0
+		half = half or s.moss_mood == "push" and s.ladder > 0.3 and s.ladder < 0.7
+		low = minf(low, s.ladder)
+		widest = maxf(widest, absf(s.moss.at.distance_to(Map.TREE) - s.t.moss_round))
+	check.call(moods.slice(0, 5) == ["round", "push", "sit", "round", "push"], "round, push, sit, round, push: %s" % [moods])
+	check.call(half, "and it goes up bit by bit")
+	check.call(widest < s.t.moss_round * 0.55, "he stays by his tree, %.2f m off his circle at most" % widest)
+	check.call(s.moss_out(s.moss.at + Vector3(0.1, 0, 0), 0.3).distance_to(s.moss.at) > 0.8, "nobody walks through him")
+	s.free()
+
+
+## In the tall grass you can watch him do it. The narrator stops in the middle of a sentence and says nothing until you're home.
+static func watched(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s.story.said = {"wake": 1, "hide": 1}
+	s.pet.at = GRASS
+	s._moss_calm(0.3)
+	var got := run(s, 32.0)
+	var at := kinds(got).find("watched")
+	check.call(at >= 0 and s.moss_watched and s.moss_mood != "guard", "you saw it, and he never knew")
+	check.call(lines(got) == [Story.SAYS["rounds"][0]], "the last thing he says has no end: %s" % [lines(got)])
+	check.call(not Story.SAYS["rounds"][0].right(1) in [".", "?", "!"], "it really has no end")
+	s.pet.at = Vector3(1.0, 0, 6.0)
+	s.hour = 21.0                                  # the stream, the night: any other day he'd have something to say
+	s.story.near = {"otter": 2.0, "bat": 2.0}
+	check.call(lines(run(s, 20.0)).is_empty(), "not a word on the way back")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.free()
+	s = forest(on)
+	s.from_dict(kept)
+	check.call(s.moss_watched and s.story.hush, "closing the app doesn't make him forget")
+	check.call(lines(run(s, 5.0)).is_empty(), "still not a word")
+	s.pet.at = Map.HOME
+	check.call(lines(run(s, 2.0)) == ["No notes today."], "and then only that")
+	s.free()
+	# Walking off before he has sat down, or being out in the open, isn't watching.
+	s = forest(on)
+	s.pet.at = GRASS
+	s._moss_calm(0.86)
+	run(s, 3.0)
+	s.pet.at = Vector3(0, 0, 10)
+	run(s, 1.0)
+	s.pet.at = GRASS
+	run(s, 10.0)
+	check.call(s.moss_mood == "sit" and not s.moss_watched and not s.story.hush, "missing a bit of it doesn't count: %s" % s.moss_mood)
+	s.free()
+
+
+## Walk straight in and you get the roar, once. He stays between you and the tree, and lets it go when you've gone.
+static func walked_in(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	s.story.said = {"wake": 1, "near": 1}
+	s._moss_calm(0.02)
+	s.moss_mood = "sit"
+	s._moss_left = 60.0
+	s.moss.at = s.moss_spot(0.0, 2.6)
+	s.moss.face = atan2(-Map.LADDER_WAY.x, -Map.LADDER_WAY.z)
+	s.pet.at = Map.TREE + Vector3(-9.0, 0, 8.0)
+	var got := run(s, 6.0, Vector2(0.75, -0.66))
+	check.call(kinds(got).count("ruler") == 1 and kinds(got).count("roar") == 1 and s.moss_met, "he roars, once: %s" % [kinds(got)])
+	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler")[0].first, "and it's the first time")
+	check.call(lines(got).is_empty() or lines(got) == [Story.SAYS["hide"][0]], "the narrator keeps out of it")
+	for way: Vector2 in [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)]:
+		var deep := 0.0
+		s.pet.at = s.moss.at + s.moss.fwd() * 5.0
+		for i in 150:                              # straight at him, however he turns
+			var at_him: Vector3 = s.moss.at - s.pet.at
+			run(s, TICK, Vector2(at_him.x, at_him.z).normalized())
+			deep = maxf(deep, s.moss_out(s.pet.at, 0.25).distance_to(s.pet.at))
+		check.call(deep < 0.08, "not through him: %.2f m" % deep)
+		var to: Vector3 = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
+		run(s, 0.5, way)
+		run(s, 2.5)
+		to = (s.pet.at - s.moss.at) * Vector3(1, 0, 1)
+		check.call(s.moss_mood != "guard" or s.moss.fwd().dot(to.normalized()) > 0.8, "he keeps his eyes on you")
+	s.pet.at = Vector3(0, 0, 8.0)
+	got = run(s, 16.0)
+	check.call("ruler_calm" in kinds(got) and s.moss_mood != "guard", "you've gone, so he goes back to it")
+	check.call(Story.SAYS["ran"][0] in lines(got), "and the narrator noticed: %s" % [lines(got)])
+	s._moss_calm(0.5)
+	s.pet.at = s.moss.at + s.moss.fwd() * 4.0
+	s.story.said["ran"] = 1
+	got = run(s, 3.0)
+	check.call(got.filter(func(e: Dictionary) -> bool: return e.kind == "ruler").map(func(e: Dictionary) -> bool: return e.first) == [false], "the next time isn't the first")
+	s.free()
+
+
+## Creep up behind him and he doesn't know. Run up behind him and he does.
+static func behind_him(check: Callable, on: Node) -> void:
+	for loud: bool in [false, true]:
+		var s := forest(on)
+		s._moss_calm(0.2)
+		var seen := false
+		for i in 180:
+			s.pet.at = s.moss.at - s.moss.fwd() * 3.2
+			run(s, TICK, Vector2(0, -1.0 if loud else -0.3))
+			seen = seen or s.moss_mood == "guard"
+		check.call(seen == loud, "%s behind him: %s" % ["running" if loud else "creeping", "noticed" if seen else "not noticed"])
+		s.free()
+
+
+## Every line once, none in a fight, all of it kept in the save, and what must stay unsaid stays unsaid.
+static func narrator_rules(check: Callable, on: Node) -> void:
+	for what: String in Story.SAYS:
+		for l: String in Story.SAYS[what]:
+			check.call(l.split(" ").size() <= 20, "almost no words: %s" % l)
+			for not_ever: String in ["lens", "camera cap", " cap", "mark", "height", "Pip", "Moss", "treehouse", "your pet", "—"]:
+				check.call(not not_ever in l, "he'd never say \"%s\": %s" % [not_ever, l])
+	var s := forest(on)
+	check.call(lines(run(s, 9.0)) == Story.SAYS["wake"], "the first morning")
+	check.call(lines(run(s, 30.0)).is_empty(), "once")
+	s.pet.at = Vector3(1.0, 0, Map.stream(1.0))
+	s.boar_mood = "fight"
+	s.pet.f.hp = 9999.0
+	var got := []
+	for i in 300:
+		s.boar.safe = 1.0
+		s.pet.safe = 1.0
+		s.boar_mood = "fight"
+		s._lost = 0.0
+		s.step(TICK)
+		got.append_array(s.events)
+		s.events.clear()
+	check.call(lines(got).is_empty(), "not a word in a fight")
+	s.boar_mood = "doze"
+	s.pet.at = Vector3(1.0, 0, Map.stream(1.0))
+	check.call(lines(run(s, 2.0)) == Story.SAYS["stream"], "the stream, after it")
+	# Beaten, and the phone closes the app before the morning: he still has something to say about it, and only then.
+	s.over = "lost"
+	s.say("over", {"won": false})
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.free()
+	s = forest(on)
+	s.from_dict(kept)
+	check.call(s.story.said.get("wake") == 1 and s.story.said.get("stream") == 1, "what's been said is kept")
+	check.call(lines(run(s, 6.0)) == [Story.SAYS["lost"][0]], "the morning after")
+	s.sleep()
+	check.call(lines(run(s, 20.0)) == Story.SAYS["slept"], "a night's sleep")
+	s.say("over", {"won": false})
+	s.sleep()
+	check.call(lines(run(s, 20.0)) == [Story.SAYS["lost"][1]], "the second time he says something else")
+	s.say("over", {"won": false})
+	s.sleep()
+	check.call(lines(run(s, 20.0)).is_empty(), "and after that nothing")
+	# A save from before there was a story, or one with nonsense in it.
+	kept["forest"].erase("story")
+	kept["forest"].erase("moss_met")
+	check.call(s.from_dict(kept) and s.story.said.is_empty() and not s.moss_met and s.day == kept.forest.day, "an older save opens, and he starts at the beginning")
+	kept["forest"]["story"] = {"said": {"wake": "x", "won": 99, "nobody": 3}, "hush": 5, "owed": "zebra"}
+	check.call(s.from_dict(kept) and s.story.said == {"won": 2} and not s.story.hush and s.story.owed == "", "nonsense is left out")
+	s.free()
+
+
+## His strip stays between the thumbs, or above them held upright, whole, with the biggest letters too, and no word moves while it's written.
+static func strip_fits(check: Callable, on: Node) -> void:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	F.forest_path = "user://test_story_strip.json"
+	var settings: Node = on.get_node("/root/Settings")
+	var size_was: Variant = settings.get_value("text_size")
+	for see: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(960, 2078)]:
+		var v := SubViewport.new()
+		v.size = see
+		on.add_child(v)
+		var g: Node = load("res://scenes/forest.tscn").instantiate()
+		v.add_child(g)
+		g.set_process(false)
+		for left: bool in [false, true]:
+			for big: int in [0, settings.TEXT_SCALES.size() - 1]:
+				settings.values["text_size"] = big
+				settings.values["left_handed"] = left
+				g._build_hud()
+				for what: String in Story.SAYS:
+					for l: String in Story.SAYS[what]:
+						g.narrator.say(l)
+						g._narrate(TICK)
+						var r: Rect2 = g.narrator.rect()
+						var clear: bool = Rect2(Vector2.ZERO, Vector2(see)).encloses(r) and r.size.y < 180.0 * g._hud_k
+						for m: String in g.pad.SPOTS:
+							var c: Vector2 = g.pad.spot(m) * g._hud_k
+							var rad: float = g.pad.SPOTS[m][2] * g._hud_k
+							clear = clear and c.distance_to(c.clamp(r.position, r.end)) >= rad
+						if not clear:
+							check.call(false, "%s%s, letters %d: %s is at %s" % [see, " left-handed" if left else "", big, what, r])
+						check.call(" ".join(g.narrator._rows) == l, "every word is there")
+		settings.values["text_size"] = size_was
+		settings.values["left_handed"] = false
+		done(v)
+		F.forest_path = "user://test_story_strip.json"
+	F.forest_path = "user://forest.json"
+	on.get_node("/root/Subs").lift(0.0)
+
+
+static func scene(on: Node, name: String) -> Node:
+	var F := load("res://scripts/forest.gd")
+	F.pretend()
+	F.forest_path = "user://test_story_%s.json" % name
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	var g: Node = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	return g
+
+
+## Gone, and its save with it: the tests after this one start from nothing too.
+static func done(what: Node) -> void:
+	what.free()
+	var F := load("res://scripts/forest.gd")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F.forest_path))
+	F.forest_path = "user://forest.json"
+	F.tally_path = "user://brawl.cfg"
+
+
+## Half a sentence is on the paper when the boar sees you, or you jump it: it's gone at once and stays gone for the whole fight (Codex, PR 22).
+static func no_words_in_a_fight(check: Callable, on: Node) -> void:
+	for how: String in ["noticed", "ambush"]:
+		var g := scene(on, how)
+		g.narrator.say(Story.SAYS["won"][0])
+		for i in 30:
+			g._process(TICK)
+		var half: int = g.narrator.written()
+		check.call(half > 3 and half < Story.SAYS["won"][0].length() and g.narrator._strip.visible, "he's in the middle of it")
+		g.sim.wake(how == "ambush")
+		g._process(TICK)
+		var shown := 0
+		for i in 240:
+			g.sim.pet.safe = 1.0
+			g.sim._lost = 0.0
+			g._process(TICK)
+			shown += int(g.narrator._strip.visible or g.narrator.showing() != "")
+		check.call(g.sim.fighting() and shown == 0, "%s: not a letter of it in the fight, %d frames" % [how, shown])
+		done(g)
+
+
+## While the picture is Old Moss's nobody moves, whatever is held down: a thumb, a key, a button. After it, what's still held counts again.
+static func his_picture_holds_you(check: Callable, on: Node) -> void:
+	var g := scene(on, "held")
+	for how: String in ["thumb", "keys", "bot"]:
+		g.sim.moss_met = false
+		g.sim._moss_calm(0.2)
+		g.sim.pet.at = g.sim.moss.at + g.sim.moss.fwd() * 6.0
+		g._process(TICK)
+		g.sim.moss_notice = 1.0
+		g.press("pounce")                                  # tapped the moment before
+		g.sim.pet.f.wait["pounce"] = 0.05
+		g._process(TICK)
+		g._process(TICK)
+		check.call(g._show > 0.0, "the picture is his")
+		g._bot_stick = Vector2(0, 1) if how == "bot" else Vector2.INF
+		if how == "keys":
+			Input.action_press("move_down")
+		var at: Vector3 = g.sim.pet.at
+		var moved := 0.0
+		var pushed := 0.0
+		for i in int(3.2 / TICK):
+			if how == "thumb":
+				g.pad.vec = Vector2(0, 1)
+			g.press("dive")
+			g._process(TICK)
+			if g._show > 0.0:
+				moved = maxf(moved, g.sim.pet.at.distance_to(at))
+				pushed = maxf(pushed, g.sim.stick.length())
+		check.call(moved < 0.05 and pushed == 0.0 and g.sim.pet.idle(), "%s held: moved %.2f m" % [how, moved])
+		for i in 90:
+			if how == "thumb":
+				g.pad.vec = Vector2(0, 1)
+			g._process(TICK)
+		check.call(g._show == 0.0 and g.sim.pet.at.distance_to(at) > 1.0, "%s: and then you can go, %.1f m" % [how, g.sim.pet.at.distance_to(at)])
+		g.pad.vec = Vector2.ZERO
+		Input.action_release("move_down")
+	done(g)
+
+
+## The boar and Old Moss can both be after you. The fight's music goes on till the last of them has given up, whichever that is.
+static func music_for_both(check: Callable, on: Node) -> void:
+	var audio: Node = on.get_node("/root/Audio")
+	for first: String in ["moss", "boar"]:
+		var g := scene(on, "music")
+		var s: Node = g.sim
+		s.moss_met = true
+		s.moss_notice = 1.0
+		g._process(TICK)
+		check.call(s.moss_mood == "guard" and audio.target_intensity == 1.0, "Old Moss has seen you")
+		s.wake(false)
+		g._process(TICK)
+		check.call(s.fighting() and audio.target_intensity == 1.0, "and so has the boar")
+		if first == "moss":
+			s.moss.move = ""
+			s._moss_left = 0.001
+			s.pet.at = Vector3(0, 0, 12)
+			g._process(TICK)
+			check.call(s.moss_mood != "guard" and s.fighting() and audio.target_intensity == 1.0, "he gives up, the boar hasn't: the music goes on")
+		s.pet.at = Map.TREE + Vector3(-5, 0, 0) if first == "boar" else Vector3(0, 0, 12)
+		s.boar.at = Vector3(-20, 0, 0)
+		s.boar.move = ""
+		s._pause = 9.0
+		s._lost = 99.0
+		g._process(TICK)
+		check.call(not s.fighting(), "the boar gives up")
+		check.call(audio.target_intensity == (1.0 if first == "boar" else 0.0), "with Old Moss %s: %.0f" % ["still there" if first == "boar" else "gone too", audio.target_intensity])
+		done(g)
+	audio.set_intensity(0.0)
+
+
+## Both his paws are on the rung he takes it by before the ladder moves at all, and until it tips over the edge, whatever the sliders say (Vig and Codex,
+## PR 22: first the paw stopped short of it, then a quick push had it rising before he got there). If he sees you he drops it.
+static func paws_on_the_ladder(check: Callable, on: Node) -> void:
+	for q: Array in [["as it is", {}], ["quickest", {"moss_push": 1.5}], ["widest", {"moss_round": 5.0}], ["quickest and widest", {"moss_push": 1.5, "moss_round": 5.0}],
+			["closest", {"moss_round": 2.2, "moss_push": 1.5}], ["smallest", {"moss_size": 1.0, "moss_push": 1.5}], ["biggest", {"moss_size": 2.6, "moss_push": 1.5}],
+			["slower while he walks up", {"moss_push": 1.5}, "walks", {"moss_push": 8.0}], ["quicker while he walks up", {"moss_push": 8.0}, "walks", {"moss_push": 1.5}],
+			["slower half way", {"moss_push": 1.5}, "half way", {"moss_push": 8.0}], ["quicker half way", {"moss_push": 8.0}, "half way", {"moss_push": 1.5}],
+			["bigger while he walks up", {}, "walks", {"moss_size": 2.6}], ["bigger half way", {}, "half way", {"moss_size": 2.6}], ["smaller half way", {}, "half way", {"moss_size": 1.0}]]:
+		var g := scene(on, "paws")
+		var s: Node = g.sim
+		var before := {}
+		for k: String in q[1]:
+			before[k] = s.t.get(k)
+			s.t.set(k, q[1][k])
+		s.pet.at = GRASS
+		s._moss_calm(0.86)
+		var far := 0.0
+		var jump := 0.0
+		var frames := 0
+		var early := 0.0
+		var was := []
+		var size: float = s.t.moss_size
+		var rung: Node3D = g.life._rungs[Map.ladder_takes(size)]
+		var hung := INF
+		for i in int(24.0 / TICK):
+			g._process(TICK)
+			s.moss_notice = 0.0
+			if s.moss_mood == "sit":
+				break
+			if s.moss_mood != "push":
+				continue
+			if q.size() > 2 and (q[2] == "walks" or s.ladder > 0.4):       # somebody has the TUNE panel open
+				for k: String in q[3]:
+					if not k in before:
+						before[k] = s.t.get(k)
+					s.t.set(k, q[3][k])
+			if s.ladder > 0.0 and s._took <= 0.0:
+				early += 1.0
+			var now: Array = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+			var gap := 0.0
+			for l: String in ["FL3", "FR3"]:
+				var paw: Vector3 = s.moss.b.ball([l, Vector3.ZERO, 0.0])
+				var at_ := rung.global_position
+				gap = maxf(gap, paw.distance_to(Geometry3D.get_closest_point_to_segment(paw, at_ - Vector3(0.30, 0, 0), at_ + Vector3(0.30, 0, 0))))
+			for r in now.size():
+				var went: float = (now[r] as Vector3).distance_to(was[r]) if was.size() > 0 else 0.0
+				jump = maxf(jump, went) if s.ladder < Map.OVER else jump
+				if went > 0.001 and gap > 0.05 * size + 0.09 and s.ladder < Map.OVER:
+					early += went
+			if s.ladder > 0.0 and s.ladder < Map.OVER:
+				frames += 1
+				far = maxf(far, gap)
+			was = now
+		check.call(frames > 10 and far < 0.05 * size + 0.09 and early == 0.0, "%s: his paws are %.2f m from that rung at most, %d frames, and it never moves without them (%.2f)" % [q[0], far, frames, early])
+		check.call(jump < 0.30, "%s: it goes up smoothly, %.2f m a frame at most" % [q[0], jump])
+		check.call(s.moss_mood == "sit" and s.ladder == 1.0 and s.moss.b.hold.is_empty() and rung.global_position.y > Map.LADDER_TOP, "%s: it's over the edge and he has let go" % q[0])
+		for k: String in before:
+			s.t.set(k, before[k])
+		if q[0] == "as it is":
+			for q2: Array in [[0.05, 0.0], [0.4, 0.0], [0.8, 0.0], [0.86, 1.0], [0.9, 1.0], [0.97, 1.0]]:
+				s.moss_notice = 0.0
+				s._moss_calm(0.89)
+				while not (s.moss_mood == "push" and s.ladder > q2[0]):
+					g._process(TICK)
+				s.moss_notice = 1.0
+				var snap := 0.0
+				was = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+				for i in int(1.5 / TICK):
+					g._process(TICK)
+					for r in was.size():
+						snap = maxf(snap, (was[r] as Vector3).distance_to(g.life._rungs[r].global_position))
+						was[r] = g.life._rungs[r].global_position
+				check.call(s.moss_mood == "guard" and s.ladder == q2[1] and not s.lifting and s.moss.b.hold.is_empty() and snap < 0.30,
+					"he sees you with it %.2f of the way up and lets go: it ends at %.2f, %.2f m a frame at most" % [q2[0], s.ladder, snap])
+				if q2[0] != 0.4 and q2[0] != 0.9:
+					continue
+				s.pet.at = Map.HOME                                   # you're gone: he goes on with his round, and the ladder never jumps
+				var moods := []
+				for i in int(60.0 / TICK):
+					s.moss_notice = 0.0
+					g._process(TICK)
+					if moods.is_empty() or moods[-1] != s.moss_mood:
+						moods.append(s.moss_mood)
+					for r in was.size():
+						snap = maxf(snap, (was[r] as Vector3).distance_to(g.life._rungs[r].global_position))
+						was[r] = g.life._rungs[r].global_position
+					if s.moss_mood == "sit":
+						break
+				check.call(moods == (["guard", "round", "push", "sit"] if q2[1] == 0.0 else ["guard", "round", "sit"]) and s.ladder == 1.0 and snap < 0.45, "and then %s, with the ladder at %.2f, %.2f m a frame at most" % [moods, s.ladder, snap])
+				s.pet.at = GRASS
+			s._moss_calm(0.6)
+			s._up = 7
+			s.ladder = 1.0
+			var least := 1.0
+			for i in int(20.0 / TICK):
+				s.moss_notice = 0.0
+				g._process(TICK)
+				least = minf(least, s.ladder)
+			check.call(s.moss_mood == "sit" and least == 1.0, "back in half way round with the ladder up, it stays up (%.2f)" % least)
+		done(g)
+
+
+## Whatever happens to him and whenever, with the sliders going up and down too: the ladder only goes up on his paws or over the edge, it never jumps, once
+## it's coming down it gets there, and he only ever sits down with it up (Codex, PR 22: seen with three rungs down, he sat under a ladder that hung).
+static func ladder_whatever_happens(check: Callable, on: Node) -> void:
+	for part: float in [6.0, 5.0, 4.0, 3.0, 2.0, 1.0]:            # seen while it's that far down, and back in right by the ladder
+		var g := scene(on, "part")
+		var s: Node = g.sim
+		s._moss_calm(0.34)
+		s.pet.at = Map.HOME
+		while s.ladder > part / 7.0 + 0.001:
+			g._process(TICK)
+		s.moss_mood = "guard"
+		s.moss.at = s.moss_spot(TAU - 0.3, s.t.moss_round)
+		s._moss_left = 0.0
+		var moods := []
+		for i in int(40.0 / TICK):
+			g._process(TICK)
+			if moods.is_empty() or moods[-1] != s.moss_mood:
+				moods.append(s.moss_mood)
+			if s.moss_mood == "sit":
+				break
+		check.call(moods == ["round", "push", "sit"] and s.ladder == 1.0 and s.moss.b.hold.is_empty(), "seen with %d rungs up: %s, and it's up (%.2f)" % [part, moods, s.ladder])
+		done(g)
+	var rng := RandomNumberGenerator.new()
+	for go in 3:
+		var g := scene(on, "whatever")
+		var s: Node = g.sim
+		rng.seed = go + 1
+		var before := {}
+		for k: String in ["moss_push", "moss_size", "moss_round", "moss_walk"]:
+			before[k] = s.t.get(k)
+		var bad := []
+		var sat := 0
+		var fell := 0.0
+		var next := 0.0
+		var was: float = s.ladder
+		var mood: String = s.moss_mood
+		var at_ := []
+		s._moss_calm(rng.randf())
+		g._process(TICK)
+		for i in int(100.0 / TICK):
+			next -= TICK
+			if next <= 0.0:
+				next = rng.randf_range(0.3, 9.0)
+				match rng.randi() % 4:
+					0: s.moss_notice = 1.0
+					1: s.pet.at = Map.HOME if rng.randf() < 0.7 else GRASS
+					2:
+						var k: String = before.keys()[rng.randi() % before.size()]
+						var span: Array = load("res://scripts/brawl_tuning.gd").TUNE[k]
+						s.t.set(k, rng.randf_range(maxf(span[0], 0.8 if k == "moss_walk" else 0.0), span[1]))
+			was = s.ladder
+			mood = s.moss_mood
+			var lifted: bool = s.lifting
+			at_ = g.life._rungs.map(func(r: Node3D) -> Vector3: return r.global_position)
+			s.pet.f.hp = s.pet.f.max_hp
+			s.boar.at = Vector3(-14, 0, -14)
+			g._process(TICK)
+			if s.ladder > was + 0.0001 and not (s.moss_mood in ["push", "sit"] and s._took > s.TAKES_SECS and lifted or lifted and was >= Map.OVER):
+				bad.append("up by itself %.2f to %.2f, %s" % [was, s.ladder, s.moss_mood])
+			if mood != "sit" and s.moss_mood == "sit":
+				sat += 1
+				if s.ladder < 1.0:
+					bad.append("sat with it at %.2f" % s.ladder)
+			fell = 0.0 if s.ladder == 0.0 or s.ladder == 1.0 or s.moss_mood == "push" else fell + TICK
+			if fell > 30.0:
+				bad.append("left hanging at %.2f" % s.ladder)
+				fell = 0.0
+			for r in at_.size():
+				var went: float = (at_[r] as Vector3).distance_to(g.life._rungs[r].global_position)
+				if went > 0.50:
+					bad.append("a rung jumped %.2f m at %.2f, %s" % [went, was, s.moss_mood])
+		for k: String in before:
+			s.t.set(k, before[k])
+		check.call(bad.is_empty() and sat > 0, "go %d: he sat down %d times. %d things wrong: %s" % [go, sat, bad.size(), bad.slice(0, 4)])
+		done(g)
+
+
+## The boar follows you into the tall grass by the treehouse, or finds you standing there: the picture is the fight's, not the ladder's, thumb off the
+## stick or not (Codex, PR 22). Both ways up.
+static func fight_in_his_grass(check: Callable, on: Node) -> void:
+	for see: Vector2i in [Vector2i(1170, 540), Vector2i(960, 2078)]:
+		for how: String in ["followed", "found"]:
+			var v := SubViewport.new()
+			v.size = see
+			on.add_child(v)
+			var g := scene(v, "grass")
+			var s: Node = g.sim
+			g.cam.make_current()
+			s.pet.at = GRASS
+			s.moss_notice = 0.0
+			s._moss_calm(0.4)
+			if how == "found":
+				for i in 150:
+					s.boar.at = Vector3(-14, 0, -14)
+					g._process(TICK)
+				check.call(g._peek == 1.0, "standing there the picture is the ladder's")
+			s.boar.at = GRASS + Vector3(-2.2, 0, 1.6)
+			s.wake(false)
+			var peek := 0.0
+			var off := 0
+			var in_grass := false
+			for i in 240:
+				s.pet.safe = 1.0
+				s._lost = 0.0
+				s._pause = 9.0
+				g._process(TICK)
+				in_grass = in_grass or i < 60 and s.hidden and s.fighting() and not s.watching()
+				if i >= 12:
+					peek = maxf(peek, g._peek)
+				if i >= 90:
+					for p: Vector3 in [s.pet.at + Vector3(0, 0.5, 0), s.boar.at + Vector3(0, 0.7, 0)]:
+						off += int(g.cam.is_position_behind(p) or not Rect2(Vector2.ZERO, see).has_point(g.cam.unproject_position(p)))
+			check.call(in_grass and s.fighting(), "a fight, in the grass, standing still")
+			check.call(peek == 0.0 and off == 0, "%s, %s: the ladder has %.2f of the picture, and one of them is out of it in %d frames" % [see, how, peek, off])
+			done(v)

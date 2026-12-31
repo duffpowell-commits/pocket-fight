@@ -42,6 +42,7 @@ func _ready() -> void:
 	_bg.visible = false
 	get_tree().scene_changed.connect(func():
 		clear()
+		lift(0.0)
 		if _fitted_for != get_tree().current_scene:
 			_middle())
 
@@ -62,6 +63,13 @@ func between(left: float, right: float, for_scene: Node) -> void:
 	_bg.anchor_right = 1.0
 	_bg.offset_left = left
 	_bg.offset_right = -right
+
+
+## Up out of the way of something else that's low in the middle. 0 = back down.
+func lift(by: float) -> void:
+	if not is_equal_approx(_bg.offset_bottom, -16.0 - by):
+		_bg.offset_top += -16.0 - by - _bg.offset_bottom
+		_bg.offset_bottom = -16.0 - by
 
 
 func say(line: String) -> void:

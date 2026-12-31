@@ -8,6 +8,7 @@ const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const MadePets = preload("res://tests/test_made_pets.gd")
+const Story = preload("res://tests/test_story.gd")
 
 const HALF := "TESTS_HALF"                 # set to "2" in the second Godot this starts for itself
 static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(HALF)
@@ -263,29 +264,34 @@ func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
-## Old Moss sleeps till you're close, and lies down again. The otter keeps to the water and clear of you. The bat is only out at night.
+func test_moss_rounds() -> void: Story.rounds(check, root)
+func test_moss_watched() -> void: Story.watched(check, root)
+func test_moss_walked_in() -> void: Story.walked_in(check, root)
+func test_moss_behind_him() -> void: Story.behind_him(check, root)
+func test_narrator_rules() -> void: Story.narrator_rules(check, root)
+func test_no_words_in_a_fight() -> void: Story.no_words_in_a_fight(check, root)
+func test_his_picture_holds_you() -> void: Story.his_picture_holds_you(check, root)
+func test_paws_on_the_ladder() -> void: Story.paws_on_the_ladder(check, root)
+func test_ladder_whatever_happens() -> void: Story.ladder_whatever_happens(check, root)
+func test_fight_in_his_grass() -> void: Story.fight_in_his_grass(check, root)
+func test_music_for_both() -> void: Story.music_for_both(check, root)
+func test_narrator_strip_fits() -> void: Story.strip_fits(check, root)
+## The otter keeps to the water and clear of you. The bat is only out at night. The rope ladder reaches the ground, and folds up on the boards.
 func test_forest_life() -> void:
 	const Map = preload("res://scripts/forest_map.gd")
 	const Life = preload("res://scripts/forest_life.gd")
-	check(Map.trees().size() > 50 and Map.trees().all(func(t: Array) -> bool: return t[0].distance_to(Map.MOSS) > 4.6), "his clearing is clear, %d trees round it" % Map.trees().size())
-	check(Map.push_out(Map.MOSS + Vector3(0.2, 0, 0), 0.3).distance_to(Map.MOSS) > 1.7, "nobody walks through him")
+	check(Map.trees().size() > 50 and Map.trees().all(func(t: Array) -> bool: return t[0].distance_to(Map.TREE) > 5.2), "his clearing is clear, %d trees round it" % Map.trees().size())
+	check(Map.push_out(Map.TREE + Vector3(0.2, 0, 0), 0.3).distance_to(Map.TREE) > 0.9, "nobody walks through his tree")
 	var l := Life.new()
 	root.add_child(l)
-	var seen := [0]
-	l.woke.connect(func() -> void: seen[0] += 1)
 	var far := Vector3(0, 0, 18)
 	for i in 60:
 		l.live(TICK, far, far, false, 9.0)
-	var asleep: float = l.moss.pose["body"].y
-	check(seen[0] == 0 and asleep < -0.25 and not l.bat.visible, "far off he sleeps: %.2f" % asleep)
-	var near: Vector3 = Map.MOSS + Vector3(-3.5, 0, 0)
-	for i in 240:
-		l.live(TICK, near, near, true, 22.0)
-	var to: Vector3 = near - l.moss.position
-	check(seen[0] == 1 and l.moss.pose["body"].y > -0.05 and absf(wrapf(atan2(-to.x, -to.z) - l.moss.rotation.y, -PI, PI)) < 0.5, "close by he's up and facing you, and says so once")
-	for i in 400:
-		l.live(TICK, far, far, true, 22.0)
-	check(l.moss.pose["body"].y < -0.25, "and lies down again")
+	check(not l.bat.visible, "no bat by day")
+	l.set_ladder(0.0)
+	check(l._rungs[-1].global_position.y < 0.35, "down to the ground: %.2f m" % l._rungs[-1].global_position.y)
+	l.set_ladder(1.0)
+	check(l._rungs.all(func(r: Node3D) -> bool: return r.global_position.y > 2.7), "and up on the boards")
 	for i in 1500:
 		var you: Vector3 = l.otter.position + Vector3(2.0, 0, 1.0) if i % 300 < 60 else far
 		l.live(TICK, you, far, false, 9.0)
@@ -733,6 +739,9 @@ func test_you_stay_in_the_picture_beside_your_pet() -> void:
 	var F := load("res://scripts/forest.gd")
 	F.pretend()
 	var had: String = MyPet.path
+	var settings := root.get_node("Settings")
+	var set_: Dictionary = settings.values.duplicate(true)
+	settings.reset_for_tests()                 # the first person on the list, whoever the tests before this one made
 	MyPet.path = "user://test_beside.json"
 	var r := Recipe.fresh(["fox", "owl"], "fox", "fox")
 	Recipe.store(r, MyPet.path)
@@ -777,6 +786,7 @@ func test_you_stay_in_the_picture_beside_your_pet() -> void:
 					break
 		check(resting == 0 and cut < n / 25 and pet == 0, "%s: you're cut off in %d of %d frames, %d of them resting, and your pet in %d" % [see, cut, n, resting, pet])
 		v.free()
+	settings.values = set_
 	MyPet.let_go()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
 	MyPet.path = had
