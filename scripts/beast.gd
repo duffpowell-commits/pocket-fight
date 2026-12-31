@@ -34,7 +34,7 @@ const MOVES := {
 	"creep": {"live": {"body": Vector3(0, -0.15, 0), "neck": Vector3(-0.35, 0, 0), "head": Vector3(0.25, 0, 0), "flat": 0.9, "tail": -0.3}},
 	"alert": {"live": {"body": Vector3(0, 0.02, 0.05), "neck": Vector3(0.30, 0, 0), "head": Vector3(0.05, 0, 0), "flat": -0.2}},
 	"gore": {"tell": {"body": Vector3(0, -0.08, 0.16), "pitch": -0.16, "yaw": 0.16, "neck": Vector3(-1.05, 0.75, 0.35), "head": Vector3(-0.35, 0, 0.25)},
-		"live": {"body": Vector3(0, 0.05, -0.20), "pitch": 0.26, "yaw": -0.12, "neck": Vector3(0.85, -0.70, -0.45), "head": Vector3(0.35, 0, -0.2), "stretch": 0.12}},
+		"live": {"body": Vector3(0, 0.05, -0.20), "pitch": 0.26, "yaw": -0.12, "neck": Vector3(0.45, -0.70, -0.45), "head": Vector3(0.25, 0, -0.2), "stretch": 0.18}},
 	"slam": {"tell": {"body": Vector3(0, 0.04, 0.12), "pitch": 0.85, "arch": 0.05, "neck": Vector3(-0.35, 0, 0), "front": Vector3(0, 0.62, -0.06), "splay": Vector3(0.04, 0, 0)},
 		"live": {"body": Vector3(0, -0.12, -0.10), "pitch": -0.16, "arch": -0.05, "neck": Vector3(-0.25, 0, 0), "head": Vector3(0.2, 0, 0), "front": Vector3(0, 0.0, -0.12), "splay": Vector3(0.10, 0, 0)}},
 	"bellow": {"tell": {"body": Vector3(0, -0.10, 0.18), "pitch": 0.20, "neck": Vector3(0.75, 0, 0), "head": Vector3(-0.55, 0, 0), "splay": Vector3(0.06, 0, 0)},
@@ -84,7 +84,7 @@ const WEAPONS := {
 	"dive": [["FL3", Vector3(0, 0, 0), 0.20], ["FR3", Vector3(0, 0, 0), 0.20]],
 	"shove": [["head", Vector3(0, 0, -0.10), 0.26], ["chest", Vector3(0, 0, -0.15), 0.30]],
 	"hook": [["head", Vector3(0, 0, -0.12), 0.24], ["chest", Vector3(0, -0.05, -0.25), 0.26], ["head", Vector3(0.12, -0.16, -0.44), 0.20], ["head", Vector3(-0.12, -0.16, -0.44), 0.20]],
-	"gore": [["head", Vector3(0, 0.05, -0.25), 0.26], ["head", Vector3(0.26, 0.40, -0.10), 0.24], ["head", Vector3(-0.26, 0.40, -0.10), 0.24], ["chest", Vector3(0, -0.10, -0.25), 0.26]],
+	"gore": [["head", Vector3(0, -0.10, -0.36), 0.28], ["head", Vector3(0, 0.05, -0.25), 0.26], ["head", Vector3(0.26, 0.40, -0.10), 0.24], ["head", Vector3(-0.26, 0.40, -0.10), 0.24], ["chest", Vector3(0, -0.10, -0.25), 0.26]],
 	"charge": [["head", Vector3(0, -0.12, -0.30), 0.28], ["chest", Vector3(0, -0.10, -0.15), 0.32],
 		["head", Vector3(0.12, -0.18, -0.46), 0.20], ["head", Vector3(-0.12, -0.18, -0.46), 0.20]],       # the tusks it lowers: they get there first
 }

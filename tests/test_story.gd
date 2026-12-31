@@ -14,7 +14,7 @@ static func forest(on: Node) -> Node:
 	on.add_child(s)
 	s.rng.seed = 4
 	s.reset()
-	s.boar.at = Vector3(-14, 0, -14)
+	s.hog.at = Vector3(-14, 0, -14)
 	return s
 
 
@@ -25,7 +25,7 @@ static func run(s: Node, secs: float, stick := Vector2.ZERO) -> Array:
 		s.stick = stick
 		s.boar_mood = "doze" if s.boar_mood != "gone" else "gone"          # the boar isn't in this
 		s.notice = 0.0
-		s.boar.at = Vector3(-14, 0, -14)
+		s.hog.at = Vector3(-14, 0, -14)
 		s.step(TICK)
 		out.append_array(s.events)
 		s.events.clear()

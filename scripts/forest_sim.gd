@@ -46,6 +46,7 @@ var _moss_left := 0.0            # seconds left of what he's doing
 var _saw_push := false
 var mine := false                # you beat Old Moss: the Forest is yours
 var _last_move := ""
+var _shy := 0.0                  # seconds the boar is still busy getting out of your way
 const PUSH_AT := 0.62             # radians: he stops this far short of the ladder and pushes from beside it, so whoever is in the grass sees it go up
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
 
@@ -285,7 +286,8 @@ func _think(dt: float) -> void:
 		return
 	if not hog.idle():
 		return
-	var sure := _senses()
+	_shy = maxf(0.0, _shy - dt)
+	var sure := _senses() if _shy <= 0.0 else 0.0
 	notice = clampf(notice + (sure if sure > 0.0 else -0.35) * dt, 0.0, 1.0)
 	if notice >= 1.0 and mine:                  # the Forest is yours. It gets out of your way, unless you start something
 		var away := _flat(hog.at - pet.at).normalized()
@@ -293,6 +295,7 @@ func _think(dt: float) -> void:
 		boar_mood = "graze" if not night() else "doze"
 		_eat = 0.0
 		_goal = Map.push_out((hog.at + away * 6.0).limit_length(_edge() - 2.0), 1.0)
+		_shy = 4.0
 		say("gives_way", {"at": hog.at})
 		return
 	if notice >= 1.0:
@@ -333,7 +336,7 @@ func _stroll(to: Vector3, dt: float) -> float:
 	hog.b.mood = ""
 	var d := _flat(to - hog.at)
 	var turn := _turn(hog, atan2(-d.x, -d.z), t.boar_turn * 0.7, dt)
-	hog.vel = hog.fwd() * t.boar_stroll * clampf(hog.fwd().dot(d.normalized()), 0.15, 1.0)
+	hog.vel = hog.fwd() * t.boar_stroll * (2.4 if _shy > 0.0 else 1.0) * clampf(hog.fwd().dot(d.normalized()), 0.15, 1.0)
 	hog.at += hog.vel * dt
 	return turn
 

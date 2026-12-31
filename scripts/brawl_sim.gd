@@ -13,7 +13,7 @@ const EASE := 0.06                # metres
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]],
 	"moss": [[0.92, 0.15], [0.50, 0.28], [0.05, 0.31], [-0.45, 0.29]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
-const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3, "gore": 0.10, "slam": 0.45, "bellow": 0.18}
+const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3, "gore": 0.0, "slam": 0.45, "bellow": 0.18}
 ## Not a move of its own: what a blow does to you.
 const REELS := ["hurt", "tossed", "bowled", "stun", "down", "win"]
 const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
