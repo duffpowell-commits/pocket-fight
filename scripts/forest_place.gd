@@ -169,8 +169,14 @@ func _antlers(parent: Node3D) -> void:
 		n.mesh = m
 		n.material_override = Look.thing(Color("a98457"), 0.006)
 		var turn := Basis(Vector3.UP, TENT_TURN)
-		n.transform = Transform3D(turn, Map.HOME + TENT + turn * (Vector3(0, 0.80, -1.40) - Vector3(0, 0.99, -0.62)))
+		n.transform = Transform3D(turn, Map.HOME + TENT + turn * (Vector3(0, 0.68, -1.27) - Vector3(0, 0.99, -0.62)))      # a foot on each side of the ridge
 		parent.add_child(n)
+		var stick := CylinderMesh.new()          # what they're tied to
+		stick.top_radius = 0.030
+		stick.bottom_radius = 0.038
+		stick.height = 0.72
+		stick.radial_segments = 7
+		_put(parent, stick, Map.HOME + TENT + turn * Vector3(0, 0.63, -1.40), "6b4c36", Vector3(0, TENT_TURN, PI / 2), 0.006)
 
 
 ## Light the place for this hour, 0..24.
