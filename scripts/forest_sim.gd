@@ -7,7 +7,7 @@ extends "res://scripts/brawl_sim.gd"
 ## over (scope doc, section 5). Nothing says you could watch. Seen, he roars, and then it's a fight: same rules as the boar's, his own moves. Beaten, he
 ## gives you the Forest (`mine`) and goes back to his rounds, without his antlers and a little slower.
 ##
-## `boar` is whoever you're up against, `hog` is the boar and `moss` is Old Moss. Out of a fight it's whichever of them is nearer.
+## `boar` is whoever you're up against, `hog` is the boar and `moss` is Old Moss. Out of a fight that's the boar, unless you're right by Old Moss.
 ## moss_mood: "round" walking, "push" the ladder, "sit", "guard" (he's seen you, and roars), "fight", "down" (beaten, for a moment).
 ## boar_mood: "graze" wandering and eating, "doze", "look" (it heard something), "fight", "gone" (beaten; another comes at dawn).
 
@@ -127,7 +127,7 @@ func step(dt: float) -> void:
 	if over == "":
 		_counted = false
 	if not fighting() and over == "" and pet.idle():
-		_against(moss if not mine and moss.at.distance_to(pet.at) < hog.at.distance_to(pet.at) else hog)
+		_against(moss if not mine and moss.at.distance_to(pet.at) < minf(9.0, hog.at.distance_to(pet.at)) else hog)
 	_was = {pet: pet.at, hog: hog.at}
 	_crashed = false
 	if freeze <= 0.0 and over == "":
