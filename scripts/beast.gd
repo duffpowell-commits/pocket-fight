@@ -43,7 +43,7 @@ const MOVES := {
 	# Old Moss: sat down like a bear, lying down, up on his hind legs at the ladder, and the roar.
 	"sit": {"live": {"body": Vector3(0, -0.20, 0.10), "pitch": 0.55, "arch": 0.06, "neck": Vector3(-0.55, 0, 0), "head": Vector3(-0.15, 0, 0), "front": Vector3(0, 0, 0.10), "hind": Vector3(0, 0.02, -0.16), "splay": Vector3(0.06, 0, 0), "tail": -0.4}},
 	"rest": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.25, 0.10), "head": Vector3(-0.10, 0, 0.08), "flat": 0.7, "tail": -0.6, "front": Vector3(0, 0.02, -0.16), "hind": Vector3(0, 0.02, 0.10)}},
-	"rise": {"live": {"body": Vector3(0, 0.02, 0.10), "pitch": 0.95, "arch": 0.05, "neck": Vector3(0.10, 0, 0), "head": Vector3(0.15, 0, 0), "front": Vector3(0, 0.62, -0.10), "hind": Vector3(0, 0, 0.0)}},
+	"rise": {"live": {"body": Vector3(0, 0.02, 0.0), "pitch": 1.0, "arch": 0.05, "neck": Vector3(0.10, 0, 0), "head": Vector3(0.15, 0, 0), "hind": Vector3(0, 0, 0.0)}},
 	"roar": {"tell": {"body": Vector3(0, 0.02, 0.12), "pitch": 0.78, "neck": Vector3(0.35, 0, 0), "head": Vector3(0.20, 0, 0), "front": Vector3(0, 0.44, 0.02), "splay": Vector3(0.05, 0, 0), "flat": 0.2},
 		"live": {"body": Vector3(0, 0.0, -0.04), "pitch": 0.56, "arch": -0.04, "neck": Vector3(-0.62, 0, 0), "head": Vector3(-0.02, 0, 0), "stretch": 0.18, "front": Vector3(0, 0.52, -0.22), "splay": Vector3(0.08, 0, 0), "flat": 0.9}},
 	"win": {"live": {"body": Vector3(0, 0.02, 0.04), "pitch": 0.12, "neck": Vector3(0.8, 0, 0), "head": Vector3(0.5, 0, 0), "tail": 2.2}},
@@ -103,6 +103,7 @@ var flash := 0.0
 var raw := Vector3.ZERO          # legs, neck, claws or snout: 1 = the skin there is raw
 var spin := Vector3.ZERO         # the whole animal turned over in the air or on the ground, around its middle
 var held := 0.0                  # seconds its teeth stay in, shaking
+var heave := 0.0                   # Old Moss at his ladder: 0 stooped, 1 all the way up
 var claw := 0.0                  # seconds its front paws keep raking
 var _jolt := {"body": Vector3.ZERO, "turn": Vector3.ZERO, "neck": Vector3.ZERO}      # knocked off its pose by a blow, and swinging back
 var _jolt_v := {"body": Vector3.ZERO, "turn": Vector3.ZERO, "neck": Vector3.ZERO}
@@ -256,6 +257,9 @@ func _blend(dt: float) -> void:
 		want = MOVES["yield" if move == "down" and kind == "moss" else move].get(phase, {})      # he lies down, he doesn't fall over
 	elif move == "" and mood != "":
 		want = MOVES[mood]["live"]
+		if mood == "rise":                              # half up to take it, and up with it
+			want = want.duplicate()
+			want.pitch = lerpf(0.50, want.pitch, heave)
 	var k := 1.0 - exp(-(SNAP[phase if want.size() > 0 else "rest"] if move != "" else (4.0 if mood != "" else SNAP["rest"])) * dt)
 	var keys := pose.keys()
 	for c: String in want:

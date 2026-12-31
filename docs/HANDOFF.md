@@ -30,7 +30,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   `narrator.gd` writes them on a strip of paper between the thumbs. Never let him mention the lens cap, the marks on the post or your pet's name.
 - Old Moss is a body in `forest_sim.gd` (`moss`, `moss_mood`): round the treehouse, pushes the rope ladder back up, sits down under it. Sliders `moss_*`.
 - Stand still in the tall grass there and the picture moves so he and the ladder are in the clear middle (`_past_the_grass()` in `forest.gd`), the clock out
-  of the way. He pushes from beside the ladder (`PUSH_AT`). Watch until he sits (`moss_watched`) and the narrator says nothing until you're home.
+  of the way. He takes a rung in both paws and stands up with it (`_moss_paws()`; `hold` in `pet_3d.gd` puts a paw on a spot in the world). Watch until he sits (`moss_watched`) and the narrator says nothing until you're home.
 - Walk in on him: the roar, his name and the music. Nobody steers while he has the picture (`_steer()`). `_music()` keeps the fight's music on while anybody is after
   you, and a fight takes the narrator's strip away at once (`narrator.drop()`).
 - The marks on the post are in `forest_life.gd` (`CHILD`, `OTHER`). Pictures and films: `tools/story_shot.gd`, `tools/story_film.gd`. Tests: `tests/test_story.gd`.

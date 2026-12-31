@@ -40,6 +40,7 @@ var moss_mood := "round"
 var moss_notice := 0.0
 var moss_met := false            # you've walked in on him before
 var moss_watched := false        # you've seen him make his rounds, and he never knew
+var lifting := false             # it's on his paws, all the way up from the ground
 var ladder := 1.0                # 1 = up on the boards, 0 = hanging down to the ground
 var _moss_at := 0.0              # where on his round he is, radians from the ladder
 var _moss_left := 0.0            # seconds left of what he's doing
@@ -47,6 +48,8 @@ var _saw_push := false
 var mine := false                # you beat Old Moss: the Forest is yours
 var _last_move := ""
 var _shy := 0.0                  # seconds the boar is still busy getting out of your way
+const BESIDE_IT := 1.85           # radians: he's side on to the tall grass, a little behind the ladder, so nothing of him covers it
+const ARMS := 0.50                # and how far from it he stands, for his size: near enough for both paws
 const PUSH_AT := 0.62             # radians: he stops this far short of the ladder and pushes from beside it, so whoever is in the grass sees it go up
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
 
@@ -397,6 +400,7 @@ func _moss_calm(from: float) -> void:
 	_moss_at = TAU * from
 	_moss_left = 0.0
 	_saw_push = false
+	lifting = false
 	ladder = 1.0 - smoothstep(0.35, 0.85, from)
 	moss.at = moss_spot(_moss_at, t.moss_round)
 	moss.vel = Vector3.ZERO
@@ -425,6 +429,9 @@ func _moss_senses() -> float:
 func _moss(dt: float) -> void:
 	if freeze > 0.0:
 		return
+	if lifting and moss_mood != "push":                    # he let go of it
+		ladder = move_toward(ladder, 0.0, dt * 3.0)
+		lifting = ladder > 0.0
 	if moss_mood == "fight":                 # the fight itself moves him (brawl_sim.gd). Gone from his tree long enough, and he leaves it at that
 		_moss_left = _moss_left - dt if _flat(pet.at - Map.TREE).length() > t.moss_far else t.moss_lose_secs
 		if _moss_left <= 0.0 and moss.idle() and over == "":
@@ -448,6 +455,7 @@ func _moss(dt: float) -> void:
 			if _moss_at >= TAU - PUSH_AT:
 				moss_mood = "push"
 				_moss_left = t.moss_push
+				lifting = true
 				_saw_push = watching()
 				say("moss_push", {"at": moss.at})
 			else:
@@ -462,15 +470,17 @@ func _moss(dt: float) -> void:
 		"push":
 			_moss_left -= dt
 			_saw_push = _saw_push and watching()
-			turn = _turn(moss, _moss_to(moss_spot(0.0, 1.54)), 1.8, dt)
-			moss.at = moss.at.move_toward(moss_spot(-PUSH_AT, t.moss_round * 0.80), dt * 0.6)
-			var up := smoothstep(0.30, 0.85, 1.0 - _moss_left / t.moss_push)
+			var foot := moss_spot(0.0, Map.LADDER_OUT)
+			turn = _turn(moss, _moss_to(foot), 2.6, dt)
+			moss.at = moss.at.move_toward(_at_ladder(), dt * 1.1)
+			var up := smoothstep(0.38, 0.85, 1.0 - _moss_left / t.moss_push)
 			if floorf(up * 7.0) > floorf(ladder * 7.0):                       # one heave a rung
 				moss.b._jolt_v["body"] += Vector3(0, 0.55, -0.35)
 				say("rung", {"at": moss.at})
 			ladder = maxf(ladder, up)
 			if _moss_left <= 0.0:
 				ladder = 1.0
+				lifting = false
 				moss_mood = "sit"
 				_moss_left = t.moss_sit
 		"sit":
@@ -534,6 +544,7 @@ func _moss_fight(surprised: bool) -> void:
 	moss_notice = 0.0
 	_moss_left = t.moss_lose_secs
 	_against(moss)
+	moss.b.hold = {}
 	moss.move = ""
 	moss.phase = "rest"
 	moss.safe = 0.0
@@ -600,9 +611,23 @@ func _show_moss(dt: float, turn: float) -> void:
 		return
 	moss.b.move = moss.move
 	moss.b.phase = moss.phase
-	moss.b.mood = "" if moss.move != "" else "rise" if moss_mood == "push" else "" if moss_mood != "sit" or moss.vel.length() > 0.1 else "rest" if night() else "sit"
+	moss.b.mood = "" if moss.move != "" else "rise" if moss_mood == "push" and moss.at.distance_to(_at_ladder()) < 0.6 else "" if moss_mood != "sit" or moss.vel.length() > 0.1 else "rest" if night() else "sit"
+	var push := lifting and moss_mood == "push"
+	moss.b.heave = smoothstep(0.0, Map.OVER, ladder) if push else 0.0
+	moss.b.hold = _moss_paws() if push and ladder < 0.98 and moss.vel.length() < 0.1 else {}
 	moss.b.look = pet.at + Vector3(0, 0.5, 0) if moss_mood == "guard" or mine and _flat(pet.at - moss.at).length() < 6.0 else null
-	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "back", "sit"] else 0.0, turn)
+	moss.b.drive(dt, moss.vel.length() if moss_mood in ["round", "push", "back", "sit"] else 0.0, turn)
+
+
+## Where he stands to push it up.
+func _at_ladder() -> Vector3:
+	return moss_spot(0.0, Map.LADDER_OUT) + (Map.LADDER_WAY as Vector3).normalized().rotated(Vector3.UP, -BESIDE_IT) * ARMS * t.moss_size
+
+
+## Where his paws go at the ladder: under the rung he takes it by, and up with it.
+func _moss_paws() -> Dictionary:
+	var at_ := moss_spot(0.0, Map.LADDER_OUT) + Vector3(0, Map.ladder_grip(ladder) - 0.05 * t.moss_size, 0)
+	return {"FL": at_ + Vector3(0.14, 0, -0.02), "FR": at_ + Vector3(-0.22, 0, -0.02)}
 
 
 ## Nobody walks through him.

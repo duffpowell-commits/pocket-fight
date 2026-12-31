@@ -8,6 +8,8 @@ const DEN := Vector3(-3.0, 0, -15.0)         # where the boar sleeps
 const MOSS := Vector3(17.0, 0, -13.0)         # Old Moss's clearing
 const TREE := MOSS + Vector3(1.7, 0, 2.3)     # the tree his treehouse is in. He walks round it
 const TREE_ROOM := 0.62
+const LADDER_TOP := 2.80                    # the edge of the boards it hangs from
+const LADDER_OUT := 1.54                    # and how far that is from the middle of the tree
 const LADDER_WAY := Vector3(-0.51, 0, 0.86)   # the side its rope ladder hangs on, facing the tall grass
 const RANGE := 9.0                           # how far from there it wanders
 const WET := 1.55                            # half the stream's width
@@ -63,6 +65,17 @@ static func trees() -> Array:
 
 
 ## Where a body this wide ends up if it walks into a trunk: beside it.
+## Old Moss takes the ladder by one rung and stands up with it: how high that rung is when the ladder is this far up (0..1). The last bit of the
+## way it all goes over the edge.
+const RUNG_GAP := 0.36
+const TAKES := 4                            # that rung, from the top
+const OVER := 0.85
+
+static func ladder_grip(up: float) -> float:
+	var from := LADDER_TOP - RUNG_GAP * (TAKES + 1)
+	return lerpf(from, 2.32, up / OVER) if up < OVER else lerpf(2.32, LADDER_TOP, (up - OVER) / (1.0 - OVER))
+
+
 static func push_out(p: Vector3, wide: float) -> Vector3:
 	for t: Array in trees():
 		var d := Vector2(p.x - t[0].x, p.z - t[0].z)
