@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dj7p0wdrfdjai"
-path="res://.godot/imported/LondrinaSolid-Regular.ttf-5eaf3f5044c7cfe8c9a5e83f16ffbd71.fontdata"
+uid="uid://cswagl4is18wp"
+path="res://.godot/imported/Grandstander-Heavy.ttf-971bafd9e0d83ba00a9c9cd43855b924.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/londrina/LondrinaSolid-Regular.ttf"
-dest_files=["res://.godot/imported/LondrinaSolid-Regular.ttf-5eaf3f5044c7cfe8c9a5e83f16ffbd71.fontdata"]
+source_file="res://assets/fonts/sign/Grandstander-Heavy.ttf"
+dest_files=["res://.godot/imported/Grandstander-Heavy.ttf-971bafd9e0d83ba00a9c9cd43855b924.fontdata"]
 
 [params]
 

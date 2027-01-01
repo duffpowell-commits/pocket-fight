@@ -13,12 +13,14 @@ const LET_GO := 6.0              # how fast it settles back, 1/s
 
 var _sk: Skeleton3D
 var _hips := 0
+var _always := false             # a hand-shaped pet can stand up in front and lie down behind: its belly is watched whichever way up it is
 var _trunk: Array = []           # [bone, its outermost skin in its own space, how far out that is]
 var _lifts: Array = []           # [first bone, bones as above, how far it's lifted now, about which line]
 
 
-func _init(sk: Skeleton3D, mesh: ArrayMesh) -> void:
+func _init(sk: Skeleton3D, mesh: ArrayMesh, always := false) -> void:
 	_sk = sk
+	_always = always
 	_hips = sk.find_bone("hips")
 	var ways := PackedVector3Array()
 	for x in [-1, 0, 1]:
@@ -27,7 +29,12 @@ func _init(sk: Skeleton3D, mesh: ArrayMesh) -> void:
 				if x != 0 or y != 0 or z != 0:
 					ways.append(Vector3(x, y, z).normalized())
 	var want := {}                             # bone -> the outermost skin it carries, one point a way
-	for list: Array in [TRUNK] + LIFTS:
+	var trunk: Array = TRUNK + (["FL0", "FR0", "HL0", "HR0"] if always else [])
+	var lifts: Array = LIFTS.duplicate()
+	for i in 7:                                # a peacock's fan, piece by piece
+		if sk.find_bone("fan%d" % i) >= 0:
+			lifts.append(["fan%d" % i])
+	for list: Array in [trunk] + lifts:
 		for name: String in list:
 			var at := PackedVector3Array()
 			at.resize(ways.size())
@@ -52,8 +59,8 @@ func _init(sk: Skeleton3D, mesh: ArrayMesh) -> void:
 				if p.dot(ways[w]) > at[w].dot(ways[w]):
 					at[w] = p
 			want[B[q]] = at
-	_trunk = _all(want, TRUNK)
-	for list: Array in LIFTS:
+	_trunk = _all(want, trunk)
+	for list: Array in lifts:
 		_lifts.append([sk.find_bone(list[0]), _all(want, list), 0.0, Vector3.RIGHT])
 
 
@@ -81,11 +88,11 @@ func move(dt: float, ground: float, hold: float) -> void:
 
 ## Rolled onto its side, its ribs carry it: up by as much as they'd be under.
 func _lie(ground: float) -> void:
-	if (_sk.global_transform * _sk.get_bone_global_pose(_hips)).basis.orthonormalized().y.y > 0.75:
+	if not _always and (_sk.global_transform * _sk.get_bone_global_pose(_hips)).basis.orthonormalized().y.y > 0.75:
 		return
 	var low := ground
 	for p in _near(_trunk, ground):
-		low = minf(low, p.y)
+		low = minf(low, p.y + (PRESS if _always else 0.0))
 	if low < ground:
 		_sk.set_bone_pose_position(_hips, _sk.get_bone_pose_position(_hips) + _sk.global_basis.inverse() * Vector3(0, ground - low, 0))
 

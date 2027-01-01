@@ -21,13 +21,13 @@ static func marks(k: Dictionary, threads: bool) -> Dictionary:
 	# ---- where the marks go: spread evenly, closer together where they are small
 	var seeds := PackedInt32Array(); var size := PackedFloat32Array(); var kd := PackedInt32Array(); var n := P.size(); var cell := 0.075; var grid := {}; var step := 7919
 	while _gcd(step, n) != 1: step += 2
-	var i := 0; var loose := 1.5 if k.rough else 1.0
+	var i := 0; var loose := 1.5 if k.rough else 1.0; var collar: float = k.get("collar", -99.0)      # a hand-shaped front animal keeps its own coat down to here
 	for t in n:
 		i += step
 		while i >= n: i -= n
 		var hd := c2[i * 4 + 3]; var tl := c3[i * 4]; var leg := c1[i * 4 + 3]; var ear := c3[i * 4 + 1]; var ey := c0[i * 4 + 3]
 		if ey < 0.35: continue
-		var face := hd > 0.5; var kind := kh if face else (kt if tl > 0.5 else kb); var fur := fh if face else (ft if tl > 0.5 else fb); var hx := c2[i * 4]; var r := 0.0; var z := 0.0
+		var face := hd > 0.5; var kind := kh if face or (c3[i * 4 + 2] < collar and leg < 0.5) else (kt if tl > 0.5 else kb); var fur := fh if face or c3[i * 4 + 2] < collar else (ft if tl > 0.5 else fb); var hx := c2[i * 4]; var r := 0.0; var z := 0.0
 		if face and ear < 0.05 and hx > 0.55 and kind != 1: continue # the muzzle stays clean
 		match kind:
 			0: z = 0.112 * (0.55 + 0.55 * fur) * (1.0 - 0.48 * hd) * (1.0 - 0.34 * leg) * (1.0 - 0.35 * ear) * (1.0 + 0.30 * tl); r = z * 0.47

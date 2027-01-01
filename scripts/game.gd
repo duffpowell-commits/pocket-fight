@@ -161,6 +161,7 @@ func _build() -> void:
 	status.offset_bottom = -30
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	status.grow_vertical = Control.GROW_DIRECTION_BEGIN          # big words go up, not off the bottom
 	add_child(status)
 	undo_btn = UI.button("UNDO", undo)
 	undo_btn.anchor_left = SPLIT

@@ -76,6 +76,7 @@ const MOSS_BALLS := {
 }
 ## Parts that come clean off when they break: nothing left to see, and nothing left to hit.
 const COMES_OFF := ["tusks", "antlers"]
+const LAID_LOW := ["down", "stun"]
 ## What does the hitting: move -> balls.
 const WEAPONS := {
 	"bite": [["head", Vector3(0, -0.02, -0.18), 0.17]],
@@ -144,7 +145,7 @@ func set_detail(n: int) -> void:
 
 
 func _keep(m: Material) -> void:
-	if m is ShaderMaterial and m.shader in [Look.BODY, MadePet.PET, MadePet.PART]:
+	if m is ShaderMaterial and m.shader in [Look.BODY] + MadePet.SKINS + MadePet.PARTS:
 		_mats.append(m)
 
 
@@ -161,6 +162,12 @@ func drive(dt: float, speed: float, turn: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	for m in _mats:
 		m.set_shader_parameter("flash", flash)
+	if not _fan.is_empty():                      # closed while there's something to see behind it, up again to show off
+		set_fan(move_toward(fan_open, 1.0 if move == "win" else 0.0, dt * 2.5))
+	if _by_hand and _ix.has("wingL"):            # broad wings beat it up into a dive, and lie flat when it's out
+		var up := 1.0 if move in ["dive", "win"] and phase != "rest" else 0.0
+		wing_tuck = move_toward(wing_tuck, 1.0 if move in LAID_LOW else 0.0, dt * 4.0)
+		set_wing(move_toward(wing_open, up, dt * 5.0))
 	if not _wings.is_empty():                    # wings up on the way to the top, out for the drop, folded again after
 		var wing := 0.0
 		if move in ["dive", "win"] and phase != "rest":
@@ -324,11 +331,22 @@ func part_near(part: String, from: Vector3) -> Vector3:
 
 ## Did this move's teeth, claws or tusks touch `other`? Returns {} or {"part", "at"}. If more than one part is
 ## touched, the one the move is meant for wins (`aim`), then the closest.
+## A shark has no paws to land on you with, and an owl's beak is high up. Whatever a hand-shaped pet is made of, there's something of it right where the
+## move puts its front, so a blow that goes home for a fox goes home for all of them.
+func _in_front(which: String) -> Array:
+	if not _by_hand:
+		return []
+	match which:
+		"pounce", "dive": return [["", Vector3(0, 0.20, -0.62) / size, 0.26 / size]]
+		"bite": return [["", Vector3(0, 0.52, -mouth_ahead(0.52) - 0.10) / size, 0.30 / size]]
+	return []
+
+
 func touches(other: Node3D, which: String, aim: String) -> Dictionary:
 	var best := {}
 	var best_d := INF
-	for w: Array in WEAPONS[which]:
-		var at := ball(w)
+	for w: Array in WEAPONS[which] + _in_front(which):
+		var at: Vector3 = global_transform * (w[1] as Vector3) if w[0] == "" else ball(w)
 		var r: float = w[2] * size
 		for part: String in other.parts():
 			if part in COMES_OFF and other.shown_broken.has(part):

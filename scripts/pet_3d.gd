@@ -11,6 +11,7 @@ const Look = preload("res://scripts/look.gd")
 const MadePet = preload("res://scripts/pets/made_pet.gd")
 const GroundGuard = preload("res://scripts/pets/ground_guard.gd")
 const ArmRig = preload("res://scripts/pets/arm_rig.gd")
+const HandLegs = preload("res://scripts/pets/hand/hand_legs.gd")
 const TUNE := {"walk_speed": [0.2, 3.0], "turn_speed": [0.5, 8.0], "stride": [0.2, 1.2], "step_height": [0.02, 0.3],
 	"tail_swing": [0.0, 1.0]}
 const LEGS := {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}      # when each foot starts its step
@@ -68,6 +69,8 @@ var detail := 2                  # Look.DETAIL: 0 LOW, 1 MEDIUM, 2 FULL
 var _ear := 0.0
 var _guard: GroundGuard            # a made pet keeps its head out of the ground
 var _arms: ArmRig                # an octopus's arms, if this pet has them
+var _rows: HandLegs              # a centipede's or a scorpion's little legs, if it has them
+var _by_hand := false            # hand-shaped (pets/hand/): broad wings stay half open, because they're half of what you know it by
 var _crouch := 0.0               # how far the body sinks at a full walk
 var _reach_far := 9.0            # the longest stride these legs can plant without dragging a foot
 
@@ -90,6 +93,14 @@ func _ready() -> void:
 		skeleton.set_bone_pose_position(i, at)
 	if made != null and made.has_meta("made") and not made.get_meta("made").get("limbs", []).is_empty():
 		_arms = ArmRig.new(skeleton, made.get_meta("made").limbs)
+	if made != null and made.has_meta("made"):
+		var m: Dictionary = made.get_meta("made")
+		_by_hand = not m.get("hand", {}).is_empty()
+		for f: Array in m.get("fan", []): # each piece closes toward the tail, still a little apart
+			var w: Vector3 = f[1]
+			_fan.append([f[0], Quaternion(w, Vector3(w.x * 0.24, 0.10 + 0.22 * maxf(0.0, w.y), 1.0).normalized())])
+		if not m.get("steps", []).is_empty():
+			_rows = HandLegs.new(skeleton, m.steps)
 	_fit_stride()
 	body = MeshInstance3D.new()
 	body.mesh = _prepare(d.mesh)
@@ -98,7 +109,7 @@ func _ready() -> void:
 	body.skeleton = NodePath("..")
 	body.extra_cull_margin = 1.0
 	if made != null:
-		_guard = GroundGuard.new(skeleton, body.mesh)
+		_guard = GroundGuard.new(skeleton, body.mesh, _by_hand)
 	_add_wings()
 	set_detail(detail_for_tier())
 	var dm := get_node_or_null("/root/DebugMenu")
@@ -129,13 +140,31 @@ func _add_wings() -> void:
 	set_wing(0.0)
 
 
+var _fan := []
+var fan_open := 1.0
+
+
+## A peacock's fan: 1 up and spread, 0 closed behind it like a train, so it isn't between you and what you're fighting.
+func set_fan(v: float) -> void:
+	fan_open = clampf(v, 0.0, 1.0)
+	for f: Array in _fan:
+		skeleton.set_bone_pose_rotation(f[0], Quaternion.IDENTITY.slerp(f[1], 1.0 - fan_open))
+
+
+var wing_tuck := 0.0            # a hand-shaped pet's broad wings laid flat, for a faint or being carried
+
+
 ## 0 folded, 1 open. Two blend shapes carry it (half, open), so feathers keep their length on the way.
 func set_wing(v: float) -> void:
 	wing_open = clampf(v, 0.0, 1.0)
 	if made != null and _ix.has("wingL"):
-		var fold := (1.0 - wing_open) * 0.38
+		var fold := (1.0 - wing_open) * (0.20 if _by_hand else 0.38)
 		_turn_bone("wingL", Vector3(fold * 0.9, 0, fold))
 		_turn_bone("wingR", Vector3(fold * 0.9, 0, -fold))
+		if wing_tuck > 0.0: # right down along its sides: from up and out to back
+			for sd: float in [-1.0, 1.0]:
+				var i: int = _ix["wingL" if sd < 0.0 else "wingR"]
+				skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(Quaternion(Vector3(sd * 0.60, 0.78, 0.18).normalized(), Vector3(sd * 0.30, 0.02, 1.0).normalized()), wing_tuck))
 	for w in _wings:
 		w.set_blend_shape_value(0, 1.0 - absf(wing_open * 2.0 - 1.0))
 		w.set_blend_shape_value(1, maxf(0.0, wing_open * 2.0 - 1.0))
@@ -253,6 +282,8 @@ func _turn_bone(bone: String, rot: Vector3) -> void:
 
 
 func _pose(dt: float) -> void:
+	if not _fan.is_empty():
+		set_fan(fan_open)                    # from its own pose every time: the ground lifts it from there
 	var g := _pace
 	var w := _phase * TAU
 	var breath := sin(_t * 1.9) * (1.0 - g * 0.6)
@@ -297,6 +328,8 @@ func _pose(dt: float) -> void:
 		_guard.move(dt, global_position.y, reach_k)
 	if _arms != null:
 		_arms.move(dt, global_position.y)
+	if _rows != null:
+		_rows.move(_t, _phase, g, run, _step() / _duty(), skeleton.position.y + maxf(0.0, 1.0 - skeleton.basis.y.y), -skeleton.position.y)
 
 
 ## 1 for an animal on legs, 0 for a snake: with its belly on the ground there's nothing to sink into, so it doesn't bob or gallop.
@@ -342,12 +375,17 @@ func _reach() -> void:
 		return
 	var q := Quaternion(tip.normalized(), want.normalized())
 	var long := clampf(want.length() / tip.length() - 1.0, 0.0, reach_most)
+	var share := {"neck1": 1.0, "neck2": 0.0, "head": 0.0}
+	if _by_hand:                                               # hardly any neck: the head can't fold under, and all of what there is bends
+		var few := 1.0 - smoothstep(0.16, 0.40, (_rest["head"] as Vector3).distance_to(_rest["neck1"]))
+		q = Quaternion.IDENTITY.slerp(q, minf(1.0, deg_to_rad(lerpf(120.0, 58.0, few)) / maxf(q.get_angle(), 0.01)))
+		share = {"neck1": 1.0 - 0.55 * few, "neck2": 0.30 * few, "head": 0.25 * few}
 	for b: String in ["neck1", "neck2", "head"]:
 		var i: int = _ix[b]
 		var par: String = {"neck1": "chest", "neck2": "neck1", "head": "neck2"}[b]
 		var at: Vector3 = ((_rest[b] as Vector3) - (_rest[par] as Vector3)) * (1.0 + (long if b != "neck1" else 0.0))
 		skeleton.set_bone_pose_position(i, skeleton.get_bone_pose_position(i).lerp(at, reach_k))
-		skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(q if b == "neck1" else Quaternion.IDENTITY, reach_k))
+		skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(Quaternion.IDENTITY.slerp(q, share[b]), reach_k))
 
 
 ## Put one foot where the walk wants it, then bend the leg to reach (two bones, in the leg's own plane).
@@ -372,6 +410,8 @@ func _leg(l: String, g: float) -> void:
 	var foot := ft + Vector3(0, maxf(lift * step_height * g * (1.0 + run), off * 0.10), along * _step() * g * (1.0 - off * 0.7)) + ch3("front" if l[0] == "F" else "hind") + (paw.get(l, Vector3.ZERO) as Vector3)
 	if ch3("splay").x != 0.0:                                 # feet apart: a braced, wide stance
 		foot.x += signf(ft.x) * ch3("splay").x
+	if _by_hand:                                              # no paw goes under the floor, however far the body dives
+		foot.y = maxf(foot.y, ft.y - skeleton.position.y)
 	var fold := curl * g * (0.75 if l[0] == "F" else 0.55)
 	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_ix[l + "0"]))
 	var top := par * (j - (_rest["chest" if l[0] == "F" else "hips"] as Vector3))

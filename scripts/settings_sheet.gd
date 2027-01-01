@@ -49,7 +49,7 @@ static func _open_credits(parent: Node) -> void:
 	var box := UI.sheet(parent, 760)
 	box.add_child(UI.label("CREDITS", 28, UI.ACCENT))
 	box.add_child(UI.label("Published by " + StudioSplash.PUBLISHER))
-	box.add_child(UI.label("Lettering: Londrina Solid, by The Londrina Solid Authors (SIL Open Font License)", 18, UI.DIM))
+	box.add_child(UI.label("Lettering: Grandstander, by The Grandstander Project Authors, and National Park, by The National Park Project Authors (SIL Open Font License)", 18, UI.DIM))
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
 
 

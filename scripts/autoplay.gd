@@ -1299,6 +1299,9 @@ func _brawl_checks() -> void:
 	await _frames(2)
 	var holding: bool = g.pad.vec.length() > 0.8 and _find("FIGHT AGAIN") == null
 	await get_tree().create_timer(2.0).timeout
+	var since := Time.get_ticks_msec()
+	while _find("FIGHT AGAIN") == null and Time.get_ticks_msec() - since < 9000:      # the card waits until the loser has been seen to fall: long, at two pictures a second
+		await get_tree().process_frame
 	await _frames(3)
 	_finger(0, g.pad.home() + Vector2(30, -80), "up")
 	await _frames(2)

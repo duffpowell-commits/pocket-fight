@@ -3,6 +3,7 @@ extends Node3D
 ## shake, sound, dirt, words). The rules live in brawl_rules.gd, the numbers in brawl_tuning.gd.
 ## Scope doc, section 6: this is the fight test. Duff should be able to say which part broke and what it changed.
 
+const Concept = preload("res://scripts/concept.gd")
 const UI = preload("res://scripts/ui.gd")
 const Sim = preload("res://scripts/brawl_sim.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
@@ -13,11 +14,13 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const TELEGRAPH = preload("res://shaders/telegraph.gdshader")
 const Store = preload("res://scripts/save_game.gd")
 const Kept = preload("res://scripts/kept.gd")
+const MyPet = preload("res://scripts/pets/my_pet.gd")
 const ClearNote = preload("res://scripts/clear_note.gd")
 const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so even a sudden kill costs little
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
 ## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
+const FALL := 0.7                  # seconds of falling you get to see before the card
 const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
 static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
@@ -58,6 +61,7 @@ var _up := 0.0                     # how high the pet is, as the camera has caug
 var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
 var _tilt := 1.0
 var _shoved := Vector3.ZERO        # the camera knocked along with the body
+var _fell := 0.0                   # how much of the fall there has been, in the fight's own time
 var _mo := 0.0                     # seconds of slow time left
 var _struck: Variant = null        # who took the last blow
 var _t := 0.0
@@ -147,7 +151,15 @@ static func saved_fight() -> Dictionary:
 	s.path = save_path
 	var d := s.read()
 	s.free()
+	if str(d.get("whose", "")) != whose():             # you keep another pet now. Nothing has to be thrown away for that: its fight just isn't yours
+		return {}
 	return d.get("fight") if d.get("fight") is Dictionary else {}
+
+
+## Whose fight it is: the mark of the pet you keep (pet_recipe.gd, store). "" for a pet kept before there were marks, or none, and a fight saved
+## back then says nothing either, so those two still find each other, until another pet is kept.
+static func whose() -> String:
+	return MyPet.Recipe.mark_of(MyPet.path)
 
 
 ## For tools that film or photograph a fight: everything goes to files of their own, so the player's fight and tally stay as they are.
@@ -194,7 +206,7 @@ func checkpoint() -> bool:
 	var s := Store.new()
 	s.path = save_path
 	var since := Kept.now()
-	var ok := s.write({"fight": sim.to_dict()})
+	var ok := s.write({"fight": sim.to_dict(), "whose": whose()})
 	if ok:
 		kept.ask(save_path, s.last_text, since)
 		Kept.replaced()
@@ -483,6 +495,7 @@ func _process(dt: float) -> void:
 	var steps := maxi(1, ceili(dt * 60.0 - 0.001))      # small even steps, so a slow frame can't jump past a blow. Even is the point: a sliver
 	for i in steps:                               # of a step left over made a speed out of next to no time, and threw your pet across the Forest
 		sim.step(dt / steps)
+	_fell = 0.0 if sim.over == "" else _fell + (dt if sim.freeze <= 0.0 else 0.0)
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
@@ -1001,6 +1014,9 @@ func _over(won: bool) -> void:
 	_sfx("beast_roar" if not won else "beast_boar_hurt", 0.8)
 	var n := _count(won)
 	await get_tree().create_timer(1.5).timeout
+	var since := Time.get_ticks_msec()
+	while is_inside_tree() and sim.over != "" and _fell < FALL and Time.get_ticks_msec() - since < 6000:      # on a slow phone the card came before anyone had fallen
+		await get_tree().process_frame
 	if not is_inside_tree() or sim.over == "":
 		return
 	_card(won, n)
@@ -1012,13 +1028,20 @@ func _card(won: bool, n: Array) -> void:
 	_close_sheet()
 	Kept.show("over", "won" if won else "lost")
 	_sheet = UI.sheet(_over_layer(), 660)
-	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad")))
+	_sheet.add_child(UI.label("THE BOAR IS DOWN" if won else "THE BOAR WINS", 34, UI.key("good") if won else UI.key("bad").lightened(0.35)))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label("%d seconds. Fight %d, won %d. %d FPS, %s detail." % [roundi(sim.time), n[0], n[1], fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
+	var how := "%d second%s. Fight %d, won %d." % [roundi(sim.time), "" if roundi(sim.time) == 1 else "s", n[0], n[1]]
+	_sheet.add_child(UI.label(how if Concept.on() else "%s %d FPS, %s detail." % [how, fps, Look.DETAIL[sim.pet.b.detail].to_lower()], 18, UI.DIM))
 	_add_save_line()                     # until the browser has let the old fight go, a closed tab would bring it back
-	_sheet.add_child(UI.button("FIGHT AGAIN", _begin, 88))
-	_sheet.add_child(UI.button("TITLE", leave))
+	if Concept.on():
+		Concept.ending = true
+		Concept.won = won
+		_sheet.add_child(UI.main(UI.button("CARRY ON", leave, 88)))
+		_sheet.add_child(UI.button("FIGHT AGAIN", func(): Concept.ending = false; _begin()))
+	else:
+		_sheet.add_child(UI.main(UI.button("FIGHT AGAIN", _begin, 88)))
+		_sheet.add_child(UI.button("TITLE", leave))
 	if won:
 		get_node("/root/Audio").sfx("level")
 
@@ -1221,7 +1244,7 @@ func resume() -> void:
 func leave() -> void:
 	checkpoint()
 	get_node("/root/Audio").set_intensity(0.0)
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	get_tree().change_scene_to_file(Concept.SCENE if Concept.on() else "res://scenes/title.tscn")
 
 
 func _notification(what: int) -> void:

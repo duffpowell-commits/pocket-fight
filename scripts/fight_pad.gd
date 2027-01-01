@@ -9,6 +9,8 @@ signal pressed(move: String)
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/brawl_rules.gd")
 const RADIUS := 86.0
+const FACES := {"bite": preload("res://assets/ui/sign/round_bite.png"), "dodge": preload("res://assets/ui/sign/round_dodge.png"), "strike": preload("res://assets/ui/sign/round_strike.png"),
+	"pounce": preload("res://assets/ui/sign/round_pounce.png"), "dive": preload("res://assets/ui/sign/round_dive.png")}      # each three times as wide as its circle's radius
 const STICK_HOME := Vector2(140, 140)        # in from the outer edge, up from the bottom
 ## move -> [in from the outer edge, up from the bottom, radius]. BITE is the one you tap most.
 const SPOTS := {"bite": [86.0, 88.0, 62.0], "dodge": [206.0, 66.0, 46.0], "strike": [226.0, 172.0, 46.0],
@@ -137,9 +139,12 @@ func _button(m: String) -> void:
 	var fill := Color(UI.PANEL, 0.84)
 	if _lit.has(m):
 		fill = Color(UI.ACCENT.darkened(0.35), 0.95)
-	draw_circle(p + Vector2(1.0, 3.0), r + 3.5, UI.PAPER_INK, true, -1.0, true)      # the pen, heavier underneath
-	draw_circle(p, r + 1.5, UI.PAPER_INK, true, -1.0, true)
-	draw_circle(p, r, fill, true, -1.0, true)
+	if UI.contrast():
+		draw_circle(p + Vector2(1.0, 3.0), r + 3.5, UI.PAPER_INK, true, -1.0, true)      # the pen, heavier underneath
+		draw_circle(p, r + 1.5, UI.PAPER_INK, true, -1.0, true)
+		draw_circle(p, r, fill, true, -1.0, true)
+	else:                                                    # a slice of a log in a ring of glass
+		draw_texture_rect(FACES[m], Rect2(p - Vector2.ONE * r * 1.5, Vector2.ONE * r * 3.0), false, Color(0.80, 0.76, 0.72) if _lit.has(m) else Color.WHITE)
 	if wait >= WHOLE and not gone:                           # it fills back up while it gets ready
 		draw_circle(p, r, Color(0, 0, 0, 0.55), true, -1.0, true)
 	elif wait > 0.0 and not gone:
@@ -147,7 +152,7 @@ func _button(m: String) -> void:
 		if not pts.is_empty():
 			draw_colored_polygon(pts, Color(0, 0, 0, 0.55))
 	var ink := Color(1, 1, 1, 0.45) if gone or wait > 0.0 else UI.INK
-	draw_arc(p, r, 0, TAU, 48, Color(UI.PAPER, 0.35), 3.0, true)
+	draw_arc(p, r, 0, TAU, 48, Color(UI.PAPER, 0.35) if UI.contrast() else UI.CUT, 5.0, true)
 	if f != null and part != "" and not gone:                # the rim is the health of the part this move needs
 		var k: float = f.parts[part] / f.part_max
 		draw_arc(p, r, -PI / 2, -PI / 2 + TAU * k, 48, UI.key("good") if k > 0.5 else UI.key("warn"), 5.0, true)
@@ -161,9 +166,9 @@ func _button(m: String) -> void:
 		_word("%s hurt" % Rules.WORDS[part].to_lower(), p + Vector2(0, 18), 14, UI.key("bad").lightened(0.35), r * 1.9)
 		return
 	var part_of: String = Rules.GOES_FOR[sim.boar.who if sim != null else "boar"].get(m, "")
-	_word(words, p + Vector2(0, 2 if part_of != "" else 8), 27 if m == "bite" else 21, ink, r * 1.9)
+	_word(words, p + Vector2(0, 0 if part_of != "" else (2 if m == "bite" else 7)), 26 if m == "bite" else 19, ink, r * 1.72)
 	if part_of != "":
-		_word("hits " + part_of, p + Vector2(0, 20), 16, Color(ink, ink.a * 0.8), r * 1.9)
+		_word("hits " + part_of, p + Vector2(0, 17), 15, ink, r * 1.72, UI.SMALL)
 
 
 ## The part of a button still to wait for. A sliver too thin to see has no shape the engine can draw, so there's none.
@@ -177,9 +182,9 @@ static func slice(p: Vector2, r: float, wait: float) -> PackedVector2Array:
 	return pts
 
 
-func _word(text: String, at: Vector2, base: int, c: Color, room: float) -> void:
-	var font := UI.word_font()
-	var s := UI.fit_size(text, UI.font_size(base), Vector2(room - 8.0, 60))
+func _word(text: String, at: Vector2, base: int, c: Color, room: float, face: Font = null) -> void:
+	var font := UI.word_font() if face == null or UI.contrast() else face
+	var s := UI.fit_size(text, UI.font_size(base), Vector2(room - 8.0, 60), font)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-	draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, Color(UI.PAPER_INK, c.a * 0.8))
+	draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 6, Color(UI.CUT, c.a))
 	draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, c)

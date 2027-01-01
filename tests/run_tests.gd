@@ -8,19 +8,24 @@ const UI = preload("res://scripts/ui.gd")
 const Updater = preload("res://scripts/updater.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const MadePets = preload("res://tests/test_made_pets.gd")
+const HandPets = preload("res://tests/test_hand_pets.gd")
+const ConceptTest = preload("res://tests/test_concept.gd")
 const Story = preload("res://tests/test_story.gd")
 
-const PARTS := 3                           # Godots at once
+const PARTS := 4                           # Godots at once
 ## What the slow ones cost, in tenths of a second. They're dealt out heaviest first, each to the part with the least to do; the rest go round.
 ## A new test over two seconds goes in here, or one part has everybody waiting for it.
-const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117, "test_pets_fit_a_phone": 114,
-	"test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93, "test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69,
-	"test_shells_sit_on_the_body": 65, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46, "test_a_leap_stays_in_the_picture": 43,
-	"test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35,
+const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117,
+	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93,
+	"test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 75, "test_concept_back_and_forth": 60,
+	"test_hand_shaped_every_one_grows": 60, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46,
+	"test_a_leap_stays_in_the_picture": 43, "test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40,
+	"test_brawl_bodies_never_share_a_spot": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35, "test_hand_shaped_stay_above_ground": 35,
 	"test_ladder_whatever_happens": 34, "test_paws_on_the_ladder": 34, "test_moss_yields": 32, "test_long_pet_stays_on_screen_in_every_blow": 30,
-	"test_brawl_bodies_never_share_a_spot": 29, "test_kept_pet_fights_with_any_body": 28, "test_body_sizes": 28, "test_out_of_your_way": 26,
-	"test_brawl_moves_land_on_a_live_boar": 26, "test_last_word_is_kept": 25, "test_pet_grows_behind_the_loading_card": 23, "test_fight_in_his_grass": 21, "test_on_his_leash": 21}
-const PART := "TESTS_PART"                 # set to "2" and "3" in the ones this starts for itself
+	"test_kept_pet_fights_with_any_body": 28, "test_body_sizes": 28, "test_out_of_your_way": 26, "test_brawl_moves_land_on_a_live_boar": 26,
+	"test_last_word_is_kept": 25, "test_browser_grows_the_same_pet": 25, "test_pet_grows_behind_the_loading_card": 23, "test_fight_in_his_grass": 21,
+	"test_on_his_leash": 21}
+const PART := "TESTS_PART"                 # set to "2", "3" and "4" in the ones this starts for itself
 static var OWN_FOLDER := "WildmadeTests" + OS.get_environment(PART)
 
 var n := 0
@@ -57,7 +62,7 @@ func _init() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
 
-## The tests are shared out over three Godots at once, each with its own folder: CI gives them 120 seconds, and with Old Moss's fight two needed 122.
+## The tests are shared out over four Godots at once, each with its own folder: CI gives them 120 seconds, and on a slow day there three needed 119.
 ## The others write to a file each, which is printed here when they're done. If one doesn't get to its last line, that's a failure too.
 func _initialize() -> void:
 	await process_frame   # autoloads are ready after the first frame
@@ -295,6 +300,45 @@ func test_grown_bodies_are_whole() -> void: MadePets.bodies_are_whole(check)
 func test_every_animal_grows() -> void: MadePets.every_animal_grows(check)
 func test_shells_sit_on_the_body() -> void: MadePets.shells_sit_on_the_body(check)
 func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
+func test_hand_shaped_every_one_grows() -> void: HandPets.every_one_grows(check)
+func test_hand_shaped_stay_above_ground() -> void: HandPets.they_stay_above_ground(check, self)
+func test_concept_the_whole_way() -> void: ConceptTest.whole_way(check, self)
+func test_concept_page_keeps_up() -> void: await ConceptTest.page_keeps_up(check, self)
+func test_concept_back_and_forth() -> void: await ConceptTest.back_and_forth(check, self)
+func test_a_fan_closes_for_a_fight() -> void: HandPets.a_fan_closes_for_a_fight(check, self)
+func test_wings_fold_when_its_out() -> void: HandPets.wings_fold_when_its_out(check, self)
+func test_browser_grows_the_same_pet() -> void: HandPets.browser_grows_the_same_pet(check)
+## Two pictures a second, and the card that says who won came up over a pet still on its feet (Vig, PR 24, Jan 1 2027). Ten times as quick here.
+func test_you_see_it_fall_before_the_card() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	Engine.time_scale = 10.0
+	g.sim.pet.f.hp = 0.0
+	g.sim.over = "lost"
+	g.sim._start(g.sim.pet, "down", "live", 99.0)
+	g.sim._start(g.sim.boar, "win", "live", 99.0)
+	var up: float = g.sim.pet.b.body.global_basis.y.y
+	g._over(false)
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 300:
+		await process_frame
+	check(g._sheet == null, "no card yet: it hasn't fallen")
+	for i in 20:
+		g._process(0.5)
+		if g._fell >= g.FALL:
+			break
+	check(g.sim.pet.b.skeleton.global_basis.y.y < up - 0.3 or g.sim.pet.b.skeleton.get_bone_global_pose(0).basis.y.normalized().y < 0.75, "it's on its side when the card comes")
+	for i in 4:
+		await process_frame
+	check(g._sheet != null and g._fell >= g.FALL, "then the card: %.2f" % g._fell)
+	Engine.time_scale = 1.0
+	g.free()
+
+
+func test_change_your_mind_while_it_grows() -> void: await HandPets.change_your_mind_while_it_grows(check, self)
+func test_turns_in_its_own_half() -> void: HandPets.turns_in_its_own_half(check, self)
+func test_old_pets_stay_as_they_were() -> void: HandPets.old_pets_stay_as_they_were(check)
 func test_moss_rounds() -> void: Story.rounds(check, root)
 func test_moss_watched() -> void: Story.watched(check, root)
 func test_moss_walked_in() -> void: Story.walked_in(check, root)
@@ -1732,11 +1776,14 @@ func test_wide_screens_fit() -> void:
 			var v := SubViewport.new()
 			v.size = m[0]
 			root.add_child(v)
+			ConceptTest.Concept.force = name.begins_with("concept")
 			screens[name].call(v)
 			for i in 5:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	ConceptTest.Concept.force = false
+	ConceptTest.Concept.ending = false
 	MyPet.Maker.again = false
 	save.clear()
 	save.path = "user://run.json"
@@ -1770,7 +1817,7 @@ func _check_fits(v: SubViewport, where: String) -> void:
 		check(screen.encloses(r), "%s: %s can be brought on screen %s" % [where, b.text, r])
 		for l: ScrollContainer in lists:
 			check(screen.encloses(l.get_global_rect()), "%s: the list holding %s is on screen %s" % [where, b.text, l.get_global_rect()])
-			check(l.get_global_rect().grow(1).encloses(r), "%s: %s isn't cut off by its list %s" % [where, b.text, r])
+			check(l.get_global_rect().grow(2).encloses(r), "%s: %s isn't cut off by its list %s, the list is %s, scrolled %d of %d" % [where, b.text, r, l.get_global_rect(), l.scroll_vertical, l.get_v_scroll_bar().max_value - l.get_v_scroll_bar().page])      # a list moves by whole units, and one is 1.8 pixels on an upright phone
 		# Overlaps, measured where scrolling can't fool it: against the innermost list's own content.
 		var home: Vector2 = (lists[0] as Control).get_child(0).global_position if lists.size() > 0 else Vector2.ZERO
 		var at := Rect2(r.position - home, r.size)
@@ -1778,7 +1825,18 @@ func _check_fits(v: SubViewport, where: String) -> void:
 			if o[2] == (lists[0] if lists.size() > 0 else null):
 				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
 		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+		if b.autowrap_mode != TextServer.AUTOWRAP_OFF:           # a word is never cut in two
+			var box := b.get_theme_stylebox("normal")
+			for w: String in b.text.replace("\n", " ").split(" ", false):
+				var wide := b.get_theme_font("font").get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+				check(wide <= b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) + 0.5, "%s: %s is a whole word on its button (%d of %d)" % [where, w, wide, b.size.x])
 	check(seen.size() > 0, where + " has buttons")
+	for l: Label in top.find_children("*", "Label", true, false):    # words that can't be scrolled to are on screen, all of them
+		var p := l.get_parent()
+		while p != null and p != v and not p is ScrollContainer:
+			p = p.get_parent()
+		if l.is_visible_in_tree() and l.text != "" and not p is ScrollContainer and l.modulate.a > 0.0:
+			check(screen.grow(1).encloses(l.get_global_rect()), "%s: the words '%s' are on screen %s" % [where, l.text.left(30), l.get_global_rect()])
 
 
 ## The speed test's numbers: average over the whole run, and the slowest twentieth on its own.
@@ -1925,6 +1983,33 @@ func test_brawl_moves_land_where_they_look() -> void:
 	s.press("bite")
 	check(_first_hit(s).is_empty(), "a bite from six metres hits nothing")
 	s.free()
+
+
+## A shark has no paws and an owl's beak is high up, but every hand-shaped animal's blows land where a fox's would.
+func test_every_shaped_pet_can_hit() -> void:
+	const Recipe = MyPet.Recipe
+	var had: String = MyPet.path
+	MyPet.path = "user://test_can_hit.json"
+	for k: String in Recipe.SHAPED:
+		var r := Recipe.fresh([k, "fox" if k != "fox" else "owl"], k, k)
+		Recipe.store(r, MyPet.path)
+		MyPet.adopt(MyPet.recipe(), MyPet.MadePet.data(MyPet.Maker.build(r, 3.2)))
+		var s := _brawl()
+		check(s.pet.b.made != null, "the %s is the one fighting" % k)
+		for want: Array in [["pounce", "legs"], ["strike", "tusks"], ["dive", "snout"], ["bite", ""]]:
+			for angle: float in [0.0, 0.5, -0.9]:
+				_pose_fight(s, 2.0, angle)
+				s.press(want[0])
+				var got: String = _first_hit(s).get("part", "miss")
+				check(got == want[1] or want[1] == "" and got != "miss", "a %s's %s from %.1f: %s" % [k, want[0], angle, got])
+		for far: Array in [["bite", 4.4], ["strike", 4.9], ["pounce", 6.2], ["dive", 7.4]]:       # and no further than the pets before them (4.0, 4.45, 5.7 and 6.9 m)
+			_pose_fight(s, far[1], 0.0)
+			s.press(far[0])
+			check(_first_hit(s).is_empty(), "a %s's %s falls short from %.1f m" % [k, far[0], far[1]])
+		s.free()
+		MyPet.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MyPet.path))
+	MyPet.path = had
 
 
 ## The boar always shows it first, long enough to do something about it, and a dodge really gets you out.
@@ -3781,11 +3866,14 @@ class SlowPage extends RefCounted:
 
 	func answer(key: String) -> Variant:
 		var a: Array = asked.get(key, [0, null, 0])
+		if tired:
+			return -float(a[0])
 		return float(a[0]) if stored.at >= a[2] and (a[1] == null or a[1] == stored.text) else 0.0
 
 	func show(_name: String, _value: Variant) -> void:
 		pass
 
+	var tired := false                 # it gave up: the storage took longer than it waits
 	var notes := {}                    # the page's small storage
 	var full := false
 

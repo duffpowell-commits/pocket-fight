@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dho17dc453sb7"
-path="res://.godot/imported/LondrinaSolid-Black.ttf-0efd627e053b52935bba304ef65621a0.fontdata"
+uid="uid://bfh8ivwqfc0hi"
+path="res://.godot/imported/NationalPark-SemiBold.ttf-64914ba0421a636a22daf80ebeda64a4.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/londrina/LondrinaSolid-Black.ttf"
-dest_files=["res://.godot/imported/LondrinaSolid-Black.ttf-0efd627e053b52935bba304ef65621a0.fontdata"]
+source_file="res://assets/fonts/sign/NationalPark-SemiBold.ttf"
+dest_files=["res://.godot/imported/NationalPark-SemiBold.ttf-64914ba0421a636a22daf80ebeda64a4.fontdata"]
 
 [params]
 

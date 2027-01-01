@@ -13,6 +13,10 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - The fight: `docs/BOAR_FIGHT.md`. Rules `brawl_rules.gd`, simulation `brawl_sim.gd` (no drawing), screen `brawl.gd`, bodies `beast.gd`.
 - Tools that open the fight (`fight_film.gd`, `fight_shots.gd`) call `pretend()` first, so your own fight and tally stay as they are.
 
+- **12 animals are shaped by hand (Dec 31, 2026)** and mix without averaging: `docs/HAND_SHAPED.md`. The quiz and the pet maker offer only those 12. Pets
+  kept before (recipe version 1) keep their look. The public concept test (quiz, animal, myth maker, boar fight) is `scripts/concept.gd` and `tools/concept/web.sh`.
+- **Logo and buttons (Dec 31, 2026):** the winged pet on the DO NOT PET sign. Planks and panels: `scripts/sign_box.gd`, `docs/style-guide.md`.
+
 ## The Forest (on main)
 - `scenes/forest.tscn`: `forest.gd` (the screen, extends `brawl.gd`), `forest_sim.gd` (rules, no drawing, extends `brawl_sim.gd`),
   `forest_map.gd` (the shapes: trees, grass, stream, home, the boar's bed), `forest_place.gd` (draws them, light by the hour, trees you can see
