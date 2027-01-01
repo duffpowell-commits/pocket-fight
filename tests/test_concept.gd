@@ -33,6 +33,20 @@ static func whole_way(check: Callable, tree: SceneTree) -> void:
 	Concept.force = false; Concept.Stage.bare = false; Concept.ending = false; N.own = false; B.forget_fight(); My.let_go(); DirAccess.remove_absolute(file); DirAccess.remove_absolute(draft); My.path = had
 
 
+## The page is made again when the words get bigger or the picture changes shape, and the sheet on top of it stays open.
+static func page_keeps_up(check: Callable, tree: SceneTree) -> void:
+	var My: GDScript = Concept.MyPet; var had: String = My.path; My.path = "user://test_concept_page.json"; Recipe.store(Recipe.fresh(["octopus", "fox"], "octopus", "octopus"), My.path); Concept.force = true; Concept.Stage.bare = true; Concept.ending = false
+	var v := SubViewport.new(); v.size = Vector2i(1320, 540); tree.root.add_child(v); var c: Node = load(Concept.SCENE).instantiate(); v.add_child(c); var s: Node = tree.root.get_node("Settings"); var was: int = s.get_value("text_size")
+	press(check, c, "SETTINGS"); await tree.process_frame; s.set_value("text_size", 3); for i in 4: await tree.process_frame
+	check.call(tree.get_nodes_in_group("sheet").any(func(n: Node) -> bool: return c.is_ancestor_of(n) and not n.is_queued_for_deletion()), "SETTINGS stays open when the words get bigger")
+	for n: Node in tree.get_nodes_in_group("sheet"): n.queue_free()
+	for wide: int in [1320, 960, 1170]:
+		v.size = Vector2i(wide, 540); for i in 5: await tree.process_frame
+		var l: Array = c.find_children("*", "Label", true, false).filter(func(q: Label) -> bool: return q.text.contains("concept test") and not q.is_queued_for_deletion()); var b: Array = c.find_children("*", "Button", true, false).filter(func(q: Button) -> bool: return q.text == "SETTINGS" and not q.is_queued_for_deletion())
+		check.call(l.size() == 1 and b.size() == 1 and Rect2(0, 0, wide, 541).encloses(l[0].get_global_rect()) and Rect2(0, 0, wide, 540).encloses(b[0].get_global_rect()), "%d wide, huge words: it still says what it is, and SETTINGS is whole: %s" % [wide, l.map(func(q: Label) -> Rect2: return q.get_global_rect())])
+	s.set_value("text_size", was); v.free(); Concept.force = false; Concept.Stage.bare = false; DirAccess.remove_absolute(ProjectSettings.globalize_path(My.path)); My.let_go(); My.path = had
+
+
 static func press(check: Callable, n: Node, text: String) -> void:
 	for b: Button in n.find_children("*", "Button", true, false):
 		if b.text == text and b.is_visible_in_tree() and not b.is_queued_for_deletion():

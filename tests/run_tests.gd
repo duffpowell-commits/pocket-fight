@@ -303,10 +303,39 @@ func test_wings_move_alone() -> void: MadePets.wings_move_alone(check)
 func test_hand_shaped_every_one_grows() -> void: HandPets.every_one_grows(check)
 func test_hand_shaped_stay_above_ground() -> void: HandPets.they_stay_above_ground(check, self)
 func test_concept_the_whole_way() -> void: ConceptTest.whole_way(check, self)
+func test_concept_page_keeps_up() -> void: await ConceptTest.page_keeps_up(check, self)
 func test_concept_back_and_forth() -> void: await ConceptTest.back_and_forth(check, self)
 func test_a_fan_closes_for_a_fight() -> void: HandPets.a_fan_closes_for_a_fight(check, self)
 func test_wings_fold_when_its_out() -> void: HandPets.wings_fold_when_its_out(check, self)
 func test_browser_grows_the_same_pet() -> void: HandPets.browser_grows_the_same_pet(check)
+## Two pictures a second, and the card that says who won came up over a pet still on its feet (Vig, PR 24, Jan 1 2027). Ten times as quick here.
+func test_you_see_it_fall_before_the_card() -> void:
+	var g: Node = load("res://scenes/brawl.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	Engine.time_scale = 10.0
+	g.sim.pet.f.hp = 0.0
+	g.sim.over = "lost"
+	g.sim._start(g.sim.pet, "down", "live", 99.0)
+	g.sim._start(g.sim.boar, "win", "live", 99.0)
+	var up: float = g.sim.pet.b.body.global_basis.y.y
+	g._over(false)
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 300:
+		await process_frame
+	check(g._sheet == null, "no card yet: it hasn't fallen")
+	for i in 20:
+		g._process(0.5)
+		if g._fell >= g.FALL:
+			break
+	check(g.sim.pet.b.skeleton.global_basis.y.y < up - 0.3 or g.sim.pet.b.skeleton.get_bone_global_pose(0).basis.y.normalized().y < 0.75, "it's on its side when the card comes")
+	for i in 4:
+		await process_frame
+	check(g._sheet != null and g._fell >= g.FALL, "then the card: %.2f" % g._fell)
+	Engine.time_scale = 1.0
+	g.free()
+
+
 func test_change_your_mind_while_it_grows() -> void: await HandPets.change_your_mind_while_it_grows(check, self)
 func test_turns_in_its_own_half() -> void: HandPets.turns_in_its_own_half(check, self)
 func test_old_pets_stay_as_they_were() -> void: HandPets.old_pets_stay_as_they_were(check)

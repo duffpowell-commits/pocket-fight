@@ -20,6 +20,7 @@ const SAVE_EVERY := 3.0           # seconds of fighting between two saves, so ev
 const CANT_SAVE := "This fight can't be saved right now. Your phone may be full."
 const SAVE_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Your browser isn't keeping this fight."}
 ## The end card is about a fight that has to go, not stay, so it says how the clearing goes. A late answer still counts.
+const FALL := 0.7                  # seconds of falling you get to see before the card
 const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "This fight isn't cleared yet. Close the game now and it can come back."}
 static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
@@ -60,6 +61,7 @@ var _up := 0.0                     # how high the pet is, as the camera has caug
 var _punch := 0.0                  # the camera leaning in on a heavy blow, 0..1
 var _tilt := 1.0
 var _shoved := Vector3.ZERO        # the camera knocked along with the body
+var _fell := 0.0                   # how much of the fall there has been, in the fight's own time
 var _mo := 0.0                     # seconds of slow time left
 var _struck: Variant = null        # who took the last blow
 var _t := 0.0
@@ -493,6 +495,7 @@ func _process(dt: float) -> void:
 	var steps := maxi(1, ceili(dt * 60.0 - 0.001))      # small even steps, so a slow frame can't jump past a blow. Even is the point: a sliver
 	for i in steps:                               # of a step left over made a speed out of next to no time, and threw your pet across the Forest
 		sim.step(dt / steps)
+	_fell = 0.0 if sim.over == "" else _fell + (dt if sim.freeze <= 0.0 else 0.0)
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
@@ -1011,6 +1014,9 @@ func _over(won: bool) -> void:
 	_sfx("beast_roar" if not won else "beast_boar_hurt", 0.8)
 	var n := _count(won)
 	await get_tree().create_timer(1.5).timeout
+	var since := Time.get_ticks_msec()
+	while is_inside_tree() and sim.over != "" and _fell < FALL and Time.get_ticks_msec() - since < 6000:      # on a slow phone the card came before anyone had fallen
+		await get_tree().process_frame
 	if not is_inside_tree() or sim.over == "":
 		return
 	_card(won, n)

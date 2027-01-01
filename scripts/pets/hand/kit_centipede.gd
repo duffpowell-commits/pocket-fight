@@ -50,7 +50,7 @@ static func hind(F: Dictionary) -> Array: return Tools.ghosts(F.P1.x, F.P0.x, 0.
 
 ## Jointed legs in pairs, at these places on the spine. hand_pet.gd steps them in a wave.
 static func rows_of_legs(k: Dictionary, at: Array, pairs: int, c0: Vector3, c1: Vector3, c2: Vector3, wide: float, trail: bool) -> void:
-	var M = load("res://scripts/pets/hand/hand_maker.gd")
+	var M = load("res://scripts/pets/hand/hand_maker.gd"); var had: int = k.steps.size() / 2      # a scorpion with a centipede in it has both: no two bones may have one name
 	for j in pairs + (1 if trail else 0):
 		var last := j == pairs; var i: float = at[mini(j, at.size() - 1)]; var f := float(j) / maxf(1.0, pairs - 1)
 		for sd: float in [1.0, -1.0]:
@@ -58,7 +58,7 @@ static func rows_of_legs(k: Dictionary, at: Array, pairs: int, c0: Vector3, c1: 
 			if last: P = [r, r + Vector3(-0.17, sd * 0.15, 0.15), r + Vector3(-0.44, sd * 0.30, 0.13), Vector3(r.x - 0.74, r.y + sd * 0.40, maxf(0.02, r.z - 0.09 - h * 0.4))]; R = [0.026, 0.028, 0.019, 0.004]
 			else: P = [r, r + Vector3(fan * 0.35 + 0.01, sd * w, 0.060 + 0.05 * h + 0.05 * (wide - 1.0)), Vector3(r.x + fan * 0.9, r.y + sd * (w + 0.11 * wide), h * 0.44), Vector3(r.x + fan * 1.25 - 0.045, r.y + sd * (w + 0.09 * wide), 0.004)]; R = [b, b * 1.10, b * 0.74, 0.004]
 			var first: int = k.bones.size()
-			for v in 3: k.bones.append({"n": "leg%d%s%d" % [j, "L" if sd > 0 else "R", v], "p": par if v == 0 else first + v - 1, "at": P[v]})
+			for v in 3: k.bones.append({"n": "leg%d%s%d" % [had + j, "L" if sd > 0 else "R", v], "p": par if v == 0 else first + v - 1, "at": P[v]})
 			for v in 3:
 				var A: Vector3 = P[v]; var B: Vector3 = P[v + 1]; var bow := Vector3(0, sd * 0.10, 0.02) * A.distance_to(B) * (1.0 if v == 2 else 0.35)
 				k.hard.append({"P": [A - (B - A).normalized() * (R[v] * 0.5), A.lerp(B, 0.14) + bow * 0.5, A.lerp(B, 0.55) + bow, B], "R": [R[v] * 0.55, R[v] * 1.14, lerpf(R[v], R[v + 1], 0.5) * 0.92, R[v + 1] * 0.80], "col": c0 if v < 2 else c1, "col2": c1 if v < 2 else c2, "bone": first + v, "cheap": 5})

@@ -40,6 +40,8 @@ static func trouble(g: Dictionary) -> String:
 	if off > 0: why.append("%d points hang on nothing" % off)
 	if lost > 0: why.append("%d points are nowhere" % lost)
 	if range(34).any(func(q: int) -> bool: return g.bones[q].n != BONES[q]): why.append("a bone is out of its place")
+	var names := {}; for q: Dictionary in g.bones: names[q.n] = true
+	if names.size() != g.bones.size(): why.append("%d bones have a name that's taken, so what hangs on them goes with another" % (g.bones.size() - names.size()))
 	if low < -0.04: why.append("%.0f mm in the ground" % (low * -1000.0))
 	var t := torn(g); if t[0] > 0.14: why.append("the skin tears %.0f mm between %s and %s" % [t[0] * 1000.0, t[1], t[2]])
 	return ", ".join(why)
@@ -74,6 +76,7 @@ static func torn(g: Dictionary) -> Array:
 ## Every one of them leads, wears another's face and lends its own parts, whole each time. (tools/hand_sweep.gd does every mix there is.)
 static func every_one_grows(check: Callable) -> void:
 	var K := Recipe.open(); check.call(K.size() == Recipe.SHAPED.size(), "the shaped animals are all animals the game knows")
+	check.call(trouble(Maker.build(Recipe.fresh(["scorpion", "centipede"], "scorpion", "scorpion"), 2.0)) == "", "a scorpion walks on its own legs and a centipede's, each on bones of its own")
 	for i in K.size():
 		var n := [K[i], K[(i + 5) % K.size()], K[(i + 9) % K.size()]]; var r := Recipe.fresh(n, n[0], n[i % 3]); var g := Maker.build(r, 2.0); var why := trouble(g); check.call(r.v == 2 and why == "", "%s: %s" % ["+".join(n), why])
 		var need := ["hips", "mid", "chest", "neck1", "neck2", "head"]; for j in 8: need.append("tail%d" % j)
@@ -140,23 +143,42 @@ static func change_your_mind_while_it_grows(check: Callable, tree: SceneTree) ->
 	asked[0] = 0; t = Time.get_ticks_msec(); g = await H.slowly(a, 1.0, tree, func() -> bool: asked[0] += 1; return asked[0] < 3); check.call(g.is_empty() and asked[0] == 3, "the full-size one too")
 
 
+## Where every bit of its skin is in the middle of its walk, or while it only stands there: points, as the pet itself sees them.
+static func living(p: Node3D, walk: bool) -> PackedVector3Array:
+	var sk: Skeleton3D = p.skeleton; var out := PackedVector3Array(); var S: Array = []; p.set_process(false); p.treadmill = walk
+	for i in p.body.mesh.get_surface_count(): S.append(p.body.mesh.surface_get_arrays(i))
+	for t in 200:
+		p._process(1.0 / 30.0)
+		if t < 60 or t % 20 != 0: continue
+		var M: Array[Transform3D] = []
+		for i in sk.get_bone_count(): M.append(p.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(i) * sk.get_bone_global_rest(i).affine_inverse())
+		for a: Array in S:
+			var w: int = a[Mesh.ARRAY_BONES].size() / a[0].size()
+			for k in range(0, a[0].size(), 13):
+				var v := Vector3.ZERO
+				for j in range(k * w, k * w + w): if a[Mesh.ARRAY_WEIGHTS][j] > 0.0: v += (M[a[Mesh.ARRAY_BONES][j]] * a[0][k]) * a[Mesh.ARRAY_WEIGHTS][j]
+				out.append(v)
+	return out
+
+
 ## Turn it all the way round and none of it leaves the left half, where it stands beside the menu: a claw went off the edge and a tail behind the
-## page (Vig, PR 24, Dec 31 2026).
-static func turns_in_its_own_half(check: Callable, tree: SceneTree) -> void:
-	var S: GDScript = load("res://scripts/pets/pet_stage.gd"); var v := SubViewport.new(); v.size = Vector2i(1170, 540); tree.root.add_child(v); var s: Node3D = S.new(); s.shift = 0.5; v.add_child(s)
-	for q: Array in [["shark", "scorpion", "owl"], ["octopus", "fox", "shark"], ["snake", "octopus", "peacock"], ["elephant", "scorpion", "peacock"], ["giraffe", "centipede", "scorpion"], ["centipede", "owl", "shark"]]:
+## page (Vig, PR 24, Dec 31 2026). Alive, walking and standing: a shark swims from nose to tail, and stiff as a board it fitted.
+static func turns_in_its_own_half(check: Callable, tree: SceneTree, mixes := [["shark", "scorpion"], ["turtle", "giraffe"], ["octopus", "fox", "shark"], ["snake", "octopus", "peacock"], ["elephant", "scorpion", "peacock"], ["centipede", "giraffe", "scorpion"], ["porcupine", "giraffe"], ["porcupine", "shark"]]) -> float:
+	var S: GDScript = load("res://scripts/pets/pet_stage.gd"); var v := SubViewport.new(); v.size = Vector2i(1170, 540); tree.root.add_child(v); var s: Node3D = S.new(); s.shift = S.BESIDE; v.add_child(s); var tight := 999.0
+	for q: Array in mixes:
 		var r := Recipe.fresh(q, q[0], q[0])
 		for p: String in Recipe.PARTS.slice(2): for k: String in q: if k in Recipe.gives(p) and r[p] == null: r[p] = k
-		var d: Resource = Made.data(Maker.build(r, 3.0)); s._box = S.room_for(d); var seen := Rect2(400, 200, 0, 0); var small := 9999.0
-		for a in 16:
-			s.yaw = TAU * a / 16.0; s._frame(1.0); var one := Rect2(s.cam.unproject_position(Vector3(0, 0.3, 0)), Vector2.ZERO)
-			for i in d.mesh.get_surface_count():
-				var P: PackedVector3Array = d.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-				for j in range(0, P.size(), 5): one = one.expand(s.cam.unproject_position(P[j]))
-			seen = seen.merge(one); small = minf(small, maxf(one.size.x / 585.0, one.size.y / 540.0))
-		check.call(seen.position.x >= 0.0 and seen.end.x <= 585.0 and seen.position.y >= 0.0 and seen.end.y <= 540.0, "%s stays in its half all the way round: %s" % ["+".join(q), seen])
-		check.call(small > 0.35, "%s isn't a speck in it: %.2f" % ["+".join(q), small])
-	v.free()
+		var d: Resource = Made.data(Maker.build(r, 3.0)); s._box = S.room_for(d); s._out_to = S.reach(d, s._box.get_center().z); var small := 9.0; var seen := Rect2(292, 270, 0, 0)
+		for walk: bool in [false, true]:
+			var p: Node3D = S.Pet.new(); p.made = d; v.add_child(p); p.spread(true); p.set_wing(1.0); var pts := living(p, walk); p.free()
+			for a in 16:
+				s.yaw = TAU * a / 16.0; s._frame(1.0); var one := Rect2(s.cam.unproject_position(pts[0]), Vector2.ZERO)
+				for at: Vector3 in pts: one = one.expand(s.cam.unproject_position(at))
+				seen = seen.merge(one); small = minf(small, maxf(one.size.x / 585.0, one.size.y / 540.0))
+		var air := minf(minf(seen.position.x, 585.0 - seen.end.x), minf(seen.position.y, 540.0 - seen.end.y)); tight = minf(tight, air)
+		check.call(air >= 8.0, "%s stays in its half all the way round, alive: %.0f to the nearest edge, %s" % ["+".join(q), air, seen])
+		check.call(small > 0.30, "%s isn't a speck in it: %.2f" % ["+".join(q), small])
+	v.free(); return tight
 
 
 ## A fan as wide as the screen stood between you and the boar. It closes for a fight and goes up again when you've won.

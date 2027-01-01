@@ -28,13 +28,14 @@ static func on() -> bool:
 
 func _ready() -> void:
 	stage = Stage.new()
-	stage.shift = 0.5
+	stage.shift = Stage.BESIDE
 	stage.walk = true
 	add_child(stage)
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	get_node("/root/Audio").music("music_loop")
 	get_node("/root/Settings").changed.connect(func(k: String): if k in ["text_size", "high_contrast"]: _build())
+	get_viewport().size_changed.connect(_build, CONNECT_DEFERRED)            # a phone turned, or a browser bar that came or went
 	var r := MyPet.recipe()
 	stage.show_pet(r if not r.is_empty() else Recipe.clean(SAMPLE))
 	_build()
@@ -54,6 +55,7 @@ func _build() -> void:
 	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_screen.gui_input.connect(func(e: InputEvent): if (e is InputEventMouseMotion and e.button_mask & 1) or e is InputEventScreenDrag: stage.turn(-e.relative.x))
 	_layer.add_child(_screen)
+	_layer.move_child(_screen, 0)                # under an open sheet: changing the text size in SETTINGS makes this page again, and the sheet stays
 	var col := VBoxContainer.new()
 	col.name = "Menu"
 	var last: bool = ending and not MyPet.recipe().is_empty()
@@ -89,7 +91,7 @@ func _make_room(col: VBoxContainer) -> void:
 	await get_tree().process_frame               # words know how many lines they take once they know how wide they are
 	if not is_instance_valid(col) or col.is_queued_for_deletion():
 		return
-	var over := func() -> float: return col.get_combined_minimum_size().y - (_screen.size.y - 28.0)
+	var over := func() -> float: return col.get_combined_minimum_size().y - ((col.get_parent() as Control).size.y - 28.0)
 	if over.call() > 0.0 and not MyPet.recipe().is_empty():
 		col.get_node("Line").hide()
 		col.get_node("Gap").hide()
@@ -130,7 +132,7 @@ func _opening(col: VBoxContainer) -> void:
 		var b: Button = UI.main(UI.button("FIND YOUR ANIMAL", quiz, 88))
 		b.name = "Start"
 		col.add_child(b)
-		col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_screen)))
+		col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_layer)))
 	else:
 		var Brawl: GDScript = load("res://scripts/brawl.gd")
 		var b: Button = UI.main(UI.button("BACK TO THE BOAR" if not Brawl.saved_fight().is_empty() else "FIGHT THE BOAR", fight, 88))
@@ -140,7 +142,7 @@ func _opening(col: VBoxContainer) -> void:
 		col.add_child(g)
 		g.add_child(UI.button("MYTH MAKER", change))
 		g.add_child(UI.button("ANOTHER ANIMAL", another))
-		g.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_screen)))
+		g.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(_layer)))
 	col.add_child(_words("This is a concept test. A full game is on the way.", 20))
 
 
@@ -206,7 +208,7 @@ func another() -> void:
 	if ok:
 		quiz()
 		return
-	var box := UI.sheet(_screen, 560)
+	var box := UI.sheet(_layer, 560)
 	box.add_child(UI.label("Your phone couldn’t save the start of a new one, so nothing has changed. Free some space, then try again.", 22, UI.key("warn")))
 	box.add_child(UI.button("OK", func(): UI.close_sheet(box), 88))
 

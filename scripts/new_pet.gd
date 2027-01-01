@@ -124,7 +124,7 @@ func _clear(to: String, panel := true) -> void:
 	page = to; Kept.show("page", "%s %d" % [to, log.size()])
 	for c in _left.get_children(): _left.remove_child(c); c.queue_free()
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
-	_panel.visible = panel; _dim.visible = to == "ask"; stage.shift = 0.5 if to != "ask" else 0.0
+	_panel.visible = panel; _dim.visible = to == "ask"; stage.shift = Stage.BESIDE if to != "ask" else 0.0
 func _say(t: String, size := 20) -> Label:
 	var l := UI.label("“%s”" % t, size, UI.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; return l
 func _text(t: String, size := 18, c := Color(0, 0, 0, 0)) -> Label:
@@ -313,7 +313,7 @@ func keep() -> void:
 		_box.add_child(_text("Your phone couldn’t save it. Free some space, then try again.", 18, UI.key("warn"))); return
 	pet = r; _clear("done"); var s: Node = SaveFile.new(); s.path = DRAFT
 	if not direct: s.clear()                        # if that fails it's still its own interview, and the next one starts over it
-	s.free(); stage.walk = true; stage.shift = 0.5; var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); _box.add_child(v)
+	s.free(); stage.walk = true; stage.shift = Stage.BESIDE; var v := VBoxContainer.new(); v.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); _box.add_child(v)
 	v.add_child(_text(r.name if r.name != "" else "No name yet", 40, UI.ACCENT)); v.add_child(_text(_first(Recipe.listed(r.names.map(_low))) + ". One animal.", 20))
 	if not Concept.on(): v.add_child(_text("First fight: %s." % Recipe.listed(Recipe.fighters(r).map(func(k: String) -> String: return Recipe.move(r, k).name)), 18, UI.DIM))
 	v.add_child(_say("Day one. %s Keep rolling." % ("It already knows its name." if r.name != "" else "It hasn’t got a name. I give that a week."), 19))
