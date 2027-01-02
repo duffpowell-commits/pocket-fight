@@ -2,6 +2,7 @@ shader_type spatial;
 // The skin of a hand-shaped pet: every animal's markings keep their pattern. Otherwise made_pet.gdshader: the skin of a pet grown on the device, and (marks = true) the locks, scales and feathers that lie on it.
 render_mode cull_disabled, depth_draw_opaque, specular_disabled, ambient_light_disabled;
 #include "res://shaders/made_pet.gdshaderinc"
+#include "res://shaders/scars.gdshaderinc"
 uniform bool marks = false;
 uniform vec3 Hb; uniform vec3 Hl; uniform vec3 Hm; uniform vec3 Bb; uniform vec3 Bl; uniform vec3 Bm; uniform vec3 Tb; uniform vec3 Tl; uniform vec3 Tm;   // head, body, tail: coat, belly, markings
 uniform vec4 Hc; uniform vec4 Bc; uniform vec4 Tc;            // fur, scale, feather, gloss
@@ -64,6 +65,7 @@ void fragment() {
 		}
 		float bare = smoothstep(0.0, 0.35, ey) ; if (K > 4.5) bare = 1.0; if (K < 0.5 || (K > 2.5 && K < 3.5)) { float swell = n3(at * 20.0); float n = mix(0.24, 0.52, tone) + (swell - 0.5) * 0.22; float dry = n3(at * vec3(300.0, 210.0, 70.0)); inkv = smoothstep(n - 0.05, n + 0.06, inkv * bare) * mix(1.0, smoothstep(0.14, 0.34, dry), smoothstep(0.55, 0.92, tone) * 0.40); if (inkv < 0.35 && streak * step(K, 0.5) < 0.5) discard; }
 	}
+	vec2 cut = scars > 0 ? scar(at, mark) : vec2(0.0); if (marks && cut.x + cut.y > 0.3) discard;      // nothing grows back over a scar
 	// WHOSE COAT IS THIS, and what is painted on it. Colors: one palette, the leader's. Markings: each animal's own, and they run on into the next.
 	float n = n3(at * 9.0) - 0.5; float n2 = n3(at * 26.0) - 0.5; float m = v3.z; float leg = v1.w; float ear = v3.y; float up = v1.y; float a = atan(v1.z, up); float L = step(0.5, leg);
 	float ff = edge.x - m + n * 0.10 + n2 * 0.03; float fr_ = m - edge.y + n * 0.10 + n2 * 0.03; float hw = max(step(0.0, ff), step(0.5, v2.w) * step(v2.x, 9.0)) * (1.0 - L); float tw = step(0.0, fr_) * (1.0 - L); float face_ = smoothstep(-1.25, -0.75, v2.x + v2.z * 0.35) * step(0.4, v2.w);
@@ -112,6 +114,7 @@ void fragment() {
 	// GOLD where two animals meet
 	float sd = 9.0; if (joined.x > 0.5) sd = max(abs(ff), seam(ff, px)) + max(L, step(0.5, v2.w)) * 0.3; if (joined.y > 0.5) sd = min(sd, max(abs(fr_), seam(fr_, px)) + L * 0.3); if (joined.w > 0.5) sd = min(sd, seam(ear - 0.30, px) + step(ear, 0.001) * 0.3);
 	if (sd < 0.09) { if (marks && sd < 0.026) discard; c = gild(c, sd, at, tone, shine); }
+	c = scarred(c, cut, INK, tone);
 	ALBEDO = mix(c, vec3(1.0, 0.95, 0.85), flash * 0.30);
 }
 void light() { DIFFUSE_LIGHT += two_tone(NORMAL, LIGHT, ATTENUATION, shine) * LIGHT_COLOR / PI * 0.86; }

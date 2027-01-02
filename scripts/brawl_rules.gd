@@ -9,10 +9,14 @@ const BOAR := {"shove": "", "hook": "tusks", "charge": "legs", "fling": "snout"}
 ## Old Moss, the Forest's ruler (scope doc, section 6): antlers, front legs and throat to break.
 const MOSS := {"shove": "", "gore": "antlers", "slam": "legs", "bellow": "throat"}
 ## Who each of your moves goes for, as the buttons say it.
-const GOES_FOR := {"boar": {"pounce": "legs", "strike": "tusks", "dive": "snout"}, "moss": {"pounce": "legs", "strike": "throat", "dive": "antlers"}}
-const NAMES := {"boar": "WILD BOAR", "moss": "OLD MOSS"}
-const WORDS := {"antlers": "ANTLERS", "throat": "THROAT", "legs": "LEGS", "neck": "NECK", "claws": "CLAWS", "tusks": "TUSKS", "snout": "SNOUT"}
-const MOVE_WORDS := {"bite": "BITE", "pounce": "POUNCE", "strike": "STRIKE", "dive": "DIVE", "dodge": "DODGE",
+const OTTER := {"shove": "", "charge": "legs", "strike": "neck", "splash": "snout"}
+const BAT := {"shove": "", "swoop": "wings"}
+const GOES_FOR := {"bat": {"pounce": "", "strike": "", "dive": "wings"},
+	"otter": {"pounce": "legs", "strike": "neck", "dive": "snout"},
+	"boar": {"pounce": "legs", "strike": "tusks", "dive": "snout"}, "moss": {"pounce": "legs", "strike": "throat", "dive": "antlers"}}
+const NAMES := {"bat": "BAT", "otter": "RIVER OTTER", "boar": "WILD BOAR", "moss": "OLD MOSS"}
+const WORDS := {"wings": "WINGS", "antlers": "ANTLERS", "throat": "THROAT", "legs": "LEGS", "neck": "NECK", "claws": "CLAWS", "tusks": "TUSKS", "snout": "SNOUT"}
+const MOVE_WORDS := {"swoop": "SWOOP", "splash": "SPLASH", "bite": "BITE", "pounce": "POUNCE", "strike": "STRIKE", "dive": "DIVE", "dodge": "DODGE",
 	"gore": "TOSS", "slam": "SLAM", "bellow": "BELLOW", "shove": "SHOVE", "hook": "HOOK", "charge": "CHARGE", "fling": "MUD"}
 
 
@@ -77,6 +81,29 @@ static func pet(t: Node) -> Fighter:
 
 static func boar(t: Node) -> Fighter:
 	return Fighter.new("boar", BOAR, t.boar_hp, t.boar_part_hp)
+
+
+static func bat(t: Node) -> Fighter:
+	return Fighter.new("bat", BAT, t.bat_hp, t.bat_part_hp)
+
+
+static func otter(t: Node) -> Fighter:
+	return Fighter.new("otter", OTTER, t.otter_hp, t.otter_part_hp)
+
+
+## A rush along the stream, a spray across it, teeth in close. An injured swimmer can always shove.
+static func otter_choice(f: Fighter, dist: float, ahead: float, along: bool, last: String) -> String:
+	if ahead < 0.65:
+		return ""
+	var order := ["charge", "splash"] if along else ["splash"]
+	if dist <= 2.2:
+		order = ["strike", "shove", "splash"]
+	elif dist > 4.2:
+		return ""
+	for m: String in order:
+		if f.ready(m) and m != last:
+			return m
+	return last if last in order and f.ready(last) else ""
 
 
 static func moss(t: Node) -> Fighter:

@@ -8,6 +8,7 @@ const Person = preload("res://scripts/person.gd")
 const Map = preload("res://scripts/forest_map.gd")
 const Life = preload("res://scripts/forest_life.gd")
 const Narrator = preload("res://scripts/narrator.gd")
+const WalkHome = preload("res://scripts/walk_home.gd")
 
 static var forest_path := "user://forest.json"      # its own file: a boar fight or the old monster maker never touch it
 
@@ -32,10 +33,18 @@ var _bands: Control                      # black above and below while it lasts,
 var _room := 4.9                 # how far back the camera stands, trunks and all
 var _fight_k := 0.0              # 0 walking about, 1 the fight's own camera
 var _sleep_btn: Button
+var _home: WalkHome              # you lost, and they're carrying your pet home
+var _skip_btn: Button
+const SEE_IT := 3.6                      # seconds: the morning after, the picture starts on the new scar and backs away
+var _see := 0.0
+var _new_scar := {}
 var _dark: ColorRect
 var _asleep_ms := 0                # since when the screen has been dark, 0 = awake
 var _hour_drawn := -1.0
 var _last_step := 0
+var _migrating := false
+var _epoch := ""                   # changes only at START OVER
+var _revision := 0                 # accepted checkpoints within this browser game
 var _text := ""                    # the save as it was last written
 
 
@@ -52,6 +61,8 @@ func _open() -> void:
 	person = Person.new()
 	add_child(person)
 	life = Life.new()
+	life.bat = sim.bat.b
+	life.otter = sim.otter.b
 	add_child(life)
 	place.see_past(life.get_node("Treehouse"))
 	narrator = Narrator.new()
@@ -68,6 +79,9 @@ func _open() -> void:
 	narrator.add_child(_bands)
 	narrator.move_child(_bands, 0)
 	var d := _read()
+	_epoch = d.get("epoch", "") if not d.is_empty() else journal().get("epoch", "")
+	_revision = _number(d)
+	_migrating = Kept.page != null and d.get("_version") == 1 and ForestSim.opens(d.get("forest"))
 	_begin(d.get("forest") if d.get("forest") is Dictionary else {})
 
 
@@ -101,7 +115,7 @@ func _begin(from: Dictionary = {}) -> void:
 
 ## Your person beside the pet, not on it.
 func _settle() -> void:
-	person.position = Map.push_out(sim.pet.at + Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * 1.3 - sim.pet.fwd() * 0.9, 0.3)
+	person.position = Map.push_out(sim.pet.at + Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * 1.3 * _side - sim.pet.fwd() * 0.9, 0.3)
 	person.face = sim.pet.face
 	person.speed = 0.0
 
@@ -110,12 +124,18 @@ func _settle() -> void:
 
 func checkpoint() -> bool:
 	_saved_ms = Time.get_ticks_msec()
+	var state := {"forest": sim.to_dict()}
+	if _epoch != "":
+		state.epoch = _epoch
+	if Kept.page != null:
+		state.revision = _revision + 1
 	var s := Store.new()
 	s.path = forest_path
+	s.version = Store.FOREST_VERSION
 	var since := Kept.now()
-	var ok := s.write({"forest": sim.to_dict()})
+	var ok := s.write(state, _commit)
 	if ok:
-		Kept.hold(forest_path, s.last_text, Store.VERSION)
+		_migrating = false
 		_text = s.last_text
 		kept.ask(forest_path, s.last_text, since)
 	s.free()
@@ -123,6 +143,23 @@ func checkpoint() -> bool:
 	if ok:
 		_keep_count()
 	return ok
+
+
+## No file, tally, or acknowledgement for a refused snapshot. A stale scene cannot cross a reset.
+func _commit(text: String) -> bool:
+	var active := journal()
+	if active.has("blocked") or active.get("pending") == true or active.get("epoch", "") != _epoch:
+		return false
+	if (Kept.page != null and _number(active) > _revision) or not Kept.hold(forest_path, text, Store.FOREST_VERSION):
+		return false
+	if Kept.page != null:
+		_revision += 1
+	return true
+
+
+static func _number(record: Dictionary) -> int:
+	var n: Variant = record.get("revision")
+	return int(n) if n is float and is_finite(n) and n > 0 and n < 9e15 else 0
 
 
 ## The tally follows the save, never the other way round. The save says how many fights the Forest has had; the tally remembers how many
@@ -155,12 +192,52 @@ func _forget() -> bool:
 
 
 func save_words() -> String:
+	if _migrating and save_failed:
+		return "Couldn't update this Forest. Free up browser storage to save your progress."
 	if save_failed and sim.over != "":
 		return RESULT_WAITS if _tries < RESULT_TRIES else RESULT_STUCK
 	var at := kept.state()
-	if at == Kept.NO and _text != "" and Kept.held(forest_path, Store.VERSION) == _text:
+	if at == Kept.NO and _text != "" and Kept.held(forest_path, Store.FOREST_VERSION) == _text:
 		at = Kept.YES                    # the browser took too long over the file, but the small storage has all of it, so you do come back to this
 	return CANT_SAVE if save_failed else SAVE_WORDS[at]
+
+
+## One authoritative record per save version. On a phone the file itself is the journal.
+static func journal() -> Dictionary:
+	var record: Dictionary
+	if Kept.page == null:
+		var store := Store.new()
+		store.path = forest_path
+		record = store.read()
+		store.free()
+	else:
+		var raw: Variant = Kept.page.held(Kept.note(forest_path, Store.FOREST_VERSION))
+		if not raw is String:
+			return {"blocked": true}
+		var j := JSON.new()
+		if raw == "" or j.parse(Kept.verified(raw)) != OK or not j.data is Dictionary:
+			return {}
+		record = j.data
+	if record.get("_version") != Store.FOREST_VERSION:
+		return {}
+	if (record.has("epoch") and not record.epoch is String) or (record.get("pending") == true and (not record.has("epoch") or record.get("cleared") != true)):
+		return {"blocked": true}
+	return record
+
+
+## Intent first, completion after the old files are durably empty. Both use the same key as an ordinary save.
+static func forget_note(epoch := "", pending := false) -> bool:
+	var cleared := {"cleared": true, "epoch": epoch, "pending": pending}
+	if Kept.page == null:
+		var store := Store.new()
+		store.path = forest_path
+		store.version = Store.FOREST_VERSION
+		var ok := store.write(cleared)
+		store.free()
+		return ok
+	cleared._version = Store.FOREST_VERSION
+	cleared._saved_at = Time.get_unix_time_from_system()
+	return Kept.hold(forest_path, JSON.stringify(cleared), Store.FOREST_VERSION)
 
 
 ## Is there a Forest to come back to? (The title asks.)
@@ -173,19 +250,43 @@ static func saved() -> bool:
 static func _read() -> Dictionary:
 	var s := Store.new()
 	s.path = forest_path
+	s.version = Store.FOREST_VERSION
 	var d := s.read()
 	s.free()
+	var version := Store.FOREST_VERSION
+	var text := Kept.held(forest_path, version)
+	# Only before the first v2 checkpoint. Never write the older tab's name.
+	if text == "" and (d.is_empty() or d.get("_version") == 1):
+		version = 1
+		text = Kept.held(forest_path, version)
 	var j := JSON.new()
-	if j.parse(Kept.held(forest_path, Store.VERSION)) != OK or not j.data is Dictionary or not ForestSim.opens(j.data.get("forest")):
+	if j.parse(text) != OK or not j.data is Dictionary or j.data.get("_version") != version:
+		return d
+	if not j.data.get("_saved_at") is float or not is_finite(j.data["_saved_at"]):
 		return d
 	var at: float = j.data["_saved_at"]
 	var file: Variant = d.get("_saved_at")
-	return j.data if at > (file if file is float else 0.0) or not ForestSim.opens(d.get("forest")) else d
+	var newer: bool = at > (file if file is float else 0.0)
+	if version == Store.FOREST_VERSION and j.data.get("cleared") is bool and j.data.cleared:
+		return {}
+	if not ForestSim.opens(j.data.get("forest")):
+		return d
+	# Compare clocks only within a generation. An older tab may have flushed its file after our loss.
+	if version == Store.FOREST_VERSION and (d.get("_version") == 1 or j.data.get("epoch", "") != d.get("epoch", "")):
+		return j.data
+	if version == Store.FOREST_VERSION and _number(j.data) != _number(d) and ForestSim.opens(d.get("forest")):
+		return j.data if _number(j.data) > _number(d) else d
+	return j.data if newer or not ForestSim.opens(d.get("forest")) else d
 
 
 # ---------------------------------------------------------------- one frame
 
 func _process(dt: float) -> void:
+	if _home != null:                               # nothing else goes on while they walk
+		_tell_save()
+		if _home.step(minf(dt, 0.05)):
+			_sleep()
+		return
 	if _show > 0.0 and not paused:                  # nobody moves while he has the picture
 		_show = maxf(0.0, _show - minf(dt, 0.05)) if sim.boar_mood != "fight" else 0.0
 		if _show == 0.0:
@@ -198,6 +299,9 @@ func _process(dt: float) -> void:
 	_wake()
 	if paused:
 		return
+	if _see > 0.0 and _asleep_ms == 0:
+		_see = maxf(0.0, _see - minf(dt, 0.05) * (1.0 if _steer() == Vector2.ZERO else 6.0))      # you're off already
+	_hud.modulate.a = minf(1.0 - _showing(), 1.0 - _seeing())
 	if sim.over != "" and save_failed and _tries < RESULT_TRIES and Time.get_ticks_msec() - _saved_ms > SAVE_EVERY * 1000.0:
 		_tries += 1
 		checkpoint()
@@ -224,8 +328,8 @@ func _process(dt: float) -> void:
 	person.position = sim.moss_out(Map.push_out(person.position, 0.25), 0.25)
 	_still = _still + dt if sim.watching() and sim.stick.length() < 0.05 else 0.0
 	_peek = move_toward(_peek, 1.0 if _still > 0.6 else 0.0, dt * (0.8 if _still > 0.6 else 1.8 if not sim.fighting() and sim.over == "" else 6.0))      # a fight takes the picture back at once
-	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour, sim.mine)
-	place.sparks(p.at, sim.night())
+	life.live(dt, p.at, cam.global_position, sim.night(), sim.hour, sim.holds_forest(), sim.otter_mood == "swim", sim.bat_mood == "fly")
+	place.sparks(p.at, sim.night(), sim.holds_forest())
 	life.set_ladder(sim.ladder, sim.lifting, sim.moss_size())
 	sim.story.near = life.near(p.at)
 	_narrate(dt)
@@ -346,6 +450,24 @@ func _camera(k: float, dt: float) -> void:
 		_past_the_grass(smoothstep(0.0, 1.0, _peek))
 	if _show > 0.0:
 		_his_picture(_showing())
+	if _see > 0.0:
+		_scar_picture(_seeing())
+
+
+## 1 right up to it, 0 the usual picture.
+func _seeing() -> float:
+	return smoothstep(0.0, 1.0, _see / (SEE_IT * 0.5)) if _see > 0.0 else 0.0
+
+
+func _scar_picture(k: float) -> void:
+	var at: Vector3 = sim.pet.b.scar_point(_new_scar)
+	if not at.is_finite():
+		_see = 0.0
+		return
+	var out := Vector3(cos(sim.pet.face), 0, -sin(sim.pet.face)) * float(_new_scar.side)
+	var from: Vector3 = at + (out + sim.pet.fwd() * 0.25).normalized() * (1.55 if not upright() else 2.0) + Vector3(0, 0.40, 0)
+	cam.global_transform = cam.global_transform.interpolate_with(Transform3D(Basis(), from).looking_at(at, Vector3.UP), k)
+	cam.v_offset *= 1.0 - k
 
 
 func _to_ladder() -> Vector3:
@@ -504,6 +626,17 @@ func _clock(c: Vector2) -> void:
 func _react(e: Dictionary) -> void:
 	super(e)
 	match e.kind:
+		"night_fight":
+			_say("BAT", "Dodge sideways. DIVE hits wings.", 1.5)
+			narrator.drop()
+			_music()
+		"river_fight":
+			_say("RIVER OTTER", "Dodge across its charge.", 1.5)
+			narrator.drop()
+			_music()
+		"river_left", "night_left":
+			_music()
+			checkpoint()
 		"noticed":
 			_say("WILD BOAR", "It saw you.", 1.6)
 			_enter_fight()
@@ -606,47 +739,119 @@ func _dress() -> void:
 # ---------------------------------------------------------------- after a fight
 
 func _card(won: bool, _n: Array) -> void:
+	if _home != null:
+		return
 	pad.let_go()
 	_close_sheet()
 	_sheet = UI.sheet(_over_layer(), 660)
 	var him: bool = sim.boar == sim.moss
 	var title := ("THE FOREST IS YOURS" if won else "OLD MOSS WINS") if him else ("THE BOAR IS DOWN" if won else "THE BOAR WINS")
+	if sim.boar == sim.bat:
+		title = "THE BAT IS DOWN" if won else "THE BAT WINS"
+	if sim.boar == sim.otter:
+		title = "THE OTTER IS DOWN" if won else "THE OTTER WINS"
 	_sheet.add_child(UI.label(title, 34, UI.key("good") if won else UI.key("bad")))
 	for line in Rules.story(sim.pet.f, sim.boar.f):
 		_sheet.add_child(UI.label(line, 22))
-	_sheet.add_child(UI.label(("Old Moss won't stand in your way again." if him else "Another boar moves in at dawn.") if won else "It sleeps it off until morning.", 20, UI.DIM))
+	var note := "It sleeps it off until morning."
+	if won and him:
+		note = "Old Moss yields. BITE hits harder from now on."
+	elif won and sim.boar == sim.otter:
+		note = ("You won the Forest back. " if sim.reclaimed else "") + ("STRIKE hits harder." if sim.first_power else "STRIKE is already stronger.")
+	elif won and sim.boar == sim.bat:
+		note = ("You won the Forest back. " if sim.reclaimed else "") + ("DIVE hits harder." if sim.first_power else "DIVE is already stronger.")
+	elif won:
+		note = "Another boar moves in at dawn."
+		if sim.beaten == 1:
+			note = "POUNCE hits harder from now on."
+		if sim.reclaimed:
+			note = "You won the Forest back. " + note
+	elif sim.lost_to == "bat":
+		note = "The bat holds the Forest. Beat it at night to win it back."
+	elif sim.lost_to == "otter":
+		note = "The otter holds the Forest. Beat it in the stream to win it back."
+	elif sim.lost_to == "boar":
+		note = "The boar holds the Forest. Beat it to win it back."
+	_sheet.add_child(UI.label(note, 20, UI.DIM))
 	_add_save_line()
 	if won:
 		get_node("/root/Audio").sfx("level")
 		_sheet.add_child(UI.button("KEEP GOING", _walk_on, 88))
 	else:
-		_sheet.add_child(UI.button("WAKE UP AT HOME", _sleep, 88))
+		_sheet.add_child(UI.button("CARRY IT HOME", _carry, 88))
 	_sheet.add_child(UI.button("TITLE", leave))
 
 
 func _walk_on() -> void:
 	_close_sheet()
+	_clear_floats()
 	sim.walk_on()
 	_music()
 	checkpoint()
 
 
-## Home, dark, morning.
-func _sleep() -> void:
+## They pick it up and carry it home. SKIP goes straight to the morning.
+func _carry() -> void:
+	if sim.over != "lost" or _home != null:
+		return
 	_close_sheet()
 	pad.let_go()
+	_black(1.0)
+	_hud.visible = false
+	narrator.visible = false
+	narrator.stop()
+	life.set_ladder(1.0, false, sim.moss_size())
+	_skip_btn = UI.button("SKIP", _skip_home)
+	_skip_btn.theme = UI.theme()
+	_skip_btn.custom_minimum_size = Vector2(150, 72)
+	_over_layer().add_child(_skip_btn)
+	_skip_btn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_home = WalkHome.new(self)
+
+
+func _skip_home() -> void:
+	if _home != null:
+		_sleep()
+
+
+func _carried() -> void:
+	if _home == null:
+		return
+	_home.done()
+	_home = null
+	_skip_btn.queue_free()
+	_skip_btn = null
+	_hud.visible = true
+
+
+func _black(much: float) -> void:
 	if _dark == null:
 		_dark = ColorRect.new()
 		_dark.color = Color(0.03, 0.03, 0.06)
 		_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_over_layer().add_child(_dark)
-	_dark.modulate.a = 1.0
+		_dark.get_parent().move_child(_dark, 0)
+	_dark.modulate.a = much
+
+
+## Home, dark, morning. After a lost fight the first thing you see is what it left.
+func _sleep() -> void:
+	_new_scar = sim.new_scar if sim.over == "lost" else {}
+	_carried()
+	_close_sheet()
+	pad.let_go()
+	_black(1.0)
 	sim.sleep()
 	_clean()
 	_dist = 4.9
 	_fight_k = 0.0
 	_yaw = sim.pet.face + 0.25
+	_see = 0.0
+	if not _new_scar.is_empty() and sim.pet.b.scar_point(_new_scar).is_finite():
+		_see = SEE_IT
+		_yaw = sim.pet.face + 1.15 * _new_scar.side
+		_side = -float(_new_scar.side)                   # and nobody in front of it
 	_settle()
 	place.at(sim.hour)
 	_camera(1.0, 1.0)
@@ -676,9 +881,28 @@ func leave() -> void:
 
 
 func pause(title: String = "PAUSED") -> void:
+	if paused or sim.over != "":
+		return
 	super(title)
 	if _sheet == null:
 		return
+	if sim.lost_to == "boar":
+		_sheet.add_child(UI.label("Beat the boar to win back the Forest.", 22, UI.key("warn")))
+	if sim.lost_to == "otter":
+		_sheet.add_child(UI.label("Beat the otter in the stream to win back the Forest.", 22, UI.key("warn")))
+	if sim.lost_to == "bat":
+		_sheet.add_child(UI.label("Beat the bat at night to win back the Forest.", 22, UI.key("warn")))
+	if sim.beaten > 0 or sim.mine or sim.otter_won or sim.bat_won:
+		var stronger := PackedStringArray()
+		if sim.beaten > 0:
+			stronger.append("POUNCE")
+		if sim.mine:
+			stronger.append("BITE")
+		if sim.otter_won:
+			stronger.append("STRIKE")
+		if sim.bat_won:
+			stronger.append("DIVE")
+		_sheet.add_child(UI.label("Stronger moves  ·  " + " + ".join(stronger), 22))
 	for b: Node in _sheet.find_children("*", "Button", true, false):
 		if b.text == "START OVER":         # nothing here is over: your days are kept
 			b.queue_free()

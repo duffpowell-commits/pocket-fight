@@ -25,7 +25,7 @@ const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Th
 static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
-const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!", "gore": "TOSS!", "slam": "SLAM!", "bellow": "BELLOW!"}
+const TELL_WORDS := {"swoop": "SWOOP!", "strike": "STRIKE!", "splash": "SPLASH!", "charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!", "gore": "TOSS!", "slam": "SLAM!", "bellow": "BELLOW!"}
 
 static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
 
@@ -75,6 +75,7 @@ var _sub: Label
 var _banner_left := 0.0
 var _break_half_width := 0.0
 var _tell: Label
+var _cue_target := ""
 var _floats: Array = []          # [label, world point, seconds left]
 var _mark: MeshInstance3D        # telegraph on the ground
 var _pause_btn: Button
@@ -239,6 +240,7 @@ func _begin(from: Dictionary = {}) -> void:
 
 ## Nothing of the last fight's throws and blows is left in the camera or the air.
 func _clean() -> void:
+	_clear_floats()
 	_mo = 0.0
 	_give = {"boar": 0.0, "person": 0.0}
 	_punch = 0.0
@@ -413,7 +415,13 @@ func _draw_bars() -> void:
 	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), Rules.NAMES[sim.boar.who])
 	var cw := (bw - 16.0) / 3.0
 	var i := 0
-	for m: String in ["charge", "hook", "fling"] if sim.boar.who == "boar" else ["slam", "gore", "bellow"]:
+	var moves := ["charge", "hook", "fling"] if sim.boar.who == "boar" else ["slam", "gore", "bellow"]
+	if sim.boar.who == "otter":
+		moves = ["charge", "strike", "splash"]
+	elif sim.boar.who == "bat":
+		moves = ["swoop"]
+		cw = bw
+	for m: String in moves:
 		var part: String = sim.boar.f.moves[m]
 		var r := Rect2(x + i * (cw + 8.0), box.position.y + 26, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
@@ -460,6 +468,14 @@ func _say(big: String, small: String, secs: float) -> void:
 	_break_half_width = 0.0
 
 
+func _clear_floats() -> void:
+	for f: Array in _floats:
+		f[0].hide()
+		f[0].queue_free()
+	_floats.clear()
+	_cue_target = ""
+
+
 func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
 	var l := _line(size, 0)
 	l.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -467,6 +483,7 @@ func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.text = text
 	l.add_theme_color_override("font_color", c)
+	_cue_target = sim.boar.who
 	_floats.append([l, at, 0.8])
 
 
@@ -496,6 +513,9 @@ func _process(dt: float) -> void:
 	for i in steps:                               # of a step left over made a speed out of next to no time, and threw your pet across the Forest
 		sim.step(dt / steps)
 	_fell = 0.0 if sim.over == "" else _fell + (dt if sim.freeze <= 0.0 else 0.0)
+	# Discard only the previous fight's cues, before reacting to hits on the new target.
+	if not _floats.is_empty() and _cue_target != sim.boar.who:
+		_clear_floats()
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
@@ -569,7 +589,7 @@ func add_trauma(a: float) -> void:
 
 ## How much more of the picture this one needs than a boar: Old Moss is twice as tall, antlers and all.
 func _bigger() -> float:
-	return 0.0 if sim.boar.who == "boar" else 1.0
+	return 1.0 if sim.boar.who == "moss" else 0.0
 
 
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
@@ -697,6 +717,8 @@ func _others(_who: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for way: float in [1.1, -1.1]:
 		out.append(sim.boar.at + sim.boar.fwd() * way * sim.boar.b.size + Vector3(0, 0.6, 0))
+	if sim.boar.who == "bat":
+		out.append(sim.boar.b.ball(["head", Vector3(0, 0.5, 0), 0.0]))
 	if sim.boar.who == "moss" and sim.over == "":                  # his face, and the root of his antlers
 		var b: Node3D = sim.boar.b
 		out.append(b.ball(["head", Vector3(0, 0.22, -0.1), 0.0]))
@@ -773,14 +795,17 @@ func _telegraph() -> void:
 		_mark.rotation.y = b.face
 		var k: float = 1.0 - b.left / b.full
 		var reach: float = sim.t.n(b.who, b.move, "reach" if b.move != "slam" else "wide")
+		if b.move == "swoop":
+			reach = b.at.distance_to(b.to) + 0.72
 		m.set_shader_parameter("tint", UI.key("bad"))
 		m.set_shader_parameter("full", k)
-		m.set_shader_parameter("fan", b.move != "charge")
+		m.set_shader_parameter("fan", b.move not in ["charge", "swoop"])
 		m.set_shader_parameter("start", 0.55 * size)
-		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam"] else 0.0))
-		m.set_shader_parameter("wide", {"charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
+		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam", "splash", "swoop"] else 0.0))
+		m.set_shader_parameter("wide", {"swoop": 0.52, "strike": 0.46, "splash": 0.52, "charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
 		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
-		if not cam.is_position_behind(p):
+		_tell.visible = not cam.is_position_behind(p)
+		if _tell.visible:
 			_tell.text = TELL_WORDS[b.move]
 			_tell.position = _on_hud(p) - _tell.size * 0.5
 			_tell.position.y = maxf(_tell.position.y, (104.0 if _banner_left <= 0.0 else 184.0) + (WORDS_LOWER if upright() else 0.0))       # never over the boar's health
@@ -801,27 +826,47 @@ func _words(dt: float) -> void:
 		var l: Label = f[0]
 		if f[2] <= 0.0:
 			_floats.erase(f)
+			l.hide()       # queue_free alone can leave a final frame of the old word
 			l.queue_free()
 			continue
 		l.visible = not cam.is_position_behind(f[1])
 		l.position = _on_hud(f[1]) - l.size * 0.5
-		if _banner_left > 0.0 and _break_half_width > 0.0 and l.visible:
+		if l.visible:
 			# Place the broken part first, even if CLOSE! arrived before the hit.
-			if _banner.text.begins_with(l.text + " "):
+			if _banner_left > 0.0 and _break_half_width > 0.0 and _banner.text.begins_with(l.text + " "):
 				cues.push_front(l)
 			else:
 				cues.append(l)
 		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
 	if not cues.is_empty():
-		_place_break_cues(cues)
+		_place_cues(cues)
 
 
 ## Keep normal projections when possible. If they split the free space, pack from the
 ## subtitle once. A cue that still cannot fit keeps fading and can return next frame.
-func _place_break_cues(cues: Array[Label]) -> void:
-	var below := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size") + 2.0
+func _place_cues(cues: Array[Label]) -> void:
+	# Both health bars, meter frames and pause share the top strip, even before the first break.
+	var top_strip := _boar_box().end.y + 7.0
+	var reserved: Array[Rect2] = [Rect2(0, 0, _hud.size.x, top_strip), _pause_btn.get_rect().grow(4)]
+	var below := top_strip
+	if _banner_left > 0.0:
+		for line: Label in [_banner, _sub]:
+			if line.text.is_empty():
+				continue
+			var font := line.get_theme_font("font")
+			var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+			var box := line.get_rect()
+			box.size.x = minf(width, box.size.x)
+			box.position.x += (line.size.x - box.size.x) * 0.5
+			box.size.y = maxf(box.size.y, line.get_line_height())
+			box = box.grow(line.get_theme_constant("outline_size"))
+			reserved.append(box)
+			below = maxf(below, box.end.y + 2.0)
+	# The pulsing warning scales around its center. Measure it in HUD space, including the ink.
+	for line: Label in [_tell, _hud.get_node("ClearNote")]:
+		if line.visible and not line.text.is_empty():
+			reserved.append(line.get_transform() * Rect2(Vector2.ZERO, line.size).grow(line.get_theme_constant("outline_size")))
 	# The sound caption is on a higher layer. A cue behind it is still unreadable.
-	var reserved: Array[Rect2] = []
 	var subs := get_node("/root/Subs")
 	if subs._bg.visible:
 		var rect: Rect2 = subs._bg.get_rect()
@@ -847,8 +892,9 @@ func _place_break_cues(cues: Array[Label]) -> void:
 			l.position.x += x - box.position.x
 			box.position.x = x
 			var across := absf(box.get_center().x - _hud.size.x * 0.5) < _break_half_width + box.size.x * 0.5
-			var top := below if across or Rules.WORDS.find_key(l.text) != null else 0.0
-			if compact and top > 0.0:
+			var breaking := _banner_left > 0.0 and _break_half_width > 0.0
+			var top := below if breaking and (across or Rules.WORDS.find_key(l.text) != null) else top_strip
+			if compact:
 				box.position.y = top
 			box.position.y = _free_row(box, top, placed)
 			l.visible = box.position.y >= 0.0
@@ -890,6 +936,9 @@ func _steps(_dt: float) -> void:
 	var l: bool = b.b._phase < 0.5
 	if l != _step_l and b.b._pace > 0.3 and sim.over == "":
 		_step_l = l
+		if b.who == "otter":
+			_sfx("step_water", 1.25, -12.0)
+			return
 		_sfx("beast_thud", 1.5 if b.move != "charge" else 1.1, -16.0 if b.move != "charge" else -5.0)
 		if b.move == "charge":
 			_dust(b.at, 5, 0.8)
@@ -909,7 +958,11 @@ func _cue(text: String) -> void:
 func _react(e: Dictionary) -> void:
 	match e.kind:
 		"tell":
-			if e.who != "pet":
+			if e.who == "bat":
+				_sfx("beast_whoosh", 0.8, -4.0)
+			elif e.who == "otter":
+				_sfx("step_water", 0.85, -5.0)
+			elif e.who != "pet":
 				_sfx({"charge": "beast_squeal", "hook": "beast_grunt", "fling": "beast_scrape", "shove": "beast_grunt", "gore": "beast_grunt", "slam": "beast_grunt", "bellow": "beast_scrape"}[e.move], {"shove": 1.25}.get(e.move, 1.0) * (0.55 if e.who == "moss" else 1.0))
 				if e.move in ["charge", "fling"]:
 					_dust(e.at, 8, 0.6)
@@ -922,6 +975,11 @@ func _react(e: Dictionary) -> void:
 				_sfx("beast_whoosh", {"bite": 1.6, "strike": 1.3}.get(e.move, 1.0), -6.0)
 				if e.move == "pounce":
 					_sfx("beast_yip", 1.0, -6.0)
+			elif e.move == "splash":
+				_sfx("beast_whoosh", 1.1, -4.0)
+				for i in 6:
+					var at: Vector3 = e.at + sim.boar.fwd() * sim.t.otter_splash_reach * (i + 1) / 6.0
+					_puff(at, 6, UI.PAPER, 0.06, 2.2, 0.24, 2.0, 180.0)
 			elif e.move == "fling":
 				_fling()
 			elif e.move == "bellow":
@@ -970,7 +1028,7 @@ func _hit(e: Dictionary) -> void:
 	_punch = maxf(_punch, clampf(e.power * 1.1 - 0.15, 0.0, 1.0))
 	_shoved = way * 0.22 * e.power * shake
 	_tilt = -_tilt
-	if e.power > 0.7:
+	if e.power > 0.7 and sim.boar.who != "otter":
 		_dust(_struck.at, 6 + int(8 * e.power), 0.9)
 		_clods(_struck.at, way, 5 + int(6 * e.power))
 	if on_pet and e.move in ["charge", "hook", "gore", "slam"]:

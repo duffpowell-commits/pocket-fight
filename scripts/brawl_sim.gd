@@ -11,9 +11,11 @@ const FOLDERS := {"pet": "", "boar": "res://assets/pets/boar", "moss": "res://as
 ## How much room each body takes: [ahead of its middle, radius], metres before size. Long animals, not balls.
 const EASE := 0.06                # metres
 const ROOM := {"pet": [[0.62, 0.17], [0.18, 0.24], [-0.25, 0.22]], "boar": [[0.93, 0.18], [0.45, 0.32], [0.0, 0.34], [-0.42, 0.28]],
+	"bat": [[0.39, 0.15], [0.1, 0.18], [-0.23, 0.15]],
+	"otter": [[0.72, 0.16], [0.25, 0.20], [-0.28, 0.18]],
 	"moss": [[0.92, 0.15], [0.50, 0.28], [0.05, 0.31], [-0.45, 0.29]]}
 ## How far into its blow each move can start to hurt: the teeth have to arrive first.
-const HURTS_FROM := {"bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3, "gore": 0.0, "slam": 0.45, "bellow": 0.18}
+const HURTS_FROM := {"swoop": 0.55, "splash": 0.3, "bite": 0.45, "strike": 0.5, "pounce": 0.90, "dive": 0.84, "hook": 0.0, "shove": 0.35, "charge": 0.05, "fling": 0.3, "gore": 0.0, "slam": 0.45, "bellow": 0.18}
 ## Not a move of its own: what a blow does to you.
 const REELS := ["hurt", "tossed", "bowled", "stun", "down", "win"]
 const PAWS_AHEAD := 0.60         # and its front paws, when it comes down on something
@@ -73,6 +75,12 @@ var _ai_side := 1.0
 
 func _init() -> void:
 	t = Tuning.new()
+
+
+func _notification(what: int) -> void:
+	# Both halves hold each other. Drop the back edge when the simulation is destroyed.
+	if what == NOTIFICATION_PREDELETE and pet != null:
+		pet.foe = null
 
 
 func _ready() -> void:
@@ -182,6 +190,10 @@ func say(kind: String, d: Dictionary = {}) -> void:
 # ---------------------------------------------------------------- the player
 
 ## A tap. If the pet is busy it waits a moment (`buffer`) and goes as soon as it can.
+func target_name() -> String:
+	return boar.who
+
+
 func press(move: String) -> void:
 	if over != "":
 		return
@@ -248,7 +260,7 @@ func _aim_for(s: Half, move: String) -> String:
 
 func begin(s: Half, move: String) -> void:
 	var tell: float = t.n(s.who, move, "tell")
-	if s != pet and angry():
+	if s != pet and move != "swoop" and angry():
 		tell /= t.boar_angry_speed
 	s.aim = _aim_for(s, move)
 	s.landed = false
@@ -327,7 +339,7 @@ func _act(s: Half, dt: float) -> void:
 			# It keeps you in its sights while it winds up, less and less as the blow gets closer.
 			var rate: float = (t.pet_turn if s == pet else t.get(s.who + "_turn") * 1.5) * (1.0 - k * (0.4 if s == pet else 0.85))
 			_turn(s, _bearing(s), rate, dt)
-			if s.move == "charge" and k < 0.75:            # it backs off to get a run at you
+			if s.who == "boar" and s.move == "charge" and k < 0.75:            # it backs off to get a run at you
 				s.at -= s.fwd() * t.boar_back_up * dt / s.full
 			if s.move == "dive":
 				s.air = t.pet_dive_high * _tall() * (1.0 - pow(1.0 - k, 2.2))
@@ -377,7 +389,7 @@ func _act(s: Half, dt: float) -> void:
 
 ## How high things are on the one you're up against, beside a boar.
 func _tall() -> float:
-	return 1.0 if boar.who == "boar" else 1.45
+	return 1.45 if boar.who == "moss" else 1.0
 
 
 ## Where a dive comes down: front paws on the part it's meant for, on top of it.
@@ -438,10 +450,10 @@ func _free(s: Half) -> void:
 func _try_hit(s: Half, k: float) -> void:
 	var foe := s.foe
 	var got := {}
-	if s.move in ["fling", "bellow", "slam"]:
+	if s.move in ["fling", "bellow", "slam", "splash"]:
 		# Clods of dirt, a roar, or the ground under his feet: a fan in front of it, a good few steps long.
 		var d := _flat(foe.at - s.at)
-		if d.length() < t.n(s.who, s.move, "reach" if s.move != "slam" else "wide") and s.fwd().dot(d.normalized()) > {"fling": 0.86, "bellow": 0.84, "slam": 0.10}[s.move] and foe.air < 0.9:
+		if d.length() < t.n(s.who, s.move, "reach" if s.move != "slam" else "wide") and s.fwd().dot(d.normalized()) > {"splash": 0.86, "fling": 0.86, "bellow": 0.84, "slam": 0.10}[s.move] and foe.air < 0.9:
 			got = {"part": s.aim, "at": foe.b.part_at("claws" if foe.who == "pet" else "")}
 	else:
 		got = s.b.touches(foe.b, s.move, s.aim)
@@ -453,9 +465,13 @@ func _try_hit(s: Half, k: float) -> void:
 	_land(s, got)
 
 
+func _damage(s: Half) -> float:
+	return t.n(s.who, s.move, "dmg")
+
+
 func _land(s: Half, got: Dictionary) -> void:
 	var foe := s.foe
-	var dmg: float = t.n(s.who, s.move, "dmg")
+	var dmg := _damage(s)
 	var part_dmg: float = t.n(s.who, s.move, "part")
 	if god and foe == pet:
 		dmg = 0.0

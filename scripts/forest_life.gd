@@ -1,5 +1,5 @@
 extends Node3D
-## Who else lives in the Forest: an otter in the stream and a bat over the trees at night. They're there to be watched. Nobody fights them yet.
+## Who else lives in the Forest: an otter in the stream and a bat over the trees at night. Each shares its body with the fight.
 ## And the rotted treehouse, with the rope ladder Old Moss keeps pushing back up (forest_sim.gd moves him) and what's cut into its post.
 ## forest.gd calls live() once a frame; what's far away or asleep isn't drawn.
 
@@ -22,9 +22,11 @@ var _lifted := false
 
 
 func _ready() -> void:
-	otter = _add("otter", 0.80)
-	otter.position = Vector3(-6.0, 0, Map.stream(-6.0))
-	bat = _add("bat", 0.72)
+	if otter == null:
+		otter = _add("otter", 0.80)
+		otter.position = Vector3(-6.0, 0, Map.stream(-6.0))
+	if bat == null:
+		bat = _add("bat", 0.72)
 	bat.set_wing(1.0)
 	_treehouse()
 
@@ -47,17 +49,19 @@ func set_detail(n: int) -> void:
 
 
 ## `pet` is where the player's animal is, `eye` the camera.
-func live(dt: float, pet: Vector3, eye: Vector3, night: bool, hour: float, yours := false) -> void:
+func live(dt: float, pet: Vector3, eye: Vector3, night: bool, hour: float, yours := false, swimming := true, flying := true) -> void:
 	_t += dt
-	_otter(dt, pet, yours)
-	otter.visible = otter.position.distance_to(eye) < FAR
-	_bat(dt, night, hour)
-	bat.visible = night and bat.position.distance_to(eye) < FAR
+	if swimming:
+		_otter(dt, pet, yours)
+		otter.visible = otter.position.distance_to(eye) < FAR
+	if flying:
+		_bat(dt, night, hour)
+		bat.visible = night and bat.position.distance_to(eye) < FAR
 
 
 ## How far off each of them is, for the narrator.
 func near(p: Vector3) -> Dictionary:
-	return {"otter": otter.position.distance_to(p), "bat": (bat.position * Vector3(1, 0, 1)).distance_to(p) if bat.visible else INF}
+	return {"otter": otter.position.distance_to(p) if otter.visible else INF, "bat": (bat.position * Vector3(1, 0, 1)).distance_to(p) if bat.visible else INF}
 
 
 ## Up and down the stream with its chin up. It keeps clear of you, and stops to look when you're not too near. Once the Forest is yours it only moves over.

@@ -4,6 +4,7 @@ extends "res://scripts/pet_3d.gd"
 ## so a blow lands where you see it land.
 
 const MyPet = preload("res://scripts/pets/my_pet.gd")
+const Scars = preload("res://scripts/scars.gd")
 
 ## Wind-up and blow for each move, as pose numbers (pet_3d.gd `pose`). The walk carries on underneath.
 const MOVES := {
@@ -29,6 +30,7 @@ const MOVES := {
 	"hurt": {"live": {"body": Vector3(0, -0.05, 0.14), "arch": 0.10, "roll": 0.12, "neck": Vector3(0.6, 0.5, 0.2), "flat": 0.8}},
 	"stun": {"live": {"body": Vector3(0, -0.16, 0), "roll": 0.10, "neck": Vector3(-0.45, 0.2, 0.3), "head": Vector3(0, 0, 0.25), "tail": -0.8, "flat": 0.9, "splay": Vector3(0.07, 0, 0)}},
 	"down": {"live": {"body": Vector3(0, -0.30, 0), "roll": 1.25, "neck": Vector3(-0.5, 0, 0.3), "head": Vector3(-0.3, 0, 0), "tail": -1.5, "flat": 0.9}},
+	"carried": {"live": {"pitch": 0.30, "arch": -0.28, "roll": 0.18, "neck": Vector3(-1.1, 0.25, 0.15), "head": Vector3(-0.35, 0, 0.1), "front": Vector3(0, 0.06, 0.06), "hind": Vector3(0, 0.02, 0.06), "tail": 2.6, "flat": 1.0}},      # over somebody's arms, everything hanging
 	"graze": {"live": {"neck": Vector3(-1.05, 0, 0), "head": Vector3(0.25, 0, 0), "body": Vector3(0, -0.03, 0)}},
 	"doze": {"live": {"body": Vector3(0, -0.30, 0), "neck": Vector3(-0.85, 0.35, 0.15), "head": Vector3(-0.15, 0, 0.1), "flat": 0.8, "tail": -0.8, "front": Vector3(0, 0.02, -0.14), "hind": Vector3(0, 0.02, 0.10)}},
 	"creep": {"live": {"body": Vector3(0, -0.15, 0), "neck": Vector3(-0.35, 0, 0), "head": Vector3(0.25, 0, 0), "flat": 0.9, "tail": -0.3}},
@@ -59,6 +61,17 @@ const PET_BALLS := {
 	"claws": [["FL2", Vector3(0, -0.02, 0), 0.13], ["FR2", Vector3(0, -0.02, 0), 0.13], ["FL1", Vector3(0, -0.06, 0), 0.13], ["FR1", Vector3(0, -0.06, 0), 0.13]],
 	"legs": [["HL1", Vector3(0, -0.04, 0.06), 0.16], ["HR1", Vector3(0, -0.04, 0.06), 0.16], ["HL2", Vector3(0, -0.06, -0.04), 0.14], ["HR2", Vector3(0, -0.06, -0.04), 0.14]],
 	"": [["chest", Vector3(0, 0, -0.03), 0.24], ["mid", Vector3(0, 0, 0), 0.23], ["hips", Vector3(0, 0, 0), 0.21]],
+}
+# The two wing meshes hinge on the chest. Aim at the roots, not the empty air between beats.
+const BAT_BALLS := {
+	"wings": [["chest", Vector3(0.13, 0.08, 0), 0.19], ["chest", Vector3(-0.13, 0.08, 0), 0.19]],
+	"": PET_BALLS[""] + [["head", Vector3(0, 0, -0.06), 0.16]],
+}
+const OTTER_BALLS := {
+	"legs": PET_BALLS["claws"],
+	"neck": [["neck1", Vector3.ZERO, 0.16], ["neck2", Vector3.ZERO, 0.16]],
+	"snout": [["head", Vector3(0, -0.02, -0.12), 0.17]],
+	"": PET_BALLS[""],
 }
 const BOAR_BALLS := {
 	"tusks": [["head", Vector3(0.11, -0.24, -0.46), 0.13], ["head", Vector3(-0.11, -0.24, -0.46), 0.13]],
@@ -102,6 +115,7 @@ var mood := ""                   # how it stands when it isn't in a move: "" rea
 var shown_broken := {}           # part -> true once it shows
 var flash := 0.0
 var raw := Vector3.ZERO          # legs, neck, claws or snout: 1 = the skin there is raw
+var scars := []                  # what lost fights left on it, for good (scars.gd)
 var spin := Vector3.ZERO         # the whole animal turned over in the air or on the ground, around its middle
 var held := 0.0                  # seconds its teeth stay in, shaking
 var heave := 0.0                   # Old Moss at his ladder: 0 stooped, 1 all the way up
@@ -140,8 +154,43 @@ func set_detail(n: int) -> void:
 	for m in _mats:
 		m.set_shader_parameter("raw", raw)
 		m.set_shader_parameter("flash", flash)      # a hit freezes the picture, and drive() waits: the flash has to come along
+	wear_scars(scars)
 	for p: String in shown_broken:          # drawn again, same wounds: what came off stays off
 		_take_off(p)
+
+
+## The scars it has from here on.
+func wear_scars(list: Array) -> void:
+	scars = list.duplicate(true)
+	# Hard parts share hit flashes, but only these three skin shaders include the scar uniforms.
+	var on := []
+	for m in _mats:
+		if m.shader != Look.BODY and m.shader not in MadePet.SKINS:
+			continue
+		if scars.is_empty():
+			m.set_shader_parameter("scars", 0)
+			continue
+		if on.is_empty():
+			on = Scars.lay(scars, body.mesh, _rest, MadePet.TURN if made != null else Basis.IDENTITY)
+		m.set_shader_parameter("scars", on[3])
+		m.set_shader_parameter("scar_at", on[0])
+		m.set_shader_parameter("scar_along", on[1])
+		m.set_shader_parameter("scar_out", on[2])
+
+
+## Follow the skin vertex used by the shader, including all its bone weights.
+func scar_point(s: Dictionary) -> Vector3:
+	var sample := Scars.seat(s.at, s.side, body.mesh, _rest)
+	if sample.is_empty():
+		return Vector3.INF
+	var local := Vector3.ZERO
+	var total := 0.0
+	for link: Vector2 in sample[5]:
+		var i := int(link.x)
+		var pose := skeleton.get_bone_global_pose(i) * skeleton.get_bone_global_rest(i).affine_inverse()
+		local += (pose * (sample[0] as Vector3)) * link.y
+		total += link.y
+	return skeleton.global_transform * (local / total if total > 0.0 else sample[0])
 
 
 func _keep(m: Material) -> void:
@@ -170,7 +219,9 @@ func drive(dt: float, speed: float, turn: float) -> void:
 		set_wing(move_toward(wing_open, up, dt * 5.0))
 	if not _wings.is_empty():                    # wings up on the way to the top, out for the drop, folded again after
 		var wing := 0.0
-		if move in ["dive", "win"] and phase != "rest":
+		if move == "swoop" and phase != "rest":
+			wing = 1.0 if phase == "tell" else 0.5
+		elif move in ["dive", "win"] and phase != "rest":
 			wing = 0.45 if move == "dive" and phase == "live" else 1.0            # swept back for the drop
 		elif move == "tossed":
 			wing = 0.6                                                          # it throws them out, tumbling
@@ -260,7 +311,11 @@ func ch3(k: String) -> Vector3:
 
 func _blend(dt: float) -> void:
 	var want: Dictionary = {}
-	if move != "" and phase != "rest" and MOVES.has(move):
+	if move == "swoop" and phase != "rest":
+		want = MOVES.dive.tell if phase == "tell" else MOVES.charge.live
+	elif move == "splash" and phase != "rest":
+		want = MOVES.fling[phase]
+	elif move != "" and phase != "rest" and MOVES.has(move):
 		want = MOVES["yield" if move == "down" and kind == "moss" else move].get(phase, {})      # he lies down, he doesn't fall over
 	elif move == "" and mood != "":
 		want = MOVES[mood]["live"]
@@ -312,7 +367,7 @@ func ball(b: Array) -> Vector3:
 
 
 func parts() -> Dictionary:
-	return {"pet": PET_BALLS, "boar": BOAR_BALLS, "moss": MOSS_BALLS}[kind]
+	return {"bat": BAT_BALLS, "otter": OTTER_BALLS, "pet": PET_BALLS, "boar": BOAR_BALLS, "moss": MOSS_BALLS}[kind]
 
 
 func part_at(part: String) -> Vector3:
@@ -345,8 +400,14 @@ func _in_front(which: String) -> Array:
 func touches(other: Node3D, which: String, aim: String) -> Dictionary:
 	var best := {}
 	var best_d := INF
-	for w: Array in WEAPONS[which] + _in_front(which):
+	# No tusks on a swimmer. Only its actual head and chest make contact.
+	var weapon: Array = WEAPONS.shove if which == "swoop" or (kind == "otter" and which == "charge") else WEAPONS[which]
+	for w: Array in weapon + _in_front(which):
 		var at: Vector3 = global_transform * (w[1] as Vector3) if w[0] == "" else ball(w)
+		# The hand-shaped front is in root space. Against a flying target it must follow
+		# the same vertical travel as the skeleton, including on a pet with no paws.
+		if w[0] == "" and which == "dive" and other.kind == "bat":
+			at.y += air
 		var r: float = w[2] * size
 		for part: String in other.parts():
 			if part in COMES_OFF and other.shown_broken.has(part):
