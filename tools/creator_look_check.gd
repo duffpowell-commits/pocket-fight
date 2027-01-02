@@ -329,5 +329,7 @@ func _run() -> void:
 		and Look.coat_2d("Slink") == "scale", "Duff's four coat mappings")
 	current_scene.queue_free()
 	await _frames(4)
+	root.get_node("Audio").hush()
+	await create_timer(0.3).timeout       # let the mixer release the title loop
 	print("CREATOR LOOK " + ("FAIL" if failed else "PASS"))
 	quit(1 if failed else 0)

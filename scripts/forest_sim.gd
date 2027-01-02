@@ -76,12 +76,6 @@ const PUSH_AT := 0.62             # radians: he stops this far short of the ladd
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
 
 
-func _notification(what: int) -> void:
-	# Both halves hold each other. Drop the back edge when this Forest is destroyed.
-	if what == NOTIFICATION_PREDELETE and pet != null:
-		pet.foe = null
-
-
 func _ready() -> void:
 	bat = Half.new()
 	bat.who = "bat"

@@ -784,6 +784,7 @@ func _card(won: bool, _n: Array) -> void:
 
 func _walk_on() -> void:
 	_close_sheet()
+	_clear_floats()
 	sim.walk_on()
 	_music()
 	checkpoint()

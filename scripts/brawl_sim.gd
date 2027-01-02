@@ -77,6 +77,12 @@ func _init() -> void:
 	t = Tuning.new()
 
 
+func _notification(what: int) -> void:
+	# Both halves hold each other. Drop the back edge when the simulation is destroyed.
+	if what == NOTIFICATION_PREDELETE and pet != null:
+		pet.foe = null
+
+
 func _ready() -> void:
 	add_child(t)
 	rng.randomize()

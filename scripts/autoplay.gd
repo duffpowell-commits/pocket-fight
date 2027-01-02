@@ -363,6 +363,8 @@ func _run() -> void:
 	await _standards_checks(get_tree().current_scene, coach_was)
 	await _tune_checks(get_tree().current_scene)
 
+	get_node("/root/Audio").hush()
+	await get_tree().create_timer(0.3).timeout       # let the mixer release the final loops
 	if not failed:
 		print("AUTOPLAY PASS")
 	get_tree().quit(1 if failed else 0)
@@ -1192,6 +1194,18 @@ func _forest_bat(g: Node) -> void:
 	g.set_process(true)
 
 
+## The bot advances the fight by hand, but the morning fade runs on SceneTree time.
+## Hold the camera still until the save gate opens and the actual overlay has cleared.
+func _scar_hold(g: Node) -> bool:
+	var start := Time.get_ticks_msec()
+	while g._asleep_ms != 0 or g._dark.modulate.a > 0.001:
+		if Time.get_ticks_msec() - start > 8000:
+			return false
+		await g.get_tree().process_frame
+		g._wake()
+	return g._home == null and not g._new_scar.is_empty() and g._seeing() == 1.0
+
+
 func _forest_checks() -> void:
 	await _click("BACK TO THE FOREST")
 	await _wait_scene("Forest")
@@ -1266,9 +1280,11 @@ func _forest_checks() -> void:
 	var up: float = g.sim.pet.b.air
 	go.call(Vector2.ZERO, 5.0)
 	_check(up > 0.4 and g._home == null and g.sim.scars.size() == 1 and g.sim.pet.b.scars == g.sim.scars, "CARRIED HOME PASS (%.1f m up in their arms, and a scar in the morning: %s)" % [up, g.sim.scars])
-	OS.delay_msec(5)
 	go.call(Vector2.ZERO, 0.9)
-	await _shot("forest_scar")
+	var visible := await _scar_hold(g)
+	_check(visible, "FOREST SCAR PASS (morning fade finished during the close-up)")
+	if visible:
+		await _shot("forest_scar")
 	_check(lost and g.sim.over == "" and g.sim.pet.f.hp == g.sim.pet.f.max_hp and g.sim.Map.at_home(g.sim.pet.at) and g.sim.day == 2, "FOREST LOSING PASS (you wake up at home, day %d)" % g.sim.day)
 	g.sim.hour = 22.0
 	go.call(Vector2(0, -1), 1.2)

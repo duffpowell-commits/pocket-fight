@@ -75,6 +75,7 @@ var _sub: Label
 var _banner_left := 0.0
 var _break_half_width := 0.0
 var _tell: Label
+var _cue_target := ""
 var _floats: Array = []          # [label, world point, seconds left]
 var _mark: MeshInstance3D        # telegraph on the ground
 var _pause_btn: Button
@@ -239,6 +240,7 @@ func _begin(from: Dictionary = {}) -> void:
 
 ## Nothing of the last fight's throws and blows is left in the camera or the air.
 func _clean() -> void:
+	_clear_floats()
 	_mo = 0.0
 	_give = {"boar": 0.0, "person": 0.0}
 	_punch = 0.0
@@ -466,6 +468,14 @@ func _say(big: String, small: String, secs: float) -> void:
 	_break_half_width = 0.0
 
 
+func _clear_floats() -> void:
+	for f: Array in _floats:
+		f[0].hide()
+		f[0].queue_free()
+	_floats.clear()
+	_cue_target = ""
+
+
 func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
 	var l := _line(size, 0)
 	l.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -473,6 +483,7 @@ func _float(text: String, at: Vector3, c: Color, size: int = 22) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.text = text
 	l.add_theme_color_override("font_color", c)
+	_cue_target = sim.boar.who
 	_floats.append([l, at, 0.8])
 
 
@@ -502,6 +513,9 @@ func _process(dt: float) -> void:
 	for i in steps:                               # of a step left over made a speed out of next to no time, and threw your pet across the Forest
 		sim.step(dt / steps)
 	_fell = 0.0 if sim.over == "" else _fell + (dt if sim.freeze <= 0.0 else 0.0)
+	# Discard only the previous fight's cues, before reacting to hits on the new target.
+	if not _floats.is_empty() and _cue_target != sim.boar.who:
+		_clear_floats()
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
@@ -790,7 +804,8 @@ func _telegraph() -> void:
 		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam", "splash", "swoop"] else 0.0))
 		m.set_shader_parameter("wide", {"swoop": 0.52, "strike": 0.46, "splash": 0.52, "charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
 		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
-		if not cam.is_position_behind(p):
+		_tell.visible = not cam.is_position_behind(p)
+		if _tell.visible:
 			_tell.text = TELL_WORDS[b.move]
 			_tell.position = _on_hud(p) - _tell.size * 0.5
 			_tell.position.y = maxf(_tell.position.y, (104.0 if _banner_left <= 0.0 else 184.0) + (WORDS_LOWER if upright() else 0.0))       # never over the boar's health
@@ -811,27 +826,47 @@ func _words(dt: float) -> void:
 		var l: Label = f[0]
 		if f[2] <= 0.0:
 			_floats.erase(f)
+			l.hide()       # queue_free alone can leave a final frame of the old word
 			l.queue_free()
 			continue
 		l.visible = not cam.is_position_behind(f[1])
 		l.position = _on_hud(f[1]) - l.size * 0.5
-		if _banner_left > 0.0 and _break_half_width > 0.0 and l.visible:
+		if l.visible:
 			# Place the broken part first, even if CLOSE! arrived before the hit.
-			if _banner.text.begins_with(l.text + " "):
+			if _banner_left > 0.0 and _break_half_width > 0.0 and _banner.text.begins_with(l.text + " "):
 				cues.push_front(l)
 			else:
 				cues.append(l)
 		l.modulate.a = clampf(f[2] * 3.0, 0.0, 1.0)
 	if not cues.is_empty():
-		_place_break_cues(cues)
+		_place_cues(cues)
 
 
 ## Keep normal projections when possible. If they split the free space, pack from the
 ## subtitle once. A cue that still cannot fit keeps fading and can return next frame.
-func _place_break_cues(cues: Array[Label]) -> void:
-	var below := _sub.position.y + _sub.get_line_height() + _sub.get_theme_constant("outline_size") + 2.0
+func _place_cues(cues: Array[Label]) -> void:
+	# Both health bars, meter frames and pause share the top strip, even before the first break.
+	var top_strip := _boar_box().end.y + 7.0
+	var reserved: Array[Rect2] = [Rect2(0, 0, _hud.size.x, top_strip), _pause_btn.get_rect().grow(4)]
+	var below := top_strip
+	if _banner_left > 0.0:
+		for line: Label in [_banner, _sub]:
+			if line.text.is_empty():
+				continue
+			var font := line.get_theme_font("font")
+			var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+			var box := line.get_rect()
+			box.size.x = minf(width, box.size.x)
+			box.position.x += (line.size.x - box.size.x) * 0.5
+			box.size.y = maxf(box.size.y, line.get_line_height())
+			box = box.grow(line.get_theme_constant("outline_size"))
+			reserved.append(box)
+			below = maxf(below, box.end.y + 2.0)
+	# The pulsing warning scales around its center. Measure it in HUD space, including the ink.
+	for line: Label in [_tell, _hud.get_node("ClearNote")]:
+		if line.visible and not line.text.is_empty():
+			reserved.append(line.get_transform() * Rect2(Vector2.ZERO, line.size).grow(line.get_theme_constant("outline_size")))
 	# The sound caption is on a higher layer. A cue behind it is still unreadable.
-	var reserved: Array[Rect2] = []
 	var subs := get_node("/root/Subs")
 	if subs._bg.visible:
 		var rect: Rect2 = subs._bg.get_rect()
@@ -857,8 +892,9 @@ func _place_break_cues(cues: Array[Label]) -> void:
 			l.position.x += x - box.position.x
 			box.position.x = x
 			var across := absf(box.get_center().x - _hud.size.x * 0.5) < _break_half_width + box.size.x * 0.5
-			var top := below if across or Rules.WORDS.find_key(l.text) != null else 0.0
-			if compact and top > 0.0:
+			var breaking := _banner_left > 0.0 and _break_half_width > 0.0
+			var top := below if breaking and (across or Rules.WORDS.find_key(l.text) != null) else top_strip
+			if compact:
 				box.position.y = top
 			box.position.y = _free_row(box, top, placed)
 			l.visible = box.position.y >= 0.0

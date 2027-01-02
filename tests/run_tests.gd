@@ -4217,3 +4217,128 @@ func test_river_progress() -> void: Story.river_progress(check, root, SlowPage.n
 func test_night_counter() -> void: Story.night_counter(check, root)
 func test_night_progress() -> void: Story.night_progress(check, root, SlowPage.new())
 func test_repeat_river_card() -> void: Story.repeat_river_card(check, root)
+
+## Replay the opening instruction, meters and warning with the camera projecting a hit into each.
+func test_brawl_cues_clear_live_hud() -> void:
+	var screen := root.size
+	var st := root.get_node("Settings")
+	var was: int = st.values.text_size
+	for view in [Vector2i(1280, 720), Vector2i(390, 844)]:
+		root.size = view
+		await process_frame
+		for scale in [1, 3]:
+			st.values.text_size = scale
+			var g: Node = load("res://scenes/brawl.tscn").instantiate()
+			root.add_child(g)
+			g.set_process(false)
+			g._say("WILD BOAR", "Red ground? DODGE.", 3.0)
+			await process_frame
+			check(g.upright() == (view.y > view.x), "exercise both orientations")
+			var info := "%s text %d" % [view, scale]
+			var sub: Label = g._sub
+			var target := sub.get_rect().grow(sub.get_theme_constant("outline_size"))
+			_check_hit_space(g, "SNOUT", target, info + " DODGE")
+			g._say("", "", 0.0)
+			_check_hit_space(g, "CLOSE!", g._boar_box().grow(5.0), info + " LEGS")
+			_check_hit_space(g, "STOPPED IT", Rect2(g._hud.size.x - 140 if g.pad.left else 20, 4, 120, 58), info + " health")
+			var tell: Label = g._tell
+			tell.text = "SWOOP!"
+			tell.show()
+			tell.position = g._hud.size * 0.5 - tell.size * 0.5
+			tell.pivot_offset = tell.size * 0.5
+			tell.scale = Vector2.ONE * 1.12
+			_check_hit_space(g, "WINGS", tell.get_transform() * Rect2(Vector2.ZERO, tell.size).grow(12), info + " warning")
+			g.free()
+	st.values.text_size = was
+	root.size = screen
+	await process_frame
+
+
+func _check_hit_space(g: Node, word: String, obstacle: Rect2, info: String) -> void:
+	var at: Vector3 = g.cam.project_position(obstacle.get_center() * g._hud_k, 4.0)
+	g._float(word, at, Color.WHITE)
+	g._words(0.0)
+	var l: Label = g._floats[0][0]
+	var box := l.get_rect().grow(l.get_theme_constant("outline_size"))
+	check(l.visible and not box.intersects(obstacle), word + " clears " + info)
+	g._words(0.81)
+	check(not l.visible, "expired " + word + " disappears before the next draw")
+
+
+## One last boar bite, KEEP GOING, then autoplay's night encounter, all before the next draw.
+func test_forest_opponent_cues() -> void:
+	var g := Story.scene(root, "opponent_cues")
+	var s: Node = g.sim
+	s.mine = true
+	s.lost_to = "boar"
+	s.hog.at = s.Map.DEN
+	s.hog.face = PI
+	s.pet.at = s.hog.at + Vector3(0, 0, 2.6)
+	s.pet.face = 0.0
+	g._settle()
+	s.wake(false)
+	s._show(s.hog, 0.0)
+	s._show(s.pet, 0.0)
+	s.hog.f.hp = 3.0
+	for i in 90:
+		s._pause = 9.0
+		if s.pet.idle():
+			g.press("bite")
+		g._process(1.0 / 30)
+		if s.over != "":
+			break
+	var old: Label
+	print("Win ", s.over, " cues=", g._floats.map(func(f): return f[0].text))
+	for f: Array in g._floats:
+		if f[0].text == "SNOUT":
+			old = f[0]
+	check(s.over == "won" and old != null, "the boar win legitimately named the snout")
+	g._walk_on()
+	check(g._floats.is_empty(), "the last boar hit ends with the encounter")
+	s.hour = 22.0
+	s.pet.at = Vector3(0, 0, 8.2)
+	s.pet.face = 0.0
+	g._bot_stick = Vector2.ZERO
+	g._settle()
+	for i in 24:
+		g._process(1.0 / 30)
+	g.life.bat.position = Vector3(0, 3.1, 5.1)
+	g.life.bat.show()
+	g.press("dive")
+	for i in 12:
+		g._process(1.0 / 30)
+	print("Bat ", s.boar.who, " ", s.boar.phase, " ", s.pet.move, " ", g._tell.text)
+	check(s.boar == s.bat and g._tell.visible and g._tell.text == "SWOOP!", "bat gives its own warning")
+	if is_instance_valid(old):
+		print("SNOUT at swoop: visible=", old.visible, " queued=", old.is_queued_for_deletion(), " alpha=", old.modulate.a)
+		check(not old.is_visible_in_tree(), "no remnant before the deletion queue runs")
+	g._float("WINGS", s.bat.at, Color.WHITE)
+	g._words(0.0)
+	check(g._floats.back()[0].visible, "a fresh wing cue is still allowed")
+	Story.done(g)
+
+
+func test_morning_capture_in_hold() -> void:
+	var g := Story.scene(root, "morning_capture")
+	Story.lose(g.sim, g.sim.hog, "legs", -0.2)
+	g._sleep()
+	for i in 39:
+		g._process(1.0 / 30)
+	var runner: Node = load("res://scripts/autoplay.gd").new()
+	print("Before draw: dark=", g._dark.modulate.a, " hold=", g._seeing())
+	if runner.has_method("_scar_hold"):
+		check(await runner._scar_hold(g), "wait for a fully visible scar before capturing")
+	print("At capture: dark=", g._dark.modulate.a, " hold=", g._seeing())
+	check(g._dark.modulate.a <= 0.001 and g._seeing() == 1.0 and not g._new_scar.is_empty(), "morning shot after fade, before pullback")
+	runner.free()
+	Story.done(g)
+
+
+func test_arena_releases_fighters() -> void:
+	for i in 3:
+		var g: Node = load("res://scenes/brawl.tscn").instantiate()
+		root.add_child(g)
+		var pet: WeakRef = weakref(g.sim.pet)
+		var foe: WeakRef = weakref(g.sim.boar)
+		g.free()
+		check(pet.get_ref() == null and foe.get_ref() == null, "both fighters released on arena close")
