@@ -77,6 +77,14 @@ func _initialize() -> void:
 				others[pid] = said
 		OS.unset_environment(PART)
 	var alone := part == 1 and others.size() < PARTS - 1          # no room for more of them: every test is run here
+	# Each worker opens the same fights and wardrobe many times. Keep only the baked
+	# source data alive. Every scene still builds fresh actors, poses and materials.
+	var sources: Array[Resource] = []
+	for folder: String in ["people/parts", "pets/fso_owl", "pets/boar", "pets/old_moss", "pets/otter", "pets/bat"]:
+		var path := "res://assets/" + folder
+		for file: String in DirAccess.get_files_at(path):
+			if file.get_extension() in ["res", "png"]:
+				sources.append(load(path.path_join(file)))
 	var dealt := deal()
 	var i := -1
 	var counted := 0                       # broken lines already laid at a test's door
@@ -93,6 +101,7 @@ func _initialize() -> void:
 			check(broken.times == broke, "a script broke while it ran: see SCRIPT ERROR above")
 			counted += broken.times - broke
 			print(("ok   " if bad == before else "FAIL ") + m.name)
+	sources.clear()
 	root.get_node("Audio").hush()          # or the sounds still playing are counted as leaks
 	await create_timer(0.3).timeout        # the sound thread lets go by the clock, not by the frame
 	OS.remove_logger(broken)
