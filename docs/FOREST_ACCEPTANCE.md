@@ -1,6 +1,25 @@
 # Forest acceptance checks
 
-## Evidence runs
+## Four takes in the existing renders artifact
+
+The exact command `tools/autoplay.sh "$PWD/renders"` runs the stock checks and keeps `gameplay.mp4` and creator files. Only after those checks succeed does it append a serial batch inside `renders/forest-<UTC>-<pid>/`. The plain local command without a directory remains unchanged. For the same four scripted scenarios without a display use `tools/autoplay.sh --forest-review-traces /path/to/new-dir`.
+
+Each case uses the fixtures described below. In the display run the engine draws one actual pose per five 30 Hz simulation ticks, from start to finish, with a fixed 6 Hz engine clock for timers and tweens. Frame zero corresponds to tick 4. Frame n corresponds to tick 5n+4. Inspect the actual motion.csv, numbered JPGs, MP4, probe.csv and log for each fixture. The following zero-based frame numbers are headless expectations and may move with timing.
+
+| Take | Tier and pixels | Poses to inspect |
+| --- | --- | --- |
+| Shoulder | LOW portrait 390×844 | Pickup and walk 24–85, clear scar 93–96, pullback by 113 |
+| Bat | LOW portrait 390×844 | SWOOP 4, CLOSE! 21, live 23, wing break 38, reclaim 101 |
+| Face | FULL wide 640×360 | Same carry sequence, check the face seat during the clear hold |
+| Otter | FULL wide 640×360 | STRIKE 8, live 11, CLOSE! 21, leg break 49, reclaim 99 |
+
+FULL specifies the detail setting. Its review viewport is half the original width and height. This batch omits the other tier for each case, full-rate video, 720p detail and natural discovery. It cannot certify every contact or phone performance. The separate full pass remains available.
+
+Accept a batch only with COMPLETE, four decoded videos and a verified SHA256SUMS. INCOMPLETE or partial movies indicate failure. A valid encode still needs independent visual inspection. The cap is 120 frames per carry and 130 per fight, 500 total. The current traces predict 478. Each process uses its own temporary profile.
+
+The 20-minute job, 900-second autoplay and 120-second portrait limits are unchanged. The batch gets the least of 300 seconds, the remainder of 840 seconds from autoplay start, and in Actions the remainder of 1080 seconds from checkout (estimated from workflow file mtime). Termination gets at most five additional seconds. This estimate assumes a fresh checkout and reasonable setup/upload time. No time left or incomplete proof fails the step. The previous successful autoplay step took about 558 seconds, giving at most 282 seconds on a similar run. With 40 seconds for setup and encoding, 478 frames need about two draws per second. Slow software rendering can still time out.
+
+## Separate full pass
 
 Run from an isolated checkout with Godot 4.8. The regular `tools/autoplay.sh` still runs the existing wide flow and creator portrait check with the same filenames. Inspect both verbose logs for input reuse, leaked instances and resources at exit, even if the scene-release checks pass. Record exact counts and class names separately for each process.
 

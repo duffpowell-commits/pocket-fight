@@ -1,6 +1,7 @@
 extends SceneTree
-## Optional evidence pass for tools/autoplay.sh. Seeded fixtures, never a player session.
-## The real Forest draws and ticks once per sample. Each movie uses a fresh temporary profile.
+## Scripted evidence pass for tools/autoplay.sh. Seeded fixtures, never a player session.
+## Every take runs all Forest ticks. Review movies sample each fifth tick at 6 Hz.
+## Each movie uses a fresh temporary profile.
 const F = preload("res://scripts/forest.gd")
 const Pet = preload("res://scripts/pets/my_pet.gd")
 const Quality = preload("res://scripts/quality.gd")
@@ -31,13 +32,16 @@ func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	var profile := OS.get_environment("XDG_DATA_HOME")
-	if args.size() != 5 or args[0] not in ["face", "shoulder", "otter", "bat"] or args[1] not in ["0", "2"] or args[2] not in ["wide", "portrait"] or args[3] not in ["trace", "frames"]:
+	if args.size() != 5 or args[0] not in ["face", "shoulder", "otter", "bat"] or args[1] not in ["0", "2"] or args[2] not in ["wide", "portrait"] or args[3] not in ["trace", "frames", "review", "review-trace"]:
 		_abort("expected case, tier, orientation, trace/frames and output folder")
 		return
 	var which := args[0]
 	var tier := int(args[1])
 	var size: Vector2i = SIZE[int(args[2] == "portrait")]
-	var frames := args[3] == "frames"
+	var frames := args[3] in ["frames", "review"]
+	var stride := 5 if args[3].begins_with("review") else 1
+	if stride == 5 and args[2] == "wide":
+		size = Vector2i(640, 360)
 	var out := args[4]
 	if frames and DisplayServer.get_name() == "headless":
 		_abort("frames require a display")
@@ -73,7 +77,7 @@ func _initialize() -> void:
 	_setup(which, tier)
 	_expect(game.upright() == (size.y > size.x) and game.sim.pet.b._by_hand, "orientation and hand-shaped fox/owl")
 	print("SCRIPTED ", which, " tier=", tier, " size=", size, " frames=", frames, " positions/time seeded, ", "final hit injected" if PART.has(which) else "prior loss seeded, bot on touch controls")
-	await _take(which, tier, size, out, frames, table)
+	await _take(which, tier, size, out, frames, table, stride)
 	table.close()
 	game.queue_free()
 	hands.queue_free()
@@ -175,7 +179,7 @@ func _click(text: String) -> bool:
 	return false
 
 
-func _take(which: String, tier: int, size: Vector2i, out: String, frames: bool, table: FileAccess) -> void:
+func _take(which: String, tier: int, size: Vector2i, out: String, frames: bool, table: FileAccess, stride: int) -> void:
 	var s: Node = game.sim
 	var carry := PART.has(which)
 	var card := 0
@@ -191,7 +195,10 @@ func _take(which: String, tier: int, size: Vector2i, out: String, frames: bool, 
 	var counter := false
 	var won := false
 	var count := 0
-	for i in 1050:
+	var samples := 0
+	var limit := 1050 if stride == 1 else (600 if carry else 650)
+	for i in limit:
+		var sample := (i + 1) % stride == 0
 		if carry and i == 30:
 			s.pet.f.hp = 1
 			s._start(s.hog, "shove", "live", 0.3)
@@ -217,13 +224,15 @@ func _take(which: String, tier: int, size: Vector2i, out: String, frames: bool, 
 		if s.day == 2:
 			if wake < 0:
 				wake = i
-			if game._seeing() == 1.0 and dark <= 0.001:
+			if sample and game._seeing() == 1.0 and dark <= 0.001:
 				clear += 1
 		var words := PackedStringArray()
 		for f: Array in game._floats:
 			if f[0].visible:
 				words.append(f[0].text)
 		if s.boar.who == which:
+			_expect(s.boar.b.detail == tier and (which != "bat" or not words.has("SNOUT")), "opponent detail and cues")
+		if sample and s.boar.who == which:
 			if s.boar.move == warning:
 				if told < 0 and s.boar.phase == "tell" and game._mark.visible and tell == game.TELL_WORDS[warning]:
 					told = i
@@ -231,20 +240,25 @@ func _take(which: String, tier: int, size: Vector2i, out: String, frames: bool, 
 					live = i
 			dodged = dodged or (s.pet.move == "dodge" and words.has("CLOSE!"))
 			counter = counter or s.boar.f.broken("wings" if which == "bat" else "legs")
-			_expect(s.boar.b.detail == tier and (which != "bat" or not words.has("SNOUT")), "opponent detail and cues")
 		_expect(s.pet.b.detail == tier, "player detail")
 		table.store_csv_line(PackedStringArray([i, s.day, s.boar.who, s.boar.move, s.boar.phase, tell, s.pet.move, s.pet.f.hp, s.boar.f.hp, str(s.boar.f.broken_parts()), int(game._home != null), s.pet.b.air, dark, game._seeing(), s.scars.size(), s.lost_to, s.reclaimed, " ".join(words)]))
+		count += 1
+		# The 30 Hz scene step and input stream stay continuous between displayed poses.
+		if not sample:
+			continue
 		if frames:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
-			if image == null or image.get_size() != size or image.save_jpg(out.path_join("%05d.jpg" % i), 0.95) != OK:
+			if image == null or image.get_size() != size or image.save_jpg(out.path_join("%05d.jpg" % samples), 0.95) != OK:
 				_expect(false, "missing or wrong-sized frame %d" % i)
 				return
-		count += 1
+		samples += 1
 		await process_frame
 		if (wake >= 0 and i >= wake + 135) or (not carry and tapped >= 0 and i >= tapped + 30):
 			break
-	print("ticks=", count, " tap=", tapped, " carry=", held, " peak=", lifted, " wake=", wake, " clear=", clear, " scars=", s.scars, " tell=", told, " live=", live, " dodge=", dodged, " break=", counter, " reclaim=", won, " result=", s.over)
+	print("ticks=", count, " samples=", samples, " stride=", stride, " tap=", tapped, " carry=", held, " peak=", lifted, " wake=", wake, " clear=", clear, " scars=", s.scars, " tell=", told, " live=", live, " dodge=", dodged, " break=", counter, " reclaim=", won, " result=", s.over)
+	_expect(count == samples * stride and samples > 0, "complete sampling")
+	_expect((wake >= 0 and count > wake + 135) if carry else (tapped >= 0 and count > tapped + 30), "complete ending")
 	_expect(tapped >= 0 and s.over == "" and not game.save_failed and s.fights == 1, "one result through the card")
 	if carry:
 		_expect(held >= 300 and lifted > 0.4 and wake > tapped and clear > 0 and game._seeing() == 0.0, "full walk through fully visible hold and pullback")
