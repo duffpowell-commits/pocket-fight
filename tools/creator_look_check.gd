@@ -327,8 +327,10 @@ func _run() -> void:
 	# Every approved body classification is deterministic and independent of color.
 	_check(Look.coat_2d("Round") == "fur" and Look.coat_2d("Leggy") == "fur" and Look.coat_2d("Bean") == "feather"
 		and Look.coat_2d("Slink") == "scale", "Duff's four coat mappings")
+	var last: WeakRef = weakref(game)
 	current_scene.queue_free()
 	await _frames(4)
+	_check(last.get_ref() == null, "creator scene released before exit")
 	root.get_node("Audio").hush()
 	await create_timer(0.3).timeout       # let the mixer release the title loop
 	print("CREATOR LOOK " + ("FAIL" if failed else "PASS"))

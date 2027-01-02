@@ -363,6 +363,11 @@ func _run() -> void:
 	await _standards_checks(get_tree().current_scene, coach_was)
 	await _tune_checks(get_tree().current_scene)
 
+	# Account for the final scene before the engine-wide exit report.
+	var last: WeakRef = weakref(get_tree().current_scene)
+	get_tree().current_scene.queue_free()
+	await _frames(4)
+	_check(last.get_ref() == null, "AUTOPLAY SCENE RELEASE PASS (CharacterTest)")
 	get_node("/root/Audio").hush()
 	await get_tree().create_timer(0.3).timeout       # let the mixer release the final loops
 	if not failed:
@@ -581,6 +586,15 @@ func _contrast(img: Image, cam: Camera3D, c: Node) -> float:
 	return (maxf(hero_l, floor_l) + 0.05) / (minf(hero_l, floor_l) + 0.05)
 
 
+func _legend_key() -> void:
+	# Input queues references. Mutating the press can turn both events into releases.
+	for down in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_Z
+		key.pressed = down
+		Input.parse_input_event(key)
+
+
 func _standards_checks(ct: Node, coach_was: bool) -> void:
 	var hero: Node = ct.hero
 	var dummy: Node = ct.dummy
@@ -723,12 +737,7 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	ct.ui.add_child(lg)
 	await _frames(2)
 	var hidden_touch := not lg.visible
-	var kp := InputEventKey.new()
-	kp.physical_keycode = KEY_Z
-	kp.pressed = true
-	Input.parse_input_event(kp)
-	kp.pressed = false
-	Input.parse_input_event(kp)
+	_legend_key()
 	await _frames(3)
 	var shown := lg.visible
 	await _frames(2)
