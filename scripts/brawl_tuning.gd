@@ -21,6 +21,15 @@ const TUNE := {
 	"spring_off": [0.0, 2.5],
 	"toss_time": [0.3, 1.5], "toss_high": [0.0, 2.0], "bowl_time": [0.3, 1.5], "bowl_high": [0.0, 1.0], "knock_far": [0.0, 6.0], "bite_hold": [0.0, 0.4],
 	"freeze_hit": [0.0, 0.3], "freeze_break": [0.0, 0.6], "buffer": [0.0, 0.6], "ground": [4.0, 20.0],
+	"bat_hp": [72.0, 270.0], "bat_part_hp": [10.0, 80.0], "bat_size": [0.65, 1.0], "bat_turn": [1.0, 6.0], "bat_dive_bonus": [0.0, 4.0],
+	"bat_swoop_tell": [0.3, 1.5], "bat_swoop_live": [0.1, 0.9], "bat_swoop_rest": [0.2, 1.5], "bat_swoop_reach": [2.0, 6.0], "bat_swoop_dmg": [1.0, 24.0], "bat_swoop_part": [0.0, 16.0],
+	"bat_shove_tell": [0.3, 1.5], "bat_shove_live": [0.1, 0.9], "bat_shove_rest": [0.2, 1.5], "bat_shove_reach": [0.3, 1.8], "bat_shove_dmg": [1.0, 24.0], "bat_shove_part": [0.0, 16.0],
+	"otter_hp": [72.0, 270.0], "otter_part_hp": [10.0, 80.0], "otter_size": [0.65, 1.0], "otter_turn": [1.0, 6.0], "otter_strike_bonus": [0.0, 4.0],
+	"otter_charge_tell": [0.3, 1.5], "otter_charge_live": [0.1, 0.9], "otter_charge_rest": [0.2, 1.5], "otter_charge_reach": [2.0, 6.0], "otter_charge_dmg": [1.0, 24.0], "otter_charge_part": [0.0, 16.0],
+	"otter_splash_tell": [0.3, 1.5], "otter_splash_live": [0.1, 0.9], "otter_splash_rest": [0.2, 1.5], "otter_splash_reach": [2.0, 6.0], "otter_splash_dmg": [1.0, 24.0], "otter_splash_part": [0.0, 16.0],
+	"otter_strike_tell": [0.3, 1.5], "otter_strike_live": [0.1, 0.9], "otter_strike_rest": [0.2, 1.5], "otter_strike_reach": [0.3, 1.8], "otter_strike_dmg": [1.0, 24.0], "otter_strike_part": [0.0, 16.0],
+	"otter_shove_tell": [0.3, 1.5], "otter_shove_live": [0.1, 0.9], "otter_shove_rest": [0.2, 1.5], "otter_shove_reach": [0.3, 1.8], "otter_shove_dmg": [1.0, 24.0], "otter_shove_part": [0.0, 16.0],
+	"boar_pounce_bonus": [0.0, 5.0], "moss_bite_bonus": [0.0, 2.0],
 	"forest_edge": [15.0, 40.0], "roam_run": [1.0, 2.0], "creep_at": [0.1, 0.95], "see_far": [3.0, 18.0], "see_asleep": [0.3, 4.0], "hear_near": [0.5, 6.0],
 	"notice_secs": [0.2, 4.0], "lose_far": [6.0, 25.0], "lose_secs": [1.0, 12.0], "ambush_dmg": [0.0, 60.0], "ambush_stun": [0.0, 3.0], "crash_stun": [0.0, 4.0],
 	"wet_heavy": [0.2, 1.0], "wet_light": [0.3, 1.0], "day_minutes": [1.0, 30.0], "boar_stroll": [0.2, 2.0],
@@ -144,6 +153,60 @@ func n(who: String, move: String, what: String) -> float:
 	return v if v != null else 0.0
 
 # The Forest (forest_sim.gd).
+var boar_pounce_bonus := 2.0
+var moss_bite_bonus := 0.5
+
+# The night flier. Its one special move has the same warning even when hurt.
+var bat_dive_bonus := 2.0
+var bat_size := 0.72
+var bat_hp := 96.0
+var bat_part_hp := 20.0
+var bat_turn := 4.0
+var bat_swoop_tell := 1.2
+var bat_swoop_live := 0.55
+var bat_swoop_rest := 1.4
+var bat_swoop_reach := 4.2
+var bat_swoop_dmg := 10.0
+var bat_swoop_part := 7.0
+var bat_shove_tell := 0.55
+var bat_shove_live := 0.2
+var bat_shove_rest := 0.55
+var bat_shove_reach := 1.0
+var bat_shove_dmg := 5.0
+var bat_shove_part := 3.0
+
+
+# River encounter only. The otter uses the existing swim model at its original scale.
+var otter_strike_bonus := 1.5
+var otter_size := 0.80
+var otter_hp := 136.0
+var otter_part_hp := 26.0
+var otter_turn := 3.6
+var otter_charge_tell := 0.76
+var otter_charge_live := 0.52
+var otter_charge_rest := 0.85
+var otter_charge_reach := 4.0
+var otter_charge_dmg := 11.0
+var otter_charge_part := 8.0
+var otter_splash_tell := 0.74
+var otter_splash_live := 0.25
+var otter_splash_rest := 0.60
+var otter_splash_reach := 4.2
+var otter_splash_dmg := 7.0
+var otter_splash_part := 6.0
+var otter_strike_tell := 0.48
+var otter_strike_live := 0.18
+var otter_strike_rest := 0.52
+var otter_strike_reach := 1.1
+var otter_strike_dmg := 8.0
+var otter_strike_part := 7.0
+var otter_shove_tell := 0.44
+var otter_shove_live := 0.18
+var otter_shove_rest := 0.54
+var otter_shove_reach := 1.0
+var otter_shove_dmg := 5.0
+var otter_shove_part := 3.0
+
 var forest_edge := 27.0          # how far from the middle anyone can go
 var roam_run := 1.45             # out of a fight you run this much faster
 var creep_at := 0.62             # push the stick less than this and you creep: tall grass hides a creeping pet

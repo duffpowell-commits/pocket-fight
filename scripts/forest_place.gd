@@ -123,9 +123,10 @@ func yours(parent: Node3D, at_once: bool) -> void:
 
 
 ## Fireflies keep round whoever walks here after dark.
-func sparks(at_: Vector3, dark: bool) -> void:
+func sparks(at_: Vector3, dark: bool, held := true) -> void:
 	if _sparks != null:
-		_sparks.visible = dark
+		_flowers.visible = held
+		_sparks.visible = dark and held
 		_sparks.position = at_ * Vector3(1, 0, 1) + Vector3(0, 1.1, 0)
 
 

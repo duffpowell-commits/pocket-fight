@@ -8,6 +8,8 @@ extends Node
 ## So a kill, a full disk or a failed write leaves the last good save as it was, and write() says false.
 
 const VERSION := 1
+const FOREST_VERSION := 2       # the holder of lost ground. Other save files retain their own schema.
+var version := VERSION
 var path := "user://run.json"
 ## A browser copies files to its storage a moment later, and trips over one that vanished in between: the copy fails and the
 ## old save comes back next time. So there an ended save is overwritten with NOTHING, not removed. That counts as no save.
@@ -23,9 +25,9 @@ func exists() -> bool:
 
 
 ## Returns false, and leaves the last good save alone, if anything goes wrong on the way.
-func write(state: Dictionary) -> bool:
+func write(state: Dictionary, commit := Callable()) -> bool:
 	var data := state.duplicate(true)
-	data["_version"] = VERSION
+	data["_version"] = version
 	data["_saved_at"] = Time.get_unix_time_from_system()
 	var text := JSON.stringify(data)
 	var tmp := path + ".tmp"
@@ -42,6 +44,10 @@ func write(state: Dictionary) -> bool:
 		return false
 	if not _put_aside():
 		push_warning("save failed: a newer save is in the way and couldn't be put aside")
+		_drop(tmp)
+		return false
+	# Forest on Web commits the exact verified bytes to its own durable record before publishing the file.
+	if commit.is_valid() and not commit.call(text):
 		_drop(tmp)
 		return false
 	var err := _swap(tmp, path)
@@ -62,7 +68,7 @@ func _put_aside() -> bool:
 	if j.parse(FileAccess.get_file_as_string(path)) != OK or not j.data is Dictionary:
 		return true
 	var v: Variant = j.data.get("_version")
-	if not v is float or v <= VERSION:
+	if not v is float or v <= version:
 		return true
 	var whole := FileAccess.get_file_as_bytes(path)
 	for i in MOST_ASIDE:
@@ -108,10 +114,12 @@ func read() -> Dictionary:
 
 ## Forget the save. False, with the save left as it was, if that couldn't be done. An emptied file still has to reach the
 ## browser's storage: ask scripts/kept.gd for NOTHING to know when it has.
-func clear() -> bool:
-	if not FileAccess.file_exists(path):
+func clear(require_empty_file := false) -> bool:
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path)):
+		return false
+	if not require_empty_file and not FileAccess.file_exists(path):
 		return true
-	if empties:
+	if empties or require_empty_file:
 		if _empty() and not exists():
 			return true
 		push_warning("couldn't empty the save, so it stays: %s" % error_string(FileAccess.get_open_error()))

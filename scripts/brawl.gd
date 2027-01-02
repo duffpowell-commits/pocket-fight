@@ -25,7 +25,7 @@ const OVER_WORDS := {Kept.PENDING: "Saving...", Kept.YES: "Saved.", Kept.NO: "Th
 static var tally_path := "user://brawl.cfg"                # how many fights, so "five more without being asked" can be counted
 const TUNE := {"cam_high": [0.1, 1.2], "cam_near": [2.0, 9.0], "cam_gap": [0.0, 1.5], "cam_side": [0.0, 1.5], "cam_fov": [25.0, 70.0],
 	"cam_turn": [0.0, 4.0], "shake": [0.0, 1.0], "mo_speed": [0.1, 1.0]}
-const TELL_WORDS := {"charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!", "gore": "TOSS!", "slam": "SLAM!", "bellow": "BELLOW!"}
+const TELL_WORDS := {"swoop": "SWOOP!", "strike": "STRIKE!", "splash": "SPLASH!", "charge": "CHARGE!", "hook": "HOOK!", "fling": "MUD!", "shove": "SHOVE!", "gore": "TOSS!", "slam": "SLAM!", "bellow": "BELLOW!"}
 
 static var save_path := "user://boar_fight.json"     # its own file: the monster maker's save is never touched
 
@@ -413,7 +413,13 @@ func _draw_bars() -> void:
 	_bar(Rect2(x, box.position.y, bw, 18), sim.boar.f.hp / sim.boar.f.max_hp, UI.key("bad"), Rules.NAMES[sim.boar.who])
 	var cw := (bw - 16.0) / 3.0
 	var i := 0
-	for m: String in ["charge", "hook", "fling"] if sim.boar.who == "boar" else ["slam", "gore", "bellow"]:
+	var moves := ["charge", "hook", "fling"] if sim.boar.who == "boar" else ["slam", "gore", "bellow"]
+	if sim.boar.who == "otter":
+		moves = ["charge", "strike", "splash"]
+	elif sim.boar.who == "bat":
+		moves = ["swoop"]
+		cw = bw
+	for m: String in moves:
 		var part: String = sim.boar.f.moves[m]
 		var r := Rect2(x + i * (cw + 8.0), box.position.y + 26, cw, 32)
 		var k: float = sim.boar.f.parts[part] / sim.boar.f.part_max
@@ -569,7 +575,7 @@ func add_trauma(a: float) -> void:
 
 ## How much more of the picture this one needs than a boar: Old Moss is twice as tall, antlers and all.
 func _bigger() -> float:
-	return 0.0 if sim.boar.who == "boar" else 1.0
+	return 1.0 if sim.boar.who == "moss" else 0.0
 
 
 ## Both animals in the frame, seen from beside and a little behind the pet. It only ever drifts round.
@@ -697,6 +703,8 @@ func _others(_who: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for way: float in [1.1, -1.1]:
 		out.append(sim.boar.at + sim.boar.fwd() * way * sim.boar.b.size + Vector3(0, 0.6, 0))
+	if sim.boar.who == "bat":
+		out.append(sim.boar.b.ball(["head", Vector3(0, 0.5, 0), 0.0]))
 	if sim.boar.who == "moss" and sim.over == "":                  # his face, and the root of his antlers
 		var b: Node3D = sim.boar.b
 		out.append(b.ball(["head", Vector3(0, 0.22, -0.1), 0.0]))
@@ -773,12 +781,14 @@ func _telegraph() -> void:
 		_mark.rotation.y = b.face
 		var k: float = 1.0 - b.left / b.full
 		var reach: float = sim.t.n(b.who, b.move, "reach" if b.move != "slam" else "wide")
+		if b.move == "swoop":
+			reach = b.at.distance_to(b.to) + 0.72
 		m.set_shader_parameter("tint", UI.key("bad"))
 		m.set_shader_parameter("full", k)
-		m.set_shader_parameter("fan", b.move != "charge")
+		m.set_shader_parameter("fan", b.move not in ["charge", "swoop"])
 		m.set_shader_parameter("start", 0.55 * size)
-		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam"] else 0.0))
-		m.set_shader_parameter("wide", {"charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
+		m.set_shader_parameter("len", reach + (1.0 * size if not b.move in ["fling", "bellow", "slam", "splash", "swoop"] else 0.0))
+		m.set_shader_parameter("wide", {"swoop": 0.52, "strike": 0.46, "splash": 0.52, "charge": 0.62, "fling": 0.52, "hook": 0.75, "shove": 0.6, "gore": 0.80, "slam": 1.45, "bellow": 0.56}[b.move])
 		var p: Vector3 = b.at + Vector3(0, 1.45 * size, 0)
 		if not cam.is_position_behind(p):
 			_tell.text = TELL_WORDS[b.move]
@@ -890,6 +900,9 @@ func _steps(_dt: float) -> void:
 	var l: bool = b.b._phase < 0.5
 	if l != _step_l and b.b._pace > 0.3 and sim.over == "":
 		_step_l = l
+		if b.who == "otter":
+			_sfx("step_water", 1.25, -12.0)
+			return
 		_sfx("beast_thud", 1.5 if b.move != "charge" else 1.1, -16.0 if b.move != "charge" else -5.0)
 		if b.move == "charge":
 			_dust(b.at, 5, 0.8)
@@ -909,7 +922,11 @@ func _cue(text: String) -> void:
 func _react(e: Dictionary) -> void:
 	match e.kind:
 		"tell":
-			if e.who != "pet":
+			if e.who == "bat":
+				_sfx("beast_whoosh", 0.8, -4.0)
+			elif e.who == "otter":
+				_sfx("step_water", 0.85, -5.0)
+			elif e.who != "pet":
 				_sfx({"charge": "beast_squeal", "hook": "beast_grunt", "fling": "beast_scrape", "shove": "beast_grunt", "gore": "beast_grunt", "slam": "beast_grunt", "bellow": "beast_scrape"}[e.move], {"shove": 1.25}.get(e.move, 1.0) * (0.55 if e.who == "moss" else 1.0))
 				if e.move in ["charge", "fling"]:
 					_dust(e.at, 8, 0.6)
@@ -922,6 +939,11 @@ func _react(e: Dictionary) -> void:
 				_sfx("beast_whoosh", {"bite": 1.6, "strike": 1.3}.get(e.move, 1.0), -6.0)
 				if e.move == "pounce":
 					_sfx("beast_yip", 1.0, -6.0)
+			elif e.move == "splash":
+				_sfx("beast_whoosh", 1.1, -4.0)
+				for i in 6:
+					var at: Vector3 = e.at + sim.boar.fwd() * sim.t.otter_splash_reach * (i + 1) / 6.0
+					_puff(at, 6, UI.PAPER, 0.06, 2.2, 0.24, 2.0, 180.0)
 			elif e.move == "fling":
 				_fling()
 			elif e.move == "bellow":
@@ -970,7 +992,7 @@ func _hit(e: Dictionary) -> void:
 	_punch = maxf(_punch, clampf(e.power * 1.1 - 0.15, 0.0, 1.0))
 	_shoved = way * 0.22 * e.power * shake
 	_tilt = -_tilt
-	if e.power > 0.7:
+	if e.power > 0.7 and sim.boar.who != "otter":
 		_dust(_struck.at, 6 + int(8 * e.power), 0.9)
 		_clods(_struck.at, way, 5 + int(6 * e.power))
 	if on_pet and e.move in ["charge", "hook", "gore", "slam"]:

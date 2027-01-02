@@ -165,7 +165,7 @@ func _button(m: String) -> void:
 		_word(words, p + Vector2(0, 0), 17, ink, r * 1.9)
 		_word("%s hurt" % Rules.WORDS[part].to_lower(), p + Vector2(0, 18), 14, UI.key("bad").lightened(0.35), r * 1.9)
 		return
-	var part_of: String = Rules.GOES_FOR[sim.boar.who if sim != null else "boar"].get(m, "")
+	var part_of: String = Rules.GOES_FOR[sim.target_name() if sim != null else "boar"].get(m, "")
 	_word(words, p + Vector2(0, 0 if part_of != "" else (2 if m == "bite" else 7)), 26 if m == "bite" else 19, ink, r * 1.72)
 	if part_of != "":
 		_word("hits " + part_of, p + Vector2(0, 17), 15, ink, r * 1.72, UI.SMALL)

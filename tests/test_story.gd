@@ -1052,6 +1052,133 @@ static func fight_in_his_grass(check: Callable, on: Node) -> void:
 			done(v)
 
 
+## Lose, by a blow on this part from this side.
+static func lose(s: Node, by: RefCounted, part: String, side: float) -> void:
+	s.boar = by
+	by.foe = s.pet
+	s.pet.f.hp = 0.5
+	s.freeze = 0.0
+	by.move = "shove"
+	s._land(by, {"part": part, "at": s.pet.at + Vector3(cos(s.pet.face), 0, -sin(s.pet.face)) * side})
+	s.freeze = 0.0
+	s.step(TICK)
+
+
+## Every lost fight leaves a scar where the last blow landed. They're there in the morning, after the app was closed, and when the Forest is yours.
+static func scars_stay(check: Callable, on: Node) -> void:
+	const Scars = preload("res://scripts/scars.gd")
+	var s := forest(on)
+	check.call(s.scars.is_empty() and s.pet.b.scars.is_empty(), "a new one has none")
+	s.pet.face = 2.0
+	s.boar_mood = "fight"
+	lose(s, s.hog, "legs", -0.4)
+	var one := [{"by": "boar", "at": "thigh", "side": -1}]
+	check.call(s.over == "lost" and s.scars == one, "a tusk on its left thigh: %s" % [s.scars])
+	for i in 5:
+		s.step(TICK)
+	check.call(s.scars.size() == 1, "one a fight")
+	check.call(s.pet.b.scars.is_empty(), "still raw on the way home")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	s.sleep()
+	check.call(s.pet.b.scars == one, "and in the morning you see it")
+	for m: ShaderMaterial in s.pet.b._mats:
+		check.call(m.get_shader_parameter("scars") == 1, "on its skin")
+	s.pet.b.set_detail(0)
+	check.call(s.pet.b._mats[0].get_shader_parameter("scars") == 1, "a slow phone draws it too")
+	s.step(TICK)
+	s._moss_fight(false)
+	lose(s, s.moss, "neck", 0.4)
+	check.call(s.scars.size() == 2 and s.scars[1] == {"by": "moss", "at": "face", "side": 1}, "Old Moss's is another kind, on its face: %s" % [s.scars])
+	s.sleep()
+	s.pet.f.hp = 5.0
+	s.mine = true
+	check.call(s.from_dict(JSON.parse_string(JSON.stringify(s.to_dict()))) and s.scars.size() == 2 and s.pet.b.scars == s.scars, "both are saved")
+	check.call(s.from_dict(kept) and s.scars == one and s.pet.b.scars == one, "closed on the card: it had already happened, once")
+	kept["forest"].erase("scars")
+	check.call(s.from_dict(kept) and s.scars.is_empty(), "an older save has none")
+	kept["forest"]["scars"] = [3, {"by": "zebra", "at": "face", "side": 1}, {"by": "boar", "at": "nose", "side": 1}, {"by": "boar", "at": "face", "side": 0.5}, one[0], one[0]]
+	check.call(s.from_dict(kept) and s.scars == one, "nonsense is left out, and nothing is there twice: %s" % [s.scars])
+	kept["forest"]["scars"] = "none"
+	check.call(s.from_dict(kept) and s.scars.is_empty(), "not even a list")
+	s.reset()
+	check.call(s.scars.is_empty() and s.pet.b.scars.is_empty() and s.pet.b._mats.all(func(m: ShaderMaterial) -> bool: return not m.get_shader_parameter("scars")), "a new Forest starts without")
+	var all := []
+	for i in 14:
+		all = Scars.add(all, "moss" if i % 2 else "boar", ["legs", "neck", "claws", ""][i % 4], 1)
+	check.call(all.size() == Scars.MOST and Scars.clean(all) == all, "ten places, and then there's no room: %d" % all.size())
+	var skin: ArrayMesh = s.pet.b.body.mesh
+	for sc: Dictionary in all:                              # on the skin, on its own side, and the cut runs along it
+		var at := Scars.seat(sc.at, sc.side, skin, s.pet.b._rest)
+		check.call(at[0].x * sc.side > 0.01 and absf(at[1].dot(at[2])) < 0.01 and absf(at[1].length() - 1.0) < 0.01, "%s %d is on it: %s" % [sc.at, sc.side, at])
+	const Recipe = preload("res://scripts/pets/pet_recipe.gd")
+	const Made = preload("res://scripts/pets/made_pet.gd")
+	var grown: Resource = Made.data(Made.Maker.build(Recipe.fresh(["wolf", "croc"], "wolf", "croc"), 1.55))
+	var rest := {}
+	for i in grown.bone_names.size():
+		rest[grown.bone_names[i]] = grown.bone_pos[i]
+	var a: Array = grown.mesh.surface_get_arrays(0)
+	var small: PackedVector3Array = a[Mesh.ARRAY_VERTEX]              # made to fit after it had grown, like the tall ones are
+	for i in small.size():
+		small[i] *= 0.5
+	a[Mesh.ARRAY_VERTEX] = small
+	var fitted := ArrayMesh.new()
+	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Made.F4 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))
+	fitted.surface_set_name(0, "body")
+	var half := {}
+	for b: String in rest:
+		half[b] = rest[b] * 0.5
+	var was: Array = Scars.lay(all, grown.mesh, rest, Made.TURN)
+	var now: Array = Scars.lay(all, fitted, half, Made.TURN)
+	for i in all.size():
+		check.call(absf(was[2][i].w - 1.0) < 0.01 and absf(now[2][i].w - 2.0) < 0.02, "%s: the skin knows it was twice as big: %.2f, %.2f" % [all[i].at, was[2][i].w, now[2][i].w])
+		check.call(Vector3(was[0][i].x, was[0][i].y, was[0][i].z).distance_to(Vector3(now[0][i].x, now[0][i].y, now[0][i].z)) < 0.25, "%s: and the scar is still in its place" % all[i].at)
+	s.free()
+
+
+## They pick it up and carry it. Nothing is decided on the way, and from every moment of it the morning is the same.
+static func walk_home(check: Callable, on: Node) -> void:
+	const Home = preload("res://scripts/walk_home.gd")
+	var g := scene(on, "walk_home")
+	var s: Node = g.sim
+	for skip: float in [INF, 0.0, 3.2, 6.0]:
+		s.hour = 14.0
+		var day: int = s.day
+		s.pet.at = Vector3(1.0, 0, -9.0) if skip != 6.0 else Map.TREE + Vector3(-5.0, 0, 3.0)
+		s.boar_mood = "fight"
+		lose(s, s.hog, "claws", 0.3)
+		g._process(TICK)
+		var before := JSON.stringify(s.to_dict())
+		var from: Vector3 = s.pet.at
+		g._card(false, [1, 0])
+		g._carry()
+		var t := 0.0
+		var high := 0.0
+		var held := 0.0
+		while g._home != null and t < 30.0 and t < skip:
+			g._process(0.05)
+			t += 0.05
+			if g._home != null and g._home.t > Home.COME + Home.KNEEL + Home.STAY + Home.UP and not g._home.off:
+				high = maxf(high, s.pet.b.air)
+				held = maxf(held, s.pet.b.ball(["mid", Vector3.ZERO, 0.0]).distance_to(g.person.cradle()))
+			if g._home != null and JSON.stringify(s.to_dict()) != before:
+				check.call(false, "nothing is decided on the way home, %.1f s in" % t)
+				break
+		if skip == INF:
+			check.call(absf(t - Home.whole()) < 0.2, "it's over by itself, after %.1f s" % t)
+			check.call(high > 0.4 and held < 0.35, "your pet is up in their arms: %.2f m up, never more than %.2f m from them" % [high, held])
+			check.call(g._yaw != s.pet.face + 0.25 and g._see > 0.0, "and in the morning the picture starts on the scar")
+		else:
+			check.call(g._home != null, "still on the way")
+			var skip_button: Button = g._skip_btn
+			skip_button.pressed.emit()
+			skip_button.pressed.emit()      # a second event queued on the same frame cannot advance another day
+		check.call(g._home == null and s.over == "" and s.day == day + 1 and Map.at_home(s.pet.at), "skipped at %s: morning at home" % skip)
+		check.call(g.person.kneel == 0.0 and g.person.arms == 0.0 and s.pet.b.move == "" and s.pet.b.air == 0.0 and g._hud.visible and g._skip_btn == null, "and everybody on their own feet")
+		check.call(from.distance_to(Map.HOME) > 8.0, "it was a way off")
+		g._asleep_ms = 0
+	done(g)
+
+
 static func reopen(on: Node, g: Node) -> Node:
 	g.free()
 	g = load("res://scenes/forest.tscn").instantiate()
@@ -1091,7 +1218,7 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	var mine: Dictionary = web.notes.duplicate()
 	web.notes = {}
 	check.call(g.save_words() == g.SAVE_WORDS[Kept.NO], "but with nothing held it says so: " + g.save_words())
-	web.notes = {Kept.note(F.forest_path, 1): "0" + mine.values()[0]}
+	web.notes = {Kept.note(F.forest_path, F.Store.FOREST_VERSION): "0" + mine.values()[0]}
 	check.call(g.save_words() == g.SAVE_WORDS[Kept.NO], "nor does a broken copy count: " + g.save_words())
 	web.notes = mine
 	web.tired = false
@@ -1119,9 +1246,9 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	var later := newer.duplicate(true)                                  # what a copy that got ahead of the file looks like
 	later["_saved_at"] = newer["_saved_at"] + 60.0
 	later["forest"]["pet"]["hp"] = 12.5
-	Kept.hold(path, JSON.stringify(later), 1)
+	Kept.hold(path, JSON.stringify(later), F.Store.FOREST_VERSION)
 	check.call(F._read() == later, "a newer copy is used")
-	var raw: String = web.held(Kept.note(path, 1))
+	var raw: String = web.held(Kept.note(path, F.Store.FOREST_VERSION))
 	var broken := []
 	for way: Array in places(later):                                    # any one thing in it gone or changed, down to the last number, under its old fingerprint
 		for gone: bool in [true, false]:
@@ -1134,28 +1261,28 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 			else:
 				at[way[-1]] = "x"
 			broken.append([raw.get_slice("\n", 0) + "\n" + JSON.stringify(d), "%s %s" % ["/".join(way), "gone" if gone else "changed"]])
-	for junk: String in ["", "{", "[1]", "{}", JSON.stringify(later), raw.left(-1), raw + " ", raw.substr(1), "{\"_version\": 1, \"_saved_at\": 99999999999}",
-			"{\"_version\": 1, \"_saved_at\": 99999999999, \"forest\": {}}"]:
+	for junk: String in ["", "{", "[1]", "{}", JSON.stringify(later), raw.left(-1), raw + " ", raw.substr(1), "{\"_version\": 2, \"_saved_at\": 99999999999}",
+			"{\"_version\": 2, \"_saved_at\": 99999999999, \"forest\": {}}"]:
 		broken.append([junk, "nonsense: " + junk.left(60)])
 	check.call(broken.size() > 80, "every place was tried: %d" % broken.size())
 	for b: Array in broken:
-		web.hold(Kept.note(path, 1), b[0])
+		web.hold(Kept.note(path, F.Store.FOREST_VERSION), b[0])
 		check.call(F._read() == newer and FileAccess.get_file_as_string(path) == good, "never a broken one: " + b[1])
-	for text: String in ["{\"_version\": 1, \"_saved_at\": 99999999999}", "{\"_version\": 1, \"_saved_at\": 99999999999, \"forest\": {}}"]:
-		Kept.hold(path, text, 1)
+	for text: String in ["{\"_version\": 2, \"_saved_at\": 99999999999}", "{\"_version\": 2, \"_saved_at\": 99999999999, \"forest\": {}}"]:
+		Kept.hold(path, text, F.Store.FOREST_VERSION)
 		check.call(F._read() == newer, "nor one that opens nothing, fingerprint and all")
-	web.hold(Kept.note(path, 1), broken[int(broken.size() * 0.5)][0])                    # open it like that: the good one is what you get, all of it
+	web.hold(Kept.note(path, F.Store.FOREST_VERSION), broken[int(broken.size() * 0.5)][0])                    # open it like that: the good one is what you get, all of it
 	g = reopen(on, g)
 	check.call(JSON.parse_string(FileAccess.get_file_as_string(path))["forest"] == newer["forest"], "a broken copy opens the good file and nothing in it changes")
 	later["_saved_at"] = newer["_saved_at"] - 60.0
-	Kept.hold(path, JSON.stringify(later), 1)
+	Kept.hold(path, JSON.stringify(later), F.Store.FOREST_VERSION)
 	check.call(F._read()["forest"] == newer["forest"], "an older one is never used")
 	# Another version of the game, in another tab: nothing this one does, now or half way through anything, touches what's held there, and it never reads it.
 	later["_saved_at"] = newer["_saved_at"] + 60.0
 	later["_version"] = 99.0
 	Kept.hold(path, JSON.stringify(later), 99)
 	var theirs := Kept.note(path, 99)
-	var ours := Kept.note(path, 1)
+	var ours := Kept.note(path, F.Store.FOREST_VERSION)
 	raw = web.held(theirs)
 	check.call(ours != theirs and raw != "" and F._read()["forest"] == newer["forest"], "a newer game's copy isn't read")
 	web.touched.clear()
@@ -1165,22 +1292,732 @@ static func win_outlives_the_tab(check: Callable, on: Node, web: RefCounted) -> 
 	g.checkpoint()                                                       # no room: the note stays as it was, and you play on
 	web.full = false
 	g.checkpoint()
-	check.call(Kept.held(path, 1) == FileAccess.get_file_as_string(path), "ours is held")
-	Kept.hold(path, "", 1)                                                # START OVER
+	check.call(Kept.held(path, F.Store.FOREST_VERSION) == FileAccess.get_file_as_string(path), "ours is held")
+	Kept.hold(path, "", F.Store.FOREST_VERSION)                                                # START OVER
 	check.call(web.held(ours) == "" and web.held(theirs) == raw and web.touched.keys() == [ours], "saving and starting over write to one name only: %s" % [web.touched.keys()])
 	g.checkpoint()
 	var f2 := FileAccess.open(path, FileAccess.WRITE)
 	f2.store_string("{cut sho")
 	f2.close()
 	check.call(F.saved() and F._read()["forest"]["forest"]["mine"] == true, "and when it's the file that's broken, the copy opens")
-	newer = JSON.parse_string(Kept.held(path, 1))
-	Kept.hold(path, JSON.stringify(newer), 1)
+	newer = JSON.parse_string(Kept.held(path, F.Store.FOREST_VERSION))
+	Kept.hold(path, JSON.stringify(newer), F.Store.FOREST_VERSION)
 	var t: Node = load("res://scenes/title.tscn").instantiate()
 	on.add_child(t)
 	check.call(F.saved(), "the title knows about it")
 	t.free()
-	Kept.hold(path, "", 1)
+	Kept.hold(path, "", F.Store.FOREST_VERSION)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check.call(not F.saved(), "and not once it's gone")
 	Kept.page = null
 	done(g)
+
+
+## The save already contains tomorrow. Closing in the middle must not add a second morning or tally.
+static func scar_morning(check: Callable, on: Node) -> void:
+	const Scars = preload("res://scripts/scars.gd")
+	const F = preload("res://scripts/forest.gd")
+	for capped in [false, true]:
+		var g := scene(on, "scar_morning")
+		var s: Node = g.sim
+		if capped:
+			for i in Scars.MOST:
+				s.scars = Scars.add(s.scars, "boar", "legs", 1)
+			s.pet.b.wear_scars(s.scars)
+		var day: int = s.day
+		var fights: int = s.fights
+		var wins: int = s.wins
+		s.hour = 14.0
+		s.boar_mood = "fight"
+		lose(s, s.hog, "legs", -0.4)
+		check.call(g._forget(), "the loss is saved before carry")
+		g._carry()
+		for i in 118:
+			g._process(0.05)
+		check.call(g._home != null and g.checkpoint(), "app closes while carried")
+		var saved: Dictionary = F._read().forest
+		check.call(saved.forest.day == day + 1 and saved.forest.fights == fights + 1 and saved.pet.hp == s.pet.f.max_hp, "saved as a single healed morning")
+		if capped:
+			g._skip_btn.pressed.emit()
+			check.call(g._see == 0.0 and g._new_scar.is_empty(), "a full skin gets no new close-up")
+		g = reopen(on, g)
+		s = g.sim
+		check.call(s.day == day + 1 and s.hour == s.MORNING and Map.at_home(s.pet.at) and s.over == "", "one morning at home")
+		check.call(s.scars.size() == (10 if capped else 1) and s.pet.b.scars == s.scars, "healed on restart")
+		check.call(s.fights == fights + 1 and s.wins == wins, "no extra reward")
+		g.checkpoint()
+		var tally := ConfigFile.new()
+		check.call(tally.load(F.tally_path) == OK and tally.get_value("forest", "all", -1) == fights + 1 and tally.get_value("forest", "won", -1) == wins, "one tally after restart")
+		done(g)
+
+
+## Both detail levels, with an actual v2 body instead of a legacy recipe silently falling back.
+static func hand_scars(check: Callable, on: Node) -> void:
+	const Own = preload("res://scripts/pets/my_pet.gd")
+	const Made = preload("res://scripts/pets/made_pet.gd")
+	const Scars = preload("res://scripts/scars.gd")
+	var old := Own.path
+	Own.let_go()
+	Own.path = "user://scar_fixture.json"
+	for lead: String in ["fox", "giraffe", "shark", "snake", "octopus", "owl"]:
+		var guest := "owl" if lead == "fox" else "fox"
+		var r := Own.Recipe.fresh([lead, guest], lead, lead)
+		check.call(r.v == 2 and Own.Recipe.store(r, Own.path), "kept v2 " + lead)
+		var g := scene(on, "scar_" + lead)
+		var s: Node = g.sim
+		var b: Node = s.pet.b
+		check.call(b._by_hand, "hand-shaped " + lead)
+		var body: Array = b.body.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = body[Mesh.ARRAY_VERTEX]
+		var rest: PackedFloat32Array = body[Mesh.ARRAY_CUSTOM0]
+		for tier in [0, 2]:
+			b.set_detail(tier)
+			s.hour = 14.0
+			s.boar_mood = "fight"
+			lose(s, s.hog, "legs", 0.5)
+			g._carry()
+			for tick in 110: g._process(0.05)
+			var gap: float = b.ball(["mid", Vector3.ZERO, 0.0]).distance_to(g.person.cradle())
+			check.call(b.detail == tier and b.move == "carried" and gap < 0.35, "in arms " + lead + " " + str(gap))
+			g._skip_btn.pressed.emit()
+			b.set_detail(tier)
+			var which: Dictionary = s.scars.back()
+			var sample := Scars.seat(which.at, which.side, b.body.mesh, b._rest)
+			check.call(sample[0].is_finite() and sample[3].is_finite() and is_finite(sample[4]) and sample[4] > 0.0, "finite seat " + lead)
+			var vertex := vertices.find(sample[0])
+			check.call(vertex >= 0 and Vector3(rest[vertex*4], rest[vertex*4+1], rest[vertex*4+2]) == sample[3], "real CUSTOM0 sample " + lead)
+			var target: Vector3 = b.scar_point(which)
+			var aim: Vector3 = g.cam.global_position.direction_to(target)
+			check.call(target.is_finite() and not sample[5].is_empty() and aim.dot(-g.cam.global_basis.z) > 0.999, "camera tracks the skinned cut " + lead)
+			var skin := false
+			for mat: ShaderMaterial in b._mats:
+				if mat.shader == Made.HAND_PET:
+					skin = true
+					check.call(mat.shader.code.contains("scarred(c, cut") and mat.get_shader_parameter("scars") == s.scars.size(), "hand shader " + lead)
+					var a: Vector4 = mat.get_shader_parameter("scar_at")[s.scars.size() - 1]
+					check.call(Vector3(a.x, a.y, a.z).is_equal_approx(sample[3]), "same rest position " + lead)
+				else:
+					check.call(mat.get_shader_parameter("scars") == null, "no scar parameter on hard parts " + lead)
+			check.call(skin and g._see > 0.0, "morning close-up " + lead)
+			print("SCAR ", lead, " tier ", tier, " hold gap ", gap, " scale ", sample[4])
+			g._asleep_ms = 0
+			s.step(TICK)
+		done(g)
+		Own.let_go()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Own.path))
+	Own.path = old
+
+
+## Drive the real damage path and result bookkeeping with a known last bite.
+static func finish_boar(s: Node) -> void:
+	s.boar_mood = "fight"
+	s.hog.f.hp = 1.0
+	s._start(s.pet, "bite", "live", 0.2)
+	s._land(s.pet, {"part": "", "at": s.hog.at})
+	s.step(TICK)
+
+
+static func forest_powers(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	var old: Dictionary = s.to_dict()
+	old.forest.erase("lost_to")
+	for n in [0, 1, 40]:
+		for moss in [false, true]:
+			old.forest.beaten = n
+			old.forest.mine = moss
+			for move: String in ["bite", "pounce", "strike", "dive"]:
+				check.call(s.from_dict(old), "an earlier Forest still opens")
+				s.boar_mood = "fight"
+				s._start(s.pet, move, "live", 0.2)
+				var hp: float = s.hog.f.hp
+				s._land(s.pet, {"part": "", "at": s.hog.at})
+				var extra := (2.0 if n > 0 and move == "pounce" else 0.5 if moss and move == "bite" else 0.0)
+				var wanted: float = s.t.n("pet", move, "dmg") + extra
+				check.call(is_equal_approx(hp - s.hog.f.hp, wanted), "%s after %d boars, Moss %s should do %.2f" % [move, n, moss, wanted])
+	s.reset()
+	finish_boar(s)
+	for i in 5:
+		s.step(TICK)
+	check.call(s.beaten == 1 and not s.mine and s.fights == 1 and s.wins == 1, "first boar grants a power once, never the Forest")
+	s.sleep()
+	s.step(TICK)
+	s.boar_mood = "fight"
+	lose(s, s.hog, "legs", 0.4)
+	check.call(s.to_dict().forest.get("lost_to", "") == "" and s.beaten == 1, "no land to lose before Old Moss")
+	s.free()
+
+
+static func reclaim_forest(check: Callable, on: Node) -> void:
+	var g := scene(on, "reclaim")
+	var s: Node = g.sim
+	s._moss_fight(false)
+	s.moss.f.hp = 1.0
+	s._start(s.pet, "bite", "live", 0.2)
+	s._land(s.pet, {"part": "", "at": s.moss.at})
+	s.step(TICK)
+	check.call(s.mine and s.beaten == 0 and g.checkpoint(), "the ruler can yield before the first boar win")
+	g = reopen(on, g)
+	s = g.sim
+	s.story.owed = ""
+	s.story.said["ruled"] = 1
+	var before: int = s.fights
+	for i in 2:
+		s.hour = 9.0
+		s.boar_mood = "fight"
+		lose(s, s.hog, "legs", 0.4)
+		check.call(g._forget() and s.to_dict().forest.get("lost_to") == "boar", "the result already records the boar's claim")
+		g._carry()
+		g._process(0.1)
+		g = reopen(on, g)
+		s = g.sim
+		check.call(s.mine and s.moss.b.shown_broken.has("antlers") and s._moss_senses() == 0.0, "Old Moss has yielded forever")
+		check.call(s.fights == before + i + 1 and s.day == i + 2 and s.to_dict().forest.get("lost_to") == "boar", "one morning per loss, one Forest to reclaim")
+		check.call(s.story.owed == "lost" and s.story.said.get("ruled") == 1, "the first victory is never retold")
+		g.pause()
+		var labels: Array = g._sheet.find_children("*", "Label", true, false).map(func(l): return l.text)
+		check.call(labels.has("Beat the boar to win back the Forest.") and labels.has("Stronger moves  ·  BITE"), "a returning player still sees the goal and the permanent power")
+		g.resume()
+		s.hog.face = 0.0
+		s.hog.at = Vector3(0, 0, -10)
+		s.pet.at = Vector3(0, 0, -14)
+		s.notice = 1.0
+		s.step(TICK)
+		check.call(s.boar_mood == "fight", "its new holder stands its ground")
+	finish_boar(s)
+	check.call(g.checkpoint(), "reclaimed on the result card")
+	g = reopen(on, g)
+	s = g.sim
+	check.call(s.mine and s.to_dict().forest.get("lost_to") == "" and s.beaten == 1 and s.boar_mood == "gone", "even the very first boar victory can reclaim it")
+	check.call(s.fights == before + 3 and s.story.said.get("ruled") == 1 and s.scars.size() == 2, "no duplicate wins, no scars lost")
+	var kept: Dictionary = s.to_dict()
+	kept.forest.gone = false
+	for bad in ["moss", "bat", 42, true, {}, null]:
+		kept.forest.lost_to = bad
+		s.from_dict(kept)
+		check.call(s.to_dict().forest.get("lost_to", "") == "", "a damaged claim cannot lock you out")
+	done(g)
+
+
+static func legacy_note(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const Kept = preload("res://scripts/kept.gd")
+	var g := scene(on, "previous")
+	var path: String = F.forest_path
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	g.free()
+	d._version = 1
+	d.forest.forest.erase("lost_to")
+	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify(d))
+	Kept.page = web
+	d._saved_at += 10.0
+	d.forest.forest.mine = true
+	d.forest.forest.beaten = 3
+	var old := JSON.stringify(d)
+	Kept.hold(path, old, 1)
+	web.touched.clear()
+	g = load("res://scenes/forest.tscn").instantiate()
+	on.add_child(g)
+	g.set_process(false)
+	check.call(g.sim.mine and g.sim.beaten == 3, "the last v1 browser win is kept ahead of a stale file")
+	check.call(Kept.held(path, 1) == old and web.touched.keys() == [Kept.note(path, 2)], "v2 writes only its own name")
+	check.call(F._read().get("_version") == 2, "a successful save migrates it once")
+	OS.delay_msec(5)
+	F.forget_note()
+	check.call(not F.saved(), "START OVER beats a stale file awaiting browser sync")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check.call(not F.saved() and Kept.held(path, 1) == old, "START OVER never revives or edits an old browser note")
+	OS.delay_msec(5)
+	g.sim.reset()
+	check.call(g.checkpoint() and F.saved() and not F._read().forest.forest.mine, "a new Forest replaces the reset receipt")
+	web.notes.erase(Kept.note(path, 2))
+	check.call(not F._read().forest.forest.mine, "a v2 file never imports an old win again, even with no space for a note")
+	Kept.page = null
+	done(g)
+
+
+## The older tab saved last. The new version's loss, territory and tally must survive reopening twice.
+static func late_forest_write(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	K.page = web
+	var g := scene(on, "older_tab")
+	var path: String = F.forest_path
+	var late: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	late._version = 1
+	late._saved_at += 3600.0
+	late.forest.forest.erase("lost_to")
+	late.forest.forest.mine = true
+	late.forest.forest.beaten = 1
+	g.sim.mine = true
+	g.sim.story.said["ruled"] = 1    # the victory line was already told before this loss
+	g.sim.beaten = 4
+	g.sim.fights = 5
+	g.sim.wins = 5
+	g.sim.boar_mood = "fight"
+	lose(g.sim, g.sim.hog, "legs", -0.4)
+	check.call(g.checkpoint(), "v2 defeat saved")
+	var v2: Dictionary = JSON.parse_string(K.held(path, 2))
+	var old := JSON.stringify(late)
+	K.hold(path, old, 1)
+	web.touched.clear()
+	for i in 2:
+		FileAccess.open(path, FileAccess.WRITE).store_string(old)
+		var latest: Dictionary = JSON.parse_string(K.held(path, 2))
+		check.call(F._read() == latest and latest.forest.forest == v2.forest.forest, "later v1 disk cannot beat v2 note on read %d" % i)
+		g = reopen(on, g)
+		var state: Dictionary = g.sim.to_dict().forest
+		check.call(state.get("lost_to") == "boar" and state.scars.size() == 1 and state.fights == 6 and state.wins == 5 and state.beaten == 4,
+			"reopening repairs the old tab's file without replacing v2 results")
+		check.call(JSON.parse_string(FileAccess.get_file_as_string(path))._version == 2 and K.held(path, 1) == old and web.touched.keys() == [K.note(path, 2)], "only v2 repaired")
+	F.forget_note()
+	FileAccess.open(path, FileAccess.WRITE).store_string(old)
+	check.call(not F.saved(), "a later old file cannot override the verified reset either")
+	g = reopen(on, g)
+	check.call(not g.sim.mine and g.sim.beaten == 0 and g.sim.scars.is_empty() and g.sim.day == 1, "a new game inherits no powers, scars or land")
+	K.page = null
+	done(g)
+
+
+static func refused_forest_migration(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	var g := scene(on, "refused_migration")
+	var path: String = F.forest_path
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	d._version = 1
+	d.forest.forest.erase("lost_to")
+	var old := JSON.stringify(d)
+	FileAccess.open(path, FileAccess.WRITE).store_string(old)
+	d._saved_at += 60.0
+	d.forest.forest.beaten = 3
+	K.page = web
+	var last := JSON.stringify(d)
+	K.hold(path, last, 1)
+	web.full = true
+	g = reopen(on, g)
+	check.call(g.sim.beaten == 3 and g.save_failed and g.save_words().contains("browser storage") and not g.checkpoint(), "no v2 readback means migration is still pending")
+	check.call(FileAccess.get_file_as_string(path) == old and K.held(path, 2) == "" and K.held(path, 1) == last, "failed migration preserves both v1 copies")
+	web.full = false
+	check.call(g.checkpoint() and not g.save_failed and K.held(path, 2) == FileAccess.get_file_as_string(path), "retry has a verified v2 snapshot")
+	check.call(F._read().forest.forest.beaten == 3 and K.held(path, 1) == last, "retry recovered the last legacy win")
+	K.page = null
+	done(g)
+
+
+## Drive the actual confirmation button. A refused reset must not clear even the first file or open the interview.
+static func refused_forest_reset(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	const Pet = preload("res://scripts/pets/my_pet.gd")
+	const NewPet = preload("res://scripts/new_pet.gd")
+	var fight_path: String = F.save_path
+	var g := scene(on, "refused_reset")
+	var path: String = F.forest_path
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	d._version = 1
+	d.forest.forest.erase("lost_to")
+	d.forest.forest.mine = true
+	d.forest.forest.beaten = 2
+	var old := JSON.stringify(d)
+	FileAccess.open(path, FileAccess.WRITE).store_string(old)
+	var previous := Pet.path
+	Pet.path = "user://reset_pet.json"
+	var t: Node = load("res://scenes/title.tscn").instantiate()
+	on.add_child(t)
+	check.call(Pet.Recipe.store(Pet.Recipe.fresh(["fox", "owl"], "fox", "fox"), Pet.path), "saved a pet")
+	var files := [Pet.path, NewPet.DRAFT, F.save_path, path]
+	for p: String in [NewPet.DRAFT, F.save_path]:
+		FileAccess.open(p, FileAccess.WRITE).store_string('{"_version":1,"value":7}')
+	var read_all := func() -> Array:
+		return files.map(func(p): return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else "")
+	var before: Array = read_all.call()
+	K.page = web
+	K.hold(path, old, 1)
+	web.touched.clear()
+	web.full = true
+	t._start_over()
+	var yes: Button = t.find_children("*", "Button", true, false).filter(func(b): return b.text == "YES, START OVER")[0]
+	yes.pressed.emit()
+	check.call(before == read_all.call(), "reset refusal retained pet, draft, fight and Forest byte for byte")
+	check.call(not on.get_node("/root/Loader").busy(), "no new animal can inherit that v1 Forest")
+	check.call(t.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Couldn't start over")), "the player sees a storage refusal")
+	check.call(web.touched.keys() == [K.note(path, 2)] and K.held(path, 1) == old and K.held(path, 2) == "", "legacy tab unchanged and no phantom marker")
+	K.page = null
+	t.free()
+	for p: String in files:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	Pet.path = previous
+	F.save_path = fight_path
+	done(g)
+
+
+## A disk acknowledgement is insufficient. The v1 tab may still flush to that same file.
+static func commit_before_count(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	K.page = web
+	var g := scene(on, "commit")
+	var path: String = F.forest_path
+	var older: Dictionary = JSON.parse_string(K.held(path, 2))
+	older._version = 1
+	older._saved_at += 3600.0
+	older.forest.forest.erase("lost_to")
+	var late := JSON.stringify(older)
+	K.hold(path, late, 1)
+	g.sim.mine = true
+	g.sim.beaten = 3
+	g.sim.fights = 4
+	g.sim.wins = 4
+	check.call(g.checkpoint(), "N is committed")
+	var n := K.held(path, 2)
+	var tally := FileAccess.get_file_as_string(F.tally_path)
+	g.sim.boar_mood = "fight"
+	lose(g.sim, g.sim.hog, "legs", -1.0)
+	web.full = true
+	var ok: bool = g.checkpoint()
+	web.lands(path)
+	check.call(not ok and g.save_failed and g.save_words() != "Saved.", "N+1 refused even if the file lands")
+	check.call(FileAccess.get_file_as_string(path) == n and K.held(path, 2) == n, "a refused update never replaces N")
+	check.call(FileAccess.get_file_as_string(F.tally_path) == tally, "no tally before commit")
+	FileAccess.open(path, FileAccess.WRITE).store_string(late)
+	check.call(F._read() == JSON.parse_string(n), "late tab preserves the last acknowledged Forest")
+	web.full = false
+	check.call(g.checkpoint(), "same loss retried")
+	var latest := K.held(path, 2)
+	FileAccess.open(path, FileAccess.WRITE).store_string(late)
+	g = reopen(on, g)
+	check.call(latest != n and g.sim.lost_to == "boar" and g.sim.beaten == 3 and g.sim.scars.size() == 1 and g.sim.fights == 5, "late v1 cannot replace accepted N+1")
+	var c := ConfigFile.new()
+	c.load(F.tally_path)
+	check.call(c.get_value("forest", "all", -1) == 5 and c.get_value("forest", "won", -1) == 4, "retry repaired the tally once")
+	K.page = null
+	done(g)
+
+
+## Simulate a tab killed between file clears. Reopening must finish the reset before it can expose a pet.
+static func reset_barrier(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	const P = preload("res://scripts/pets/my_pet.gd")
+	const N = preload("res://scripts/new_pet.gd")
+	var previous: String = P.path
+	var fight: String = F.save_path
+	var g := scene(on, "barrier")
+	P.path = "user://barrier-pet.json"
+	var path: String = F.forest_path
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	old._version = 1
+	old._saved_at += 3600.0
+	old.forest.forest.mine = true
+	old.forest.forest.beaten = 7
+	var late := JSON.stringify(old)
+	K.page = web
+	K.hold(path, late, 1)
+	var t: Node = load("res://scenes/title.tscn").instantiate()
+	on.add_child(t)
+	check.call(P.Recipe.store(P.Recipe.fresh(["fox", "owl"], "fox", "fox"), P.path), "old pet")
+	var pet := FileAccess.get_file_as_string(P.path)
+	# A blocked draft clear after commitment must not offer KEEP or the underlying title.
+	var obstacle := ProjectSettings.globalize_path(N.DRAFT)
+	if FileAccess.file_exists(N.DRAFT):
+		DirAccess.remove_absolute(obstacle)
+	check.call(DirAccess.make_dir_absolute(obstacle) == OK, "test directory in place of the draft")
+	t._start_over()
+	for b: Button in t.find_children("*", "Button", true, false):
+		if b.text == "YES, START OVER":
+			b.pressed.emit()
+	var pending: Dictionary = JSON.parse_string(K.held(path, 2))
+	check.call(pending.get("pending", false) and not on.get_node("/root/Loader").busy(), "reset intent held during refusal")
+	var buttons := func(node: Node) -> Array:
+		return node.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return b.text)
+	check.call(buttons.call(t) == ["RETRY RESET"], "no KEEP or play behind a partial clear")
+	t.free()
+	DirAccess.remove_absolute(obstacle)
+	FileAccess.open(P.path, FileAccess.WRITE).store_string(pet)
+	FileAccess.open(N.DRAFT, FileAccess.WRITE).store_string('{"old":"draft"}')
+	FileAccess.open(path, FileAccess.WRITE).store_string(late)
+	t = load("res://scenes/title.tscn").instantiate()
+	on.add_child(t)
+	check.call(buttons.call(t).is_empty() and not F.saved(), "cold recovery blocks the menu before warming old data")
+	check.call(not g.checkpoint(), "a scene from before the reset cannot overwrite the intent")
+	var waiting := []
+	for key: String in web.asked:
+		if key.begins_with("reset"):
+			waiting.append(key)
+	check.call(waiting.size() == 4, "all four files need fresh browser proof")
+	if waiting.size() == 4:
+		web.stored = {"at": 9999999999999, "text": "{}"}
+		web.asked[waiting.back()][2] = 99999999999999
+		t._process(TICK)
+		check.call(not on.get_node("/root/Loader").busy() and JSON.parse_string(K.held(path, 2)).pending, "three acknowledgements cannot release the interview")
+		web.asked[waiting.back()][2] = 0
+		web.full = true
+		t._process(TICK)
+		check.call(buttons.call(t) == ["RETRY RESET"] and JSON.parse_string(K.held(path, 2)).pending, "refused final commit stays recoverable")
+	t.free()
+	K.page = null
+	for file: String in [N.DRAFT, P.path, F.save_path]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	P.let_go()
+	P.path = previous
+	F.save_path = fight
+	done(g)
+
+
+## The stream is optional. Pick a fight with a ready move, never by just wading or dodging.
+static func _river(s: Node, gap := 1.9) -> void:
+	var at := Vector3(-6, 0, Map.stream(-6))
+	s.pet.at = at + Vector3.RIGHT * gap
+	s.pet.face = PI * 0.5
+	s.hog.at = Map.DEN
+	s.stick = Vector2.ZERO
+	s._show(s.pet, 0.0)
+	s.press("pounce")
+	s.step(TICK)
+
+
+static func river_fight(check: Callable, on: Node) -> void:
+	var s := forest(on)
+	_river(s)
+	check.call(s.boar.who == "otter" and s.fighting(), "a ready attack in the water challenges the otter")
+	if s.boar.who != "otter":
+		s.free()
+		return
+	for pair: Array in [["pounce", "legs", "charge"], ["strike", "neck", "strike"], ["dive", "snout", "splash"]]:
+		s.reset()
+		s.pet.at = Vector3(-4.1, 0, Map.stream(-6))
+		s.pet.face = PI * 0.5
+		s._show(s.pet, 0.0)
+		s.press(pair[0])
+		var hit := ""
+		for i in 38:
+			s.events.clear()
+			s.step(TICK)
+			for e: Dictionary in s.events:
+				if e.kind == "hit" and e.who == "pet":
+					hit = e.part
+			check.call(Map.wet(s.boar.at), "river leash during %s" % pair[0])
+		check.call(hit == pair[1], "%s makes real contact with %s, got %s" % [pair[0], pair[1], hit])
+		var it: Variant = s.boar
+		s.begin(it, pair[2])
+		it.f.parts[pair[1]] = 1.0
+		s._start(s.pet, pair[0], "live", 0.1)
+		s._land(s.pet, {"part": pair[1], "at": it.at})
+		check.call(it.move == "stun" and not it.f.has_move(pair[2]) and it.f.has_move("shove"), "break cancels %s and leaves shove" % pair[2])
+		for i in 120:
+			s.step(TICK)
+			check.call(it.move != pair[2], "a stopped move stays stopped")
+	s.reset()
+	s.pet.at = Vector3(-5.0, 0, Map.stream(-6))
+	s.step(TICK)
+	check.call(not s.fighting(), "wading is safe")
+	s.press("dodge")
+	s.step(TICK)
+	check.call(not s.fighting(), "dodging is safe")
+	s.reset()
+	s.pet.at = Vector3(-6, 0, Map.stream(-6) + Map.WET + 0.1)
+	s.press("bite")
+	s.step(TICK)
+	check.call(s.boar == s.hog and not s.fighting(), "bank attacks don't drag it ashore")
+	s.reset()
+	s.boar_mood = "fight"
+	_river(s)
+	check.call(s.boar == s.hog, "no theft of a running fight")
+	s.reset()
+	_river(s)
+	s.pet.at = Map.HOME
+	for i in 150:
+		s.step(TICK)
+	check.call(not s.fighting() and s.boar == s.hog and s.wins == 0, "retreat releases the camera with no prize")
+	s.free()
+
+
+static func river_progress(check: Callable, on: Node, web: RefCounted) -> void:
+	const F = preload("res://scripts/forest.gd")
+	const K = preload("res://scripts/kept.gd")
+	K.page = web
+	var g := scene(on, "river")
+	var s: Node = g.sim
+	var old: Dictionary = s.to_dict()
+	old.forest.erase("otter_won")
+	old.forest.erase("otter_gone")
+	check.call(s.from_dict(old), "pre-river progress opens")
+	s.mine = true
+	s.beaten = 3
+	s.story.said["ruled"] = 1
+	_river(s)
+	check.call(s.boar.who == "otter", "a ruler can still choose a water fight")
+	if s.boar.who != "otter":
+		K.page = null
+		done(g)
+		return
+	lose(s, s.boar, "legs", 0.5)
+	check.call(g.checkpoint() and s.lost_to == "otter", "loss recorded before carry")
+	g = reopen(on, g)
+	s = g.sim
+	check.call(s.day == 2 and not s.holds_forest() and s.mine and s.beaten == 3 and s.scars.size() == 1 and s.scars[0].by == "otter", "one dawn, one scar, prior powers")
+	check.call(s.fights == 1 and s.wins == 0 and not s.otter_won, "a loss gives no power")
+	for i in 2:
+		_river(s)
+		s.boar.f.hp = 1.0
+		for frame in 35:
+			s.step(TICK)
+		check.call(s.over == "won" and s.reclaimed == (i == 0) and s.holds_forest() and s.otter_won, "one reclaim from the right opponent")
+		check.call(s.fights == 2 + i and s.wins == i + 1 and s.beaten == 3 and s.story._wait.all(func(w): return w[0] != "won"), "no boar win or duplicate reward")
+		web.full = true
+		check.call(not g.checkpoint() and g.save_failed, "refused river checkpoint")
+		web.full = false
+		check.call(g.checkpoint(), "retry kept")
+		g = reopen(on, g)
+		s = g.sim
+		check.call(s.otter_won and s.otter_mood == "gone" and s.holds_forest(), "win outlives the result screen")
+		for pair: Array in [["bite", 0.5], ["pounce", 2.0], ["strike", 1.5], ["dive", 0.0]]:
+			s.pet.move = pair[0]
+			check.call(is_equal_approx(s._damage(s.pet), s.t.n("pet", pair[0], "dmg") + pair[1]), "exactly one permanent bonus on " + pair[0])
+		s.sleep()
+		check.call(s.otter_mood == "swim", "returns in the morning")
+	K.page = null
+	done(g)
+
+
+## In the clearing. Only a ready attack under the flying bat starts the encounter.
+static func _under_bat(g: Node, hour := 22.0, move := "bite") -> void:
+	var s: Node = g.sim
+	s.hour = hour
+	s.pet.at = Vector3(0, 0, 8.2)
+	s.pet.face = 0.0
+	s.hog.at = Map.DEN
+	g.life.bat.position = Vector3(0, 3.1, 5.1)
+	g.life.bat.visible = true
+	s._show(s.pet, 0.0)
+	if move != "":
+		s.press(move)
+	s.step(TICK)
+
+
+static func night_counter(check: Callable, on: Node) -> void:
+	var g := scene(on, "night_counter")
+	var s: Node = g.sim
+	_under_bat(g, 12.0)
+	check.call(not s.fighting(), "no daytime attack")
+	s.reset()
+	_under_bat(g, 22.0, "dodge")
+	check.call(not s.fighting(), "passing safely")
+	s.reset()
+	s.boar_mood = "fight"
+	_under_bat(g)
+	check.call(s.boar == s.hog, "one opponent")
+	s.reset()
+	_under_bat(g)
+	check.call(s.fighting() and s.boar.who == "bat", "night attack engages the existing flier")
+	if s.boar.who != "bat":
+		done(g)
+		return
+	check.call(s.bat.b == g.life.bat and s.bat.b._wings.size() == 2, "one existing bat")
+	for dodge in [false, true]:
+		s.reset()
+		_under_bat(g)
+		var hp: float = s.pet.f.hp
+		var frames := 0
+		var face := 0.0
+		var dodged := false
+		for i in 105:
+			if s.bat.move == "swoop" and s.bat.phase == "tell":
+				if frames == 0:
+					face = s.bat.face
+					g._telegraph()
+					check.call(g._mark.visible and g._tell.visible and g._tell.text == "SWOOP!", "line and warning")
+				frames += 1
+				check.call(is_equal_approx(face, s.bat.face) and s.pet.f.hp == hp, "no steering or damage during warning")
+				if dodge and not dodged and s.bat.left < 0.24:
+					s.stick = Vector2.RIGHT
+					s.press("dodge")
+					dodged = true
+			s.step(TICK)
+			if s.bat.phase == "rest" and s.bat.move == "swoop":
+				break
+		check.call(frames >= 28 and s.bat.phase == "rest", "long wind-up then a low opening")
+		check.call(is_equal_approx(hp - s.pet.f.hp, 0.0 if dodge else s.t.bat_swoop_dmg), "side dodge avoids one swoop, dodge=%s" % dodge)
+		s.stick = Vector2.ZERO
+	s.reset()
+	_under_bat(g)
+	s.hour = s.DAWN - 0.0001
+	s.step(TICK)
+	check.call(s.boar == s.hog and not s.fighting() and s.fights == 0 and not s.bat_won, "dawn cancels without reward or loss")
+	done(g)
+
+
+static func night_progress(check: Callable, on: Node, web: RefCounted) -> void:
+	const K = preload("res://scripts/kept.gd")
+	K.page = web
+	var g := scene(on, "night_progress")
+	var s: Node = g.sim
+	var old: Dictionary = s.to_dict()
+	old.forest.erase("bat_won")
+	old.forest.erase("bat_gone")
+	check.call(s.from_dict(old), "older game opens")
+	s.mine = true
+	s.story.said["ruled"] = 1
+	s.otter_won = true
+	s.beaten = 3
+	_under_bat(g)
+	check.call(s.boar.who == "bat", "a ruler can challenge the bat")
+	if s.boar.who != "bat":
+		K.page = null
+		done(g)
+		return
+	lose(s, s.bat, "claws", -0.2)
+	check.call(s.lost_to == "bat" and not s.bat_won and g.checkpoint(), "lost to bat")
+	g = reopen(on, g)
+	s = g.sim
+	check.call(s.day == 2 and s.fights == 1 and s.scars.size() == 1 and s.scars[0].by == "bat" and s.lost_to == "bat", "one loss, one scar, legitimate claim")
+	finish_boar(s)
+	check.call(s.lost_to == "bat" and not s.holds_forest(), "wrong opponent cannot reclaim")
+	s.walk_on()
+	s.sleep()
+	for i in 2:
+		_under_bat(g, 22.0, "dive")
+		s.bat.f.parts.wings = 1.0
+		for j in 45:
+			s.step(TICK)
+		check.call(s.bat.f.broken("wings") and not s.bat.f.has_move("swoop") and s.bat.f.has_move("shove"), "DIVE hits the wing root and grounds the bat")
+		for j in 120:
+			s.step(TICK)
+			check.call(s.bat.move != "swoop", "no more swoops")
+		s.bat.f.hp = 1.0
+		s._start(s.pet, "bite", "live", 0.2)
+		s._land(s.pet, {"part": "", "at": s.bat.at})
+		s.step(TICK)
+		check.call(s.bat_won and s.holds_forest() and s.reclaimed == (i == 0) and s.fights == 3 + i, "only the first reclaim")
+		web.full = true
+		check.call(not g.checkpoint() and g.save_failed, "refusal remains visible")
+		web.full = false
+		check.call(g.checkpoint(), "reward committed on retry")
+		g = reopen(on, g)
+		s = g.sim
+		check.call(s.bat_won and s.bat_mood == "gone" and s.otter_won and s.mine and s.beaten == 4 and s.wins == i + 2, "new and earlier victories retained")
+		s.pet.move = "dive"
+		check.call(is_equal_approx(s._damage(s.pet), s.t.pet_dive_dmg + 2.0), "one DIVE upgrade")
+		s.sleep()
+	K.page = null
+	done(g)
+
+
+static func repeat_river_card(check: Callable, on: Node) -> void:
+	var g := scene(on, "repeat_river")
+	var s: Node = g.sim
+	for i in 2:
+		_river(s)
+		s.otter.f.hp = 1.0
+		for frame in 35:
+			s.step(TICK)
+		g._card(true, [])
+		var words: Array = g._sheet.find_children("*", "Label", true, false).map(func(l): return l.text)
+		check.call(words.has("STRIKE hits harder.") == (i == 0) and s.otter_won, "only first victory advertises new power")
+		g._walk_on()
+		s.sleep()
+	var player: WeakRef = weakref(s.pet)
+	done(g)
+	check.call(player.get_ref() == null, "the Forest releases its combatants")

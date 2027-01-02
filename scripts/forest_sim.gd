@@ -13,6 +13,7 @@ extends "res://scripts/brawl_sim.gd"
 
 const Map = preload("res://scripts/forest_map.gd")
 const Story = preload("res://scripts/forest_story.gd")
+const Scars = preload("res://scripts/scars.gd")
 const MORNING := 7.0
 const DUSK := 20.5
 const DAWN := 5.5
@@ -35,6 +36,15 @@ var _crashed := false
 var _was := {}
 var _tick := 0.0                 # how long this step is
 var story := Story.new()         # what the narrator has to say about it all
+var bat: Half
+var bat_mood := "fly"            # fly, fight, or gone for the rest of the night
+var bat_won := false
+var first_power := false         # for this victory card only
+var otter: Half
+var otter_mood := "swim"         # swim, fight, or gone until dawn
+var otter_won := false
+var _ashore := 0.0
+var _river_move := ""
 var hog: Half
 var moss: Half
 var moss_mood := "round"
@@ -51,7 +61,12 @@ var ladder := 1.0                # 1 = up on the boards, 0 = hanging down to the
 var _moss_at := 0.0              # where on his round he is, radians from the ladder
 var _moss_left := 0.0            # seconds left of what he's doing
 var _saw_push := false
-var mine := false                # you beat Old Moss: the Forest is yours
+var scars := []                  # one for every fight lost, where the last blow landed. They stay
+var new_scar := {}               # only this loss, never restored or replayed
+var _took_it := {}               # that blow: who, which part, which side
+var mine := false                # Old Moss yielded permanently, even if somebody else takes the Forest
+var lost_to := ""                # only one holder, until you defeat that same animal
+var reclaimed := false           # result card only
 var _last_move := ""
 var _shy := 0.0                  # seconds the boar is still busy getting out of your way
 const BESIDE_IT := 1.85           # radians: he's side on to the tall grass, a little behind the ladder, so nothing of him covers it
@@ -61,7 +76,23 @@ const PUSH_AT := 0.62             # radians: he stops this far short of the ladd
 const MOSS_BODY := [[0.80, 0.42], [0.10, 0.50], [-0.55, 0.46]]      # how much room he takes, like ROOM
 
 
+func _notification(what: int) -> void:
+	# Both halves hold each other. Drop the back edge when this Forest is destroyed.
+	if what == NOTIFICATION_PREDELETE and pet != null:
+		pet.foe = null
+
+
 func _ready() -> void:
+	bat = Half.new()
+	bat.who = "bat"
+	bat.b = Beast.make("bat", "res://assets/pets/bat")
+	bat.b.mark = 1.2
+	add_child(bat.b)
+	otter = Half.new()
+	otter.who = "otter"
+	otter.b = Beast.make("otter", "res://assets/pets/otter")
+	otter.b.mark = 1.2
+	add_child(otter.b)
 	moss = Half.new()
 	moss.who = "moss"
 	moss.b = Beast.make("moss", "res://assets/pets/old_moss")
@@ -78,6 +109,20 @@ func reset() -> void:
 	moss_met = false
 	moss_watched = false
 	mine = false
+	lost_to = ""
+	reclaimed = false
+	_counted = false
+	scars = []
+	new_scar = {}
+	_took_it = {}
+	pet.b.wear_scars(scars)
+	first_power = false
+	bat_won = false
+	bat.foe = pet
+	_new_bat()
+	otter_won = false
+	otter.foe = pet
+	_new_otter()
 	moss.foe = pet
 	_new_moss()
 	_moss_calm(0.35)
@@ -125,7 +170,7 @@ func _new_boar() -> void:
 
 
 func fighting() -> bool:
-	return boar_mood == "fight" or moss_mood == "fight"
+	return boar_mood == "fight" or moss_mood == "fight" or otter_mood == "fight" or bat_mood == "fight"
 
 
 func night() -> bool:
@@ -140,7 +185,9 @@ func _edge() -> float:
 
 func step(dt: float) -> void:
 	if over == "":
+		first_power = false
 		_counted = false
+		reclaimed = false
 	if not fighting() and over == "" and pet.idle():
 		_against(moss if not mine and moss.at.distance_to(pet.at) < minf(9.0, hog.at.distance_to(pet.at)) else hog)
 	_was = {pet: pet.at, hog: hog.at, moss: moss.at}
@@ -152,7 +199,7 @@ func step(dt: float) -> void:
 	pet.b.mood = "creep" if pet.idle() and not fighting() and (hidden or stick.length() > 0.05 and stick.length() < t.creep_at) else ""
 	super(dt)
 	if boar != hog and freeze <= 0.0:                      # the boar goes about its day while you're busy with somebody else
-		if moss_mood != "fight":
+		if moss_mood != "fight" and boar not in [otter, bat]:
 			_think(dt)
 		_show(hog, dt)
 	_moss(dt)
@@ -168,11 +215,36 @@ func step(dt: float) -> void:
 		_counted = true
 		fights += 1
 		wins += int(over == "won")
+		if over == "lost":                                 # you see it in the morning, once it has healed (sleep())
+			if holds_forest() and boar in [hog, otter, bat]:
+				lost_to = boar.who
+			var before := scars.size()
+			scars = Scars.add(scars, _took_it.get("by", boar.who), _took_it.get("part", ""), _took_it.get("side", 1))
+			new_scar = scars.back() if scars.size() > before else {}
 	if over == "won" and boar == moss and moss_mood == "fight":
 		_moss_yields()
+	elif over == "won" and boar == bat and bat_mood == "fight":
+		first_power = not bat_won
+		bat_mood = "gone"
+		bat_won = true
+		bat.safe = INF
+		if lost_to == "bat":
+			lost_to = ""
+			reclaimed = true
+	elif over == "won" and boar == otter and otter_mood == "fight":
+		otter_mood = "gone"
+		first_power = not otter_won
+		otter_won = true
+		otter.safe = INF
+		if lost_to == "otter":
+			lost_to = ""
+			reclaimed = true
 	elif over == "won" and boar == hog and boar_mood != "gone":
 		boar_mood = "gone"
 		beaten += 1
+		if lost_to == "boar":
+			lost_to = ""
+			reclaimed = true
 		hog.safe = INF                                    # it's down: nothing more to hit
 
 
@@ -187,6 +259,19 @@ func _pass_time(dt: float) -> void:
 
 
 func _dawn() -> void:
+	if bat_mood == "fight":
+		# A buffered or airborne attack must never transfer to the sleeping boar.
+		_want = ""
+		pet.move = ""
+		pet.phase = "rest"
+		pet.air = 0.0
+		pet.b.still()
+		_against(hog)
+		say("night_left")
+	if bat_mood != "fly":
+		_new_bat()
+	if otter_mood == "gone":
+		_new_otter()
 	if boar_mood == "gone":
 		_new_boar()
 		say("new_boar")
@@ -210,12 +295,17 @@ func sleep() -> void:
 	pet.b.limp = {}
 	pet.b.shown_broken = {}
 	pet.b.raw = Vector3.ZERO
+	new_scar = {}
+	_took_it = {}
+	pet.b.scars = scars
 	pet.b.set_detail(pet.b.detail)
 	_want = ""
 	freeze = 0.0
 	slow = 0.0
 	_against(hog)
 	_new_boar()
+	_new_bat()
+	_new_otter()
 	if moss_mood in ["fight", "guard"]:
 		_new_moss()
 		_moss_calm(0.35)
@@ -234,6 +324,9 @@ func walk_on() -> void:
 		over = ""
 		pet.move = ""
 		pet.phase = "rest"
+		if boar in [otter, bat]:
+			boar.b.hide()
+			_against(hog)
 		if moss_mood == "down":
 			_moss_left = 2.5
 
@@ -286,6 +379,12 @@ func _senses() -> float:
 
 
 func _think(dt: float) -> void:
+	if boar == bat:
+		_bat_think(dt)
+		return
+	if boar == otter:
+		_river_think(dt)
+		return
 	if moss_mood == "fight":
 		_moss_think(dt)
 		return
@@ -305,7 +404,7 @@ func _think(dt: float) -> void:
 	_shy = maxf(0.0, _shy - dt)
 	var sure := _senses() if _shy <= 0.0 else 0.0
 	notice = clampf(notice + (sure if sure > 0.0 else -0.35) * dt, 0.0, 1.0)
-	if notice >= 1.0 and mine:                  # the Forest is yours. It gets out of your way, unless you start something
+	if notice >= 1.0 and holds_forest():                  # the Forest is yours. It gets out of your way, unless you start something
 		var away := _flat(hog.at - pet.at).normalized()
 		notice = 0.0
 		boar_mood = "graze"                     # at night too: up, and off somewhere else
@@ -332,7 +431,7 @@ func _think(dt: float) -> void:
 			hog.b.mood = "alert"
 			turn = _turn(hog, _bearing(hog), t.boar_turn * 0.6, dt)
 		"doze":
-			var taken := mine and _flat(Map.DEN - pet.at).length() < 9.0        # you're by its bed: it sleeps where it is
+			var taken := holds_forest() and _flat(Map.DEN - pet.at).length() < 9.0        # you're by its bed: it sleeps where it is
 			if _flat(Map.DEN - hog.at).length() > 1.2 and not taken:      # to bed first
 				turn = _stroll(Map.DEN, dt)
 			else:
@@ -356,6 +455,197 @@ func _stroll(to: Vector3, dt: float) -> float:
 	hog.vel = hog.fwd() * t.boar_stroll * (2.4 if _shy > 0.0 else 1.0) * clampf(hog.fwd().dot(d.normalized()), 0.15, 1.0)
 	hog.at += hog.vel * dt
 	return turn
+
+
+# ---------------------------------------------------------------- the night flier
+
+func _new_bat() -> void:
+	bat_mood = "fly"
+	bat.f = Rules.bat(t)
+	bat.move = ""
+	bat.phase = "rest"
+	bat.vel = Vector3.ZERO
+	bat.push = Vector3.ZERO
+	bat.air = 0.0
+	bat.safe = 0.0
+	bat.b.size = t.bat_size
+	var wounded := bat.b.raw != Vector3.ZERO or bat.b.flash > 0.0
+	bat.b.still()
+	bat.b.move = ""
+	bat.b.air = 0.0
+	bat.b.skeleton.position = Vector3.ZERO
+	bat.b.raw = Vector3.ZERO
+	bat.b.shown_broken = {}
+	bat.b.limp = {}
+	if wounded:
+		bat.b.set_detail(bat.b.detail)
+	bat.b.hide()                            # life places it on its circuit before it can be challenged
+
+
+func _bat_think(dt: float) -> void:
+	if not bat.idle():
+		return
+	var gap := _flat(pet.at - bat.at)
+	var d := gap.length()
+	if d > 8.0 and _can_face(hog):
+		_against(hog)
+		_new_bat()
+		say("night_left")
+		return
+	_pause -= dt
+	bat.vel = Vector3.ZERO
+	if _pause > 0.0:
+		return
+	var turn := _turn(bat, _bearing(bat), t.bat_turn, dt)
+	bat.b.set_meta("turn", turn)
+	if d > 0.01 and bat.fwd().dot(gap.normalized()) < 0.94:
+		return
+	var grounded := bat.f.broken("wings")
+	if d > (1.2 if grounded else t.bat_swoop_reach):
+		bat.vel = bat.fwd() * 2.5
+		bat.at += bat.vel * dt
+	else:
+		begin(bat, "shove" if grounded else "swoop")
+
+
+## Commit to a line before the warning. No homing on the way down.
+func _swoop(dt: float) -> void:
+	bat.left -= dt
+	var k := clampf(1.0 - bat.left / bat.full, 0.0, 1.0)
+	if bat.phase == "tell":
+		bat.air = lerpf(bat.high, 0.55, smoothstep(0.0, 0.42, k))
+		if bat.left <= 0.0:
+			bat.from = bat.at
+			bat.high = bat.air
+			_start(bat, "swoop", "live", t.bat_swoop_live)
+			say("live", {"who": "bat", "move": "swoop", "at": bat.at})
+	else:
+		bat.at = bat.from.lerp(bat.to, smoothstep(0.0, 1.0, k))
+		bat.air = bat.high * (1.0 - smoothstep(0.0, 0.9, k))
+
+
+# ---------------------------------------------------------------- the stream
+
+func _new_otter() -> void:
+	otter_mood = "swim"
+	otter.f = Rules.otter(t)
+	otter.move = ""
+	otter.phase = "rest"
+	otter.vel = Vector3.ZERO
+	otter.push = Vector3.ZERO
+	otter.air = 0.0
+	otter.safe = 0.0
+	otter.at = Vector3(-6.0, 0, Map.stream(-6.0))
+	otter.face = 0.0
+	otter.b.size = t.otter_size
+	var wounded := otter.b.raw != Vector3.ZERO or otter.b.flash > 0.0
+	otter.b.still()
+	otter.b.move = ""
+	otter.b.raw = Vector3.ZERO
+	otter.b.shown_broken = {}
+	otter.b.limp = {}
+	if wounded:
+		otter.b.set_detail(otter.b.detail)
+	otter.b.show()
+	_pose_now(otter)
+
+
+## Preview the same target on the buttons that a ready attack will challenge.
+func target_name() -> String:
+	if bat_mood == "fly" and night() and bat.b.visible and not fighting() and moss_mood != "guard" and not Map.wet(pet.at):
+		if pet.at.distance_to(_flat(bat.b.position)) <= 3.5:
+			return "bat"
+	if otter_mood == "swim" and not fighting() and moss_mood != "guard" and Map.wet(pet.at):
+		if pet.at.distance_to(_flat(otter.b.position)) <= 3.5:
+			return "otter"
+	return super()
+
+
+## Start only when a real move begins. A buffered or unavailable action cannot take over another fight.
+func begin(s: Half, move: String) -> void:
+	if s == bat and move == "swoop":
+		s.high = s.air
+		s.face = _bearing(s)
+		s.to = s.at + s.fwd() * clampf(s.at.distance_to(pet.at) - 0.72, 0.0, t.bat_swoop_reach)
+	elif s == pet and bat_mood == "fly" and target_name() == "bat":
+		_against(bat)
+		bat_mood = "fight"
+		bat.at = _flat(bat.b.position)
+		bat.air = bat.b.position.y
+		bat.face = _bearing(bat)
+		_show(bat, 0.0)
+		_pause = 0.0
+		time = 0.0
+		say("night_fight", {"at": bat.at})
+	elif s == pet and otter_mood == "swim" and target_name() == "otter":
+		_against(otter)
+		otter_mood = "fight"
+		otter.at = _flat(otter.b.position)
+		otter.face = _bearing(otter)
+		otter.b.show()
+		_show(otter, 0.0)
+		_ashore = 0.0
+		_river_move = ""
+		_pause = 0.65
+		time = 0.0
+		say("river_fight", {"at": otter.at})
+	super(s, move)
+
+
+func _aim_for(s: Half, move: String) -> String:
+	if s == bat:
+		return "claws" if move == "swoop" else ""
+	if s.foe == bat:
+		return "wings" if move == "dive" and not bat.f.broken("wings") else ""
+	if s == otter:
+		return {"charge": "legs", "strike": "neck", "splash": "claws"}.get(move, "")
+	if s.foe == otter and move != "bite":
+		var part: String = Rules.GOES_FOR.otter.get(move, "")
+		return "" if otter.f.broken(part) else part
+	return super(s, move)
+
+
+func _river_think(dt: float) -> void:
+	var gap := _flat(pet.at - otter.at)
+	var d := gap.length()
+	var bank := absf(pet.at.z - Map.stream(pet.at.x)) - Map.WET
+	_ashore = _ashore + dt if bank > 1.5 or d > 7.0 else 0.0
+	if not otter.idle():
+		return
+	if _ashore > 2.0 and _can_face(hog):
+		var here := otter.at
+		_against(hog)
+		_new_otter()
+		otter.at = here
+		_pose_now(otter)
+		say("river_left")
+		return
+	# Hold the first waterline while the opening move lands. Otherwise it swims
+	# under the leaping pet and rotates its shoulder out from beneath the paws.
+	_pause -= dt
+	if _river_move == "" and _pause > 0.0:
+		return
+	var turn := _turn(otter, _bearing(otter), t.otter_turn, dt)
+	otter.b.set_meta("turn", turn)
+	var ahead := otter.fwd().dot(gap.normalized()) if d > 0.01 else 1.0
+	otter.vel = Vector3.ZERO
+	if _ashore > 0.0:
+		return
+	var along := Map.wet(otter.at + otter.fwd() * 2.5)
+	if _pause <= 0.0:
+		var m := Rules.otter_choice(otter.f, d, ahead, along, _river_move)
+		if m != "":
+			_river_move = m
+			begin(otter, m)
+			return
+	# Close the distance along the water, even if the target is across a bend.
+	if d > 1.35:
+		var x := move_toward(otter.at.x, pet.at.x, 1.0)
+		var mid := Map.stream(x)
+		var toward := Vector3(x, 0, clampf(pet.at.z, mid - 1.25, mid + 1.25))
+		var next := otter.at.move_toward(toward, dt * (1.6 if otter.f.broken("legs") else 2.7))
+		otter.vel = (next - otter.at) / maxf(dt, 0.0001)
+		otter.at = next
 
 
 # ---------------------------------------------------------------- Old Moss
@@ -609,12 +899,19 @@ func _moss_think(dt: float) -> void:
 
 func _free(s: Half) -> void:
 	super(s)
+	if s == bat:
+		_pause = 0.32
+	if s == otter:
+		_pause = 0.48
 	if s == moss:
 		_pause = t.moss_pause * rng.randf_range(0.7, 1.3) / (t.boar_angry_speed if angry() else 1.0)
 
 
 ## Out of a fight he's moved by _moss(), not by the fight.
 func _act(s: Half, dt: float) -> void:
+	if s == bat and s.move == "swoop" and s.phase != "rest":
+		_swoop(dt)
+		return
 	if s != moss or moss_mood in ["fight", "down"]:
 		super(s, dt)
 
@@ -771,6 +1068,11 @@ func _he_may(p: Vector3, most: float) -> bool:
 
 func _fence(s: Half) -> bool:
 	var held := super(s)
+	if s == otter:
+		var before := s.at
+		var mid := Map.stream(s.at.x)
+		s.at.z = clampf(s.at.z, mid - Map.WET + 0.25, mid + Map.WET - 0.25)
+		return held or not s.at.is_equal_approx(before)
 	if s == moss and moss_mood == "fight":
 		var at_ := _where_he_may(s.at)
 		held = held or not at_.is_equal_approx(s.at)
@@ -790,21 +1092,44 @@ func _fence(s: Half) -> bool:
 
 
 func _apart(room: float) -> void:
-	if boar == hog and boar_mood != "gone" or boar == moss and moss_mood == "fight":
+	if boar == hog and boar_mood != "gone" or boar == moss and moss_mood == "fight" or boar == otter or (boar == bat and bat.air <= 0.4):
 		super(room)
+
+
+func holds_forest() -> bool:
+	return mine and lost_to == ""
+
+
+## The victory records are the unlocks, even on older saves. Repeat wins cannot stack.
+func _damage(s: Half) -> float:
+	var base := super(s)
+	if s == pet:
+		if s.move == "pounce" and beaten > 0:
+			return base + t.boar_pounce_bonus
+		if s.move == "dive" and bat_won:
+			return base + t.bat_dive_bonus
+		if s.move == "strike" and otter_won:
+			return base + t.otter_strike_bonus
+		if s.move == "bite" and mine:
+			return base + t.moss_bite_bonus
+	return base
 
 
 func _land(s: Half, got: Dictionary) -> void:
 	if s == pet and boar == moss and moss_mood == "guard":                     # you didn't let him finish
 		_moss_fight(false)
-	var unseen := s == pet and (not boar_mood in ["fight", "gone"] if boar == hog else moss_mood != "fight")
+	var unseen := s == pet and boar not in [otter, bat] and (not boar_mood in ["fight", "gone"] if boar == hog else moss_mood != "fight")
 	if unseen:
 		if boar == hog:
 			wake(true)
 		else:
 			_moss_fight(true)
 		boar.f.lose(minf(t.ambush_dmg, boar.f.hp - 1.0))
+	if s != pet:
+		_took_it = {"by": s.who, "part": got.part, "side": 1 if (got.at - pet.at).dot(Vector3(cos(pet.face), 0, -sin(pet.face))) >= 0.0 else -1}
 	super(s, got)
+	if boar == bat and bat.move == "hurt":
+		bat.air = 0.0
 	if unseen and over == "" and boar.move != "stun":
 		_start(boar, "stun", "live", t.ambush_stun)
 
@@ -821,7 +1146,7 @@ func to_dict() -> Dictionary:
 		return {"time": time, "pet": {"hp": fresh.hp, "parts": fresh.parts, "wait": fresh.wait, "x": bed.x, "z": bed.z, "face": 0.0},
 			"boar": {"hp": other.hp, "parts": other.parts, "wait": other.wait, "x": den.x, "z": den.z, "face": PI},
 			"forest": {"hour": MORNING, "day": day + int(hour >= DAWN), "beaten": beaten, "gone": false, "fights": fights, "wins": wins,
-				"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine}}
+				"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine, "lost_to": lost_to, "scars": scars, "otter_won": otter_won, "otter_gone": false, "bat_won": bat_won, "bat_gone": false}}
 	var foe := boar
 	boar = hog                                 # Old Moss's wounds aren't kept: leave, and he's whole again
 	var whole := hog.f
@@ -831,7 +1156,8 @@ func to_dict() -> Dictionary:
 	hog.f = whole
 	boar = foe
 	out["forest"] = {"hour": hour, "day": day, "beaten": beaten, "gone": boar_mood == "gone", "fights": fights, "wins": wins,
-		"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine}
+		"story": story.to_dict(), "moss_met": moss_met, "moss_watched": moss_watched, "mine": mine, "lost_to": lost_to, "scars": scars, "otter_won": otter_won, "otter_gone": otter_mood == "gone",
+		"bat_won": bat_won, "bat_gone": bat_mood == "gone"}
 	return out
 
 
@@ -852,6 +1178,25 @@ func from_dict(d: Dictionary) -> bool:
 		moss_met = f.get("moss_met") is bool and f["moss_met"]
 		moss_watched = f.get("moss_watched") is bool and f["moss_watched"]
 		mine = f.get("mine") is bool and f["mine"]
+		otter_won = f.get("otter_won") is bool and f.otter_won
+		if mine and f.get("lost_to") is String and f.lost_to in ["boar", "otter"]:
+			lost_to = f.lost_to
+		if lost_to == "boar" and f.get("gone") == true:
+			lost_to = ""
+		if otter_won and f.get("otter_gone") == true and lost_to != "otter":
+			otter_mood = "gone"
+			otter.b.hide()
+		new_scar = {}
+		_took_it = {}
+		scars = Scars.clean(f.get("scars"))
+		bat_won = f.get("bat_won") is bool and f.bat_won
+		# Older files cannot contain a bat claim. A loss leaves a cut unless all ten seats are filled.
+		if mine and f.get("bat_won") is bool and f.get("lost_to") is String and f.lost_to == "bat" and (scars.size() == Scars.MOST or scars.any(func(q): return q.by == "bat")):
+			lost_to = "bat"
+		if bat_won and night() and f.get("bat_gone") is bool and f.bat_gone and lost_to != "bat":
+			bat_mood = "gone"
+			bat.b.hide()
+		pet.b.wear_scars(scars)
 		if mine and not story.said.has("ruled") and not story.said.has("ruled_watched"):      # he never got to say it
 			story.owed = "ruled_watched" if moss_watched else "ruled"
 		_new_moss()

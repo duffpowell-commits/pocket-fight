@@ -1107,6 +1107,7 @@ func _forest_is_yours(g: Node) -> void:
 	while _find("KEEP GOING") == null and Time.get_ticks_msec() - t < 90000:
 		await _frames(1)
 	await _shot("forest_yours_card")
+	_check(won and _has_words("BITE hits harder"), "FOREST BITE PASS (Old Moss improves an existing move)")
 	await _click("KEEP GOING")
 	for i in 260:
 		g._process(1.0 / 30.0)
@@ -1114,6 +1115,80 @@ func _forest_is_yours(g: Node) -> void:
 			break
 	await _shot("forest_yours")
 	_check(won and g.sim.mine and g.place._flowers != null and g.sim.moss.b.shown_broken.has("antlers") and g.narrator.showing() == line, "YOURS PASS (Old Moss gave you the Forest. \"%s\")" % line)
+	g.set_process(true)
+
+
+## Short fixtures after his surrender. Give each side a last blow to land, then use the ordinary result buttons.
+func _forest_reclaim(g: Node) -> void:
+	g.set_process(false)
+	var s: Node = g.sim
+	var fights: int = s.fights
+	var day: int = s.day
+	s.rng.seed = 152
+	for reclaim in [false, true]:
+		s.hog.at = s.Map.DEN
+		s.hog.face = PI
+		s.pet.at = s.hog.at + Vector3(0, 0, 2.6)
+		s.pet.face = 0.0
+		g._settle()
+		s.wake(false)
+		if reclaim:
+			s.hog.f.hp = 3.0                         # the powered bite finishes it in one
+		else:
+			s.pet.f.hp = 1.0
+		var bites := 0
+		for i in 900:
+			if reclaim:
+				s._pause = 9.0
+				if s.pet.idle():
+					bites += 1
+					g.press("bite")
+			g._process(1.0 / 30.0)
+			if s.over != "":
+				break
+		var button := "KEEP GOING" if reclaim else "CARRY IT HOME"
+		var start := Time.get_ticks_msec()
+		while s.over != "" and _find(button) == null and Time.get_ticks_msec() - start < 15000:
+			await _frames(1)
+		if _find(button) == null:
+			g.set_process(true)
+			_fail("Forest rematch missed " + button)
+			return
+		if not reclaim:
+			await _shot("forest_displaced")
+			_check(s.lost_to == "boar" and not g.place._flowers.visible and _has_words("boar holds the Forest"), "FOREST LOST GROUND PASS (the boar took it)")
+			await _click(button)
+			await _click("SKIP")
+			for i in 150:
+				g._process(1.0 / 30.0)
+			await _frames(3)
+		else:
+			await _shot("forest_reclaimed")
+			_check(s.holds_forest() and s.mine and bites == 1 and s.beaten == 1 and s.fights == fights + 2 and s.day == day + 1 and g.place._flowers.visible and _has_words("won the Forest back") and _has_words("POUNCE hits harder"), "FOREST RECLAIM PASS (the boar lost, POUNCE improved and Old Moss still yields)")
+			await _click(button)
+	g.set_process(true)
+
+
+## Check the night challenge after reclaiming, on the same save.
+func _forest_bat(g: Node) -> void:
+	g.set_process(false)
+	var s: Node = g.sim
+	s.hour = 22.0
+	s.pet.at = Vector3(0, 0, 8.2)
+	s.pet.face = 0.0
+	g._bot_stick = Vector2.ZERO
+	g._settle()
+	for i in 24:
+		g._process(1.0 / 30.0)
+	g.life.bat.position = Vector3(0, 3.1, 5.1)
+	g.life.bat.show()
+	g.press("dive")
+	for i in 12:
+		g._process(1.0 / 30.0)
+	await _shot("forest_swoop")
+	_check(s.boar == s.bat and s.bat.b == g.life.bat and s.bat.move == "swoop" and s.bat.phase == "tell"
+			and g._mark.visible and g._tell.visible and g._tell.text == "SWOOP!" and s.holds_forest(),
+			"FOREST BAT PASS (the circling bat warns before its swoop and the Forest is still yours)")
 	g.set_process(true)
 
 
@@ -1169,7 +1244,7 @@ func _forest_checks() -> void:
 		if g.sim.over != "":
 			break
 	var t := Time.get_ticks_msec()
-	while _find("WAKE UP AT HOME") == null and Time.get_ticks_msec() - t < 90000:      # a slow machine's game clock lags far behind the real one
+	while _find("CARRY IT HOME") == null and Time.get_ticks_msec() - t < 90000:      # a slow machine's game clock lags far behind the real one
 		await _frames(1)
 	await _shot("forest_lost")
 	var lost: bool = g.sim.over == "lost"
@@ -1185,8 +1260,15 @@ func _forest_checks() -> void:
 	g._process(1.0 / 30.0)
 	_check(told == "Saved." and waits == g.RESULT_WAITS and g._save_line.text == "Saved." and not g.save_failed and c.get_value("forest", "all", 0) == 1,
 		"FOREST RESULT PASS (saved and counted once, and the card says so when it isn't)")
-	await _click("WAKE UP AT HOME")
-	go.call(Vector2.ZERO, 0.3)
+	await _click("CARRY IT HOME")
+	go.call(Vector2.ZERO, 5.6)
+	await _shot("forest_carried")
+	var up: float = g.sim.pet.b.air
+	go.call(Vector2.ZERO, 5.0)
+	_check(up > 0.4 and g._home == null and g.sim.scars.size() == 1 and g.sim.pet.b.scars == g.sim.scars, "CARRIED HOME PASS (%.1f m up in their arms, and a scar in the morning: %s)" % [up, g.sim.scars])
+	OS.delay_msec(5)
+	go.call(Vector2.ZERO, 0.9)
+	await _shot("forest_scar")
 	_check(lost and g.sim.over == "" and g.sim.pet.f.hp == g.sim.pet.f.max_hp and g.sim.Map.at_home(g.sim.pet.at) and g.sim.day == 2, "FOREST LOSING PASS (you wake up at home, day %d)" % g.sim.day)
 	g.sim.hour = 22.0
 	go.call(Vector2(0, -1), 1.2)
@@ -1204,6 +1286,8 @@ func _forest_checks() -> void:
 	g = get_tree().current_scene
 	_check(g.sim.day == 2 and g.sim.night() and g.sim.pet.at.distance_to(at) < 3.0, "FOREST SAVE PASS (day %d, night, %.1f m from where you left it)" % [g.sim.day, g.sim.pet.at.distance_to(at)])
 	await _forest_is_yours(g)
+	await _forest_reclaim(g)
+	await _forest_bat(g)
 	await _click("PAUSE")
 	await _click("TITLE")
 	await _wait_scene("Title")

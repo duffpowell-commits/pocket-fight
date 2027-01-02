@@ -4,7 +4,46 @@ Plain handoff for any coding AI (Claude, Grok, Codex...) or person. Duff, Nov 26
 for another ai to build where you stop". Update this file in every PR. Rules and commands: AGENTS.md.
 Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOFF.md` is old; ignore it.
 
-## Current state (2026-12-31)
+## Private night encounter after the river
+- From b126e625. On dry ground at night, start an attack within 3.5 m of the circling bat. Walking by and dodging are safe.
+  Its SWOOP commits to the marked line for a 1.2 s wind-up, then lands low. Dodge sideways. DIVE targets the wing roots.
+  Broken wings stop SWOOP for the fight. The grounded bat can still SHOVE. Disengage beyond 8 m when clear, or at dawn.
+- First victory adds 2 damage to Forest DIVE. All bat numbers are provisional. The same two wings stay attached.
+  Repeat bat and otter victories acknowledge the existing power. No stacking, new buttons, donors or changes to the narrator.
+- Two optional flags in the existing v2 Forest payload, bat_won and bat_gone, default false. The bat returns at dawn.
+  A loss can cede the Forest to the bat. Only beating that holder restores control. No change to save generation or reset.
+- Review separately in a rendered build at LOW and FULL. Check the approach, wing fold, warning lane, physical contacts,
+  portrait readability, loss carry and morning, then a cold browser restart. The existing autoplay and scar clip gates remain open.
+
+## Private river encounter after the save correction
+- Parent f1c4c2d8. Approach the swimming otter, wade within 3.5 metres and attack. Passing or dodging is safe.
+  Fight along the water for CHARGE or across it for SPLASH. POUNCE stops CHARGE at the legs, STRIKE stops STRIKE at the neck,
+  and DIVE stops SPLASH at the snout. SHOVE remains available. Get well clear of the bank or swim out of reach to disengage.
+- The first win adds 1.5 to Forest STRIKE. Numbers and the engagement distance are provisional. No new donor or button.
+  The existing swimmer and fighter use the same baked body. Check the turn, splash, attack contacts and HUD at LOW and FULL on a phone.
+- The v2 Forest keeps otter_won and otter_gone (until dawn). Older saves default to neither. As with Old Moss, leaving mid-fight
+  resets the opponent. A loss to the otter can cost the Forest after Old Moss yields. Beat the holder to reclaim it.
+  Test a cold restart during the carry and after a win, plus refusal and reset, on a real browser. Keep every prior gate.
+- At the river checkpoint the bat was still ambient. No changes to the narrator's lines, assets, other regions or the separate arena.
+
+## Private Forest progression after Packet 6
+- Local child of b93d365f. Review scars and walk-home first. The next playable step covers two permanent upgrades and one Forest to win back.
+- The first boar improves POUNCE. Old Moss improves BITE and always yields for good. Defaults in brawl_tuning.gd are builder choices for testing.
+  The result and pause sheets explain the changes. No extra moves, recipe edits, arena powers, narrator lines or new art.
+- In forest_sim.gd, beaten and mine are permanent history. Use holds_forest() for current ownership. A boar win over the ruler takes the Forest,
+  including the flowers, fireflies and animals giving way. Its defeat restores them. Old Moss keeps his rounds and his antlers stay at home.
+- Store.FOREST_VERSION 2 adds lost_to in the same Forest file. A v1 Forest gets its powers from existing wins and begins without a claim.
+  Only a Forest without a v2 record may import the previous browser note. Writes and START OVER touch only #2. Other file formats remain at 1.
+  Web checks the staged file and reads back the exact #2 note before publishing the file, confirming the save or updating the tally.
+  A v2 note beats a late v1 file. Within a game, the higher v2 revision wins before timestamps. A refused checkpoint can be retried.
+  START OVER first records a pending reset with its own ID. The title checks it before loading a pet and resumes interrupted clears.
+  On Web the interview waits for fresh IndexedDB confirmations for the draft, fight, pet and Forest and a verified completion note.
+  Native keeps the intent in the Forest file while clearing the other three. Test quota refusal, reset and late writes in a cold browser.
+- Test the actual scene at both detail levels, interrupt the carry, reopen and win the ground back. Confirm card text, pause, paw placement,
+  the scar clip and browser cold start. Rendered autoplay and portrait, independent review and real play are required before promotion.
+- Next after this step passes review are the water and dark encounters. No region beyond the Forest.
+
+## Main baseline (2026-12-31)
 - **Putting the whole game together** (Duff, Dec 24: "Start putting the pieces together please"). The locked scope doc's section 6 is the
   plan. One open pull request at a time, each one playable. Reviews: Codex on the code, Vig on the play.
 - On main: widescreen, Godot 4.8, the boar fight with Duff's fox, snake and owl, bigger attacks and a rebuilt boar (#16). A merge to main puts out a public dev build.
@@ -17,6 +56,18 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
   kept before (recipe version 1) keep their look. The public concept test (quiz, animal, myth maker, boar fight) is `scripts/concept.gd` and `tools/concept/web.sh`.
 - **Logo and buttons (Dec 31, 2026):** the winged pet on the DO NOT PET sign. Planks and panels: `scripts/sign_box.gd`, `docs/style-guide.md`.
 
+## Packet 6 · Private join on build 104
+
+The first part of the Forest handoff from c366cec1 is adapted here. A loss saves tomorrow immediately.
+CARRY IT HOME and SKIP reach the same morning. The optional forest.scars list remembers up to ten places.
+Only a newly added scar gets a close-up. The camera follows its weighted skin vertex. Both generated skin
+shaders and the baked pet use the same scar include. Claws and other hard parts keep their hit materials.
+
+Check test_scars_stay, test_walk_home, test_scar_morning and test_hand_scars. The film fixture takes
+`--pet=giraffe,fox --by=moss --part=neck --side=1` with tools/home_film.gd. Use isolated test data.
+Full autoplay, a rendered hand-shaped scar clip for Duff, CI and independent source and play reviews remain gates.
+The build size and developer menu work belong to a later packet.
+
 ## The Forest (on main)
 - `scenes/forest.tscn`: `forest.gd` (the screen, extends `brawl.gd`), `forest_sim.gd` (rules, no drawing, extends `brawl_sim.gd`),
   `forest_map.gd` (the shapes: trees, grass, stream, home, the boar's bed), `forest_place.gd` (draws them, light by the hour, trees you can see
@@ -26,8 +77,8 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - A fight's result and the Forest's fight count are one write in that file. The tally (`user://brawl.cfg`) follows it: `_keep_count()` in `forest.gd`
   adds what's missing, now or on the next visit. A result that can't be saved says so on its card and is tried ten more times.
 - In a browser the Forest's save also goes in the page's small storage, which has it at once (`Kept.hold()`), with its fingerprint in front. `_read()` in `forest.gd` takes
-  that one if it's newer: the tab was closed before the file got there. One changed letter and it doesn't count. Every save version has a name of its own there
-  (`Kept.note()`), so when `VERSION` goes up, read the old name once if you want what it held. Check it by hand with `tools/web_save_check.mjs tab`.
+  that one if it's newer: the tab was closed before the file got there. One changed letter and it doesn't count. Every Forest save version has a name of its own there
+  (`Kept.note()`), so when `FOREST_VERSION` goes up, read the old name once if you want what it held. Check it by hand with `tools/web_save_check.mjs tab`.
 - `save_game.gd` never writes over a newer version's save unless it's safely put aside first; otherwise the save fails.
 - Not in it yet: scars that stay, losing ground, powers, fights with the otter and the bat, the challenger, your pet growing up.
 - Browser check: `tools/web_save_check.mjs forest`.
@@ -64,7 +115,7 @@ Design and history: CLAUDE.md, docs/PITCH.md, docs/DECISIONS.md. `NEXT_AI_HANDOF
 - Not in it yet: a pet's own moves (Flatten, Ram...) are words only, every pet fights with BITE, POUNCE, STRIKE and DIVE. Hit spots
   are the first pet's sizes. Every narrator line is a draft that needs a writing review before it goes public.
 
-## Next, in order
+## Baseline sequence, in order
 1. Lasting scars and the walk home, powers from what you beat, lost ground, then fights with the otter and the bat.
 2. The challenger, your pet grown up, and the one night as your myth (scope doc, section 6).
 3. Each animal's own move, and a writing review of the quiz's narrator lines.

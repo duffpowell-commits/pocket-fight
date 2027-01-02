@@ -17,7 +17,7 @@ const PARTS := 4                           # Godots at once
 ## A new test over two seconds goes in here, or one part has everybody waiting for it.
 const SLOW := {"test_every_animal_grows": 175, "test_octopus_arms_stay_up": 173, "test_wide_screens_fit": 125, "test_colors_follow_the_lead": 117,
 	"test_pets_fit_a_phone": 114, "test_made_pets_stay_above_ground": 101, "test_brawl_skill_wins_and_mashing_loses": 93,
-	"test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 75, "test_concept_back_and_forth": 60,
+	"test_hand_scars": 75, "test_a_real_fight_stays_in_the_picture": 69, "test_long_pets_stay_in_the_picture": 69, "test_shells_sit_on_the_body": 65, "test_every_shaped_pet_can_hit": 75, "test_concept_back_and_forth": 60,
 	"test_hand_shaped_every_one_grows": 60, "test_moss_fight": 52, "test_grown_bodies_are_whole": 50, "test_leash_and_trunks": 46,
 	"test_a_leap_stays_in_the_picture": 43, "test_one_at_a_time": 42, "test_you_stay_in_the_picture_beside_your_pet": 40, "test_new_pet_screen": 40,
 	"test_brawl_bodies_never_share_a_spot": 40, "test_new_pet_keeps_what_you_did": 37, "test_wings_move_alone": 35, "test_hand_shaped_stay_above_ground": 35,
@@ -4190,3 +4190,30 @@ func test_brawl_moves_land_on_a_live_boar() -> void:
 						bad_ones.append("%s from %.1f m at %.1f, %.0f fps" % ["miss" if part == "miss" else "the " + part, d, angle, 1.0 / dt])
 		check(bad_ones.size() <= 1, "%s lands on the %s: %s" % [want[0], want[1], bad_ones])
 	s.free()
+
+
+func test_scars_stay() -> void: Story.scars_stay(check, root)
+func test_walk_home() -> void: Story.walk_home(check, root)
+func test_scar_morning() -> void: Story.scar_morning(check, root)
+func test_hand_scars() -> void: Story.hand_scars(check, root)
+
+
+func test_forest_powers() -> void: Story.forest_powers(check, root)
+func test_reclaim_forest() -> void: Story.reclaim_forest(check, root)
+func test_forest_legacy_note() -> void: Story.legacy_note(check, root, SlowPage.new())
+func test_late_forest_write() -> void: Story.late_forest_write(check, root, SlowPage.new())
+func test_refused_forest_migration() -> void: Story.refused_forest_migration(check, root, SlowPage.new())
+func test_refused_forest_reset() -> void: Story.refused_forest_reset(check, root, SlowPage.new())
+
+
+func test_commit_before_count() -> void: Story.commit_before_count(check, root, SlowPage.new())
+func test_reset_barrier() -> void: Story.reset_barrier(check, root, SlowPage.new())
+
+
+func test_river_fight() -> void: Story.river_fight(check, root)
+func test_river_progress() -> void: Story.river_progress(check, root, SlowPage.new())
+
+
+func test_night_counter() -> void: Story.night_counter(check, root)
+func test_night_progress() -> void: Story.night_progress(check, root, SlowPage.new())
+func test_repeat_river_card() -> void: Story.repeat_river_card(check, root)

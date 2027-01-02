@@ -58,7 +58,8 @@ func hear(kind: String, sim: Node) -> void:
 				hush = false
 				_wait.clear()
 			elif sim.over == "won":
-				_soon("won")
+				if sim.boar == sim.hog:
+					_soon("won")
 			elif not owed.begins_with("ruled"):
 				owed = "lost"
 		"morning":
@@ -100,7 +101,7 @@ func step(sim: Node, dt: float) -> String:
 		return ""
 	if _quiet > 0.0:
 		return ""
-	if owed != "":
+	if owed != "" and (not owed.begins_with("ruled") or sim.holds_forest()):
 		var what := owed
 		owed = ""
 		return _say(what)
@@ -132,9 +133,9 @@ func _now(what: String, sim: Node) -> bool:
 		"boar_seen":
 			return sim.boar_mood in ["graze", "look"] and at.distance_to(sim.hog.at) < 11.0
 		"river":
-			return sim.mine and sim.Map.wet(at)
+			return sim.holds_forest() and sim.Map.wet(at)
 		"moved":
-			return sim.mine and sim.hour < 12.0 and near.get("otter", INF) < 4.0
+			return sim.holds_forest() and sim.hour < 12.0 and near.get("otter", INF) < 4.0
 		"rounds":
 			return sim.watching() and sim.moss_soon()
 	return false

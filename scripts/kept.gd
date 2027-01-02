@@ -65,7 +65,7 @@ class Page:
 		JavaScriptBridge.eval("try { localStorage.%s; } catch (e) { }" % put, true)
 
 	func held(key: String) -> Variant:
-		return JavaScriptBridge.eval("(function () { try { return localStorage.getItem(%s) || ''; } catch (e) { return ''; } })()" % JSON.stringify(key), true)
+		return JavaScriptBridge.eval("(function () { try { return localStorage.getItem(%s) || ''; } catch (e) { return null; } })()" % JSON.stringify(key), true)
 
 	func show(name: String, value: Variant) -> void:
 		JavaScriptBridge.eval("(window.wmShown = window.wmShown || {})[%s] = %s;" % [JSON.stringify(name), JSON.stringify(value)], true)
@@ -98,19 +98,27 @@ static func show(name: String, value: Variant) -> void:
 # it doesn't count as a save at all.
 
 ## Every save version has a name of its own there. Another tab can have another version of the game in it, at any moment, and the browser has no lock
-## the two could share: so neither ever writes, clears or reads what's the other's.
+## the two could share. Never write or clear another version's note. Forest reads v1 once when migrating.
 static func note(path: String, version: int) -> String:
 	return "wildmade:%s#%d" % [path, version]
 
 
-static func hold(path: String, text: String, version: int) -> void:
-	if page != null:
-		page.hold(note(path, version), text.sha256_text() + "\n" + text if text != "" else "")
+## The browser can refuse setItem or silently keep the old value. Verify the complete envelope.
+static func hold(path: String, text: String, version: int) -> bool:
+	if page == null:
+		return true
+	var key := note(path, version)
+	var value := text.sha256_text() + "\n" + text if text != "" else ""
+	page.hold(key, value)
+	return page.held(key) == value
 
 
 ## What the page has of this one, letter for letter as it was written, or "".
 static func held(path: String, version: int) -> String:
-	var raw: Variant = page.held(note(path, version)) if page != null else ""
+	return verified(page.held(note(path, version))) if page != null else ""
+
+
+static func verified(raw: Variant) -> String:
 	var text: String = raw.get_slice("\n", 1) if raw is String else ""
 	return text if text != "" and raw == text.sha256_text() + "\n" + text else ""
 
@@ -130,6 +138,17 @@ func ask(path: String, text: String, since: int) -> void:
 
 func state() -> int:
 	return YES if page == null or _id == 0 else _read(page.answer("save"), _id)
+
+
+## START OVER needs one independent storage confirmation per file. Each retry supersedes the previous requests.
+static func ask_empty(slot: int, path: String, since: int) -> int:
+	_count += 1
+	page.ask("reset%d" % slot, _count, path, "{}", since, GIVE_UP_MS)
+	return _count
+
+
+static func empty_state(slot: int, id: int) -> int:
+	return _read(page.answer("reset%d" % slot), id)
 
 
 # ---------------------------------------------------------------- 2. is the old fight gone?

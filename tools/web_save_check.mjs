@@ -307,7 +307,7 @@ if (what === 'kept') {
   const pet = await until(mine, 40000, 'the pet to be kept');
   await tap(626, 275, 0);                        // GO
   const start = await until(woods, 40000, 'the Forest to be kept');
-  const note = () => p.evaluate(() => Object.entries(localStorage).find(([k]) => /^wildmade:.*forest/.test(k))?.[1]).then((t) => t && JSON.parse(t.slice(t.indexOf('\n') + 1)).forest);
+  const note = () => p.evaluate(() => Object.entries(localStorage).find(([k]) => /^wildmade:.*forest.*#2$/.test(k))?.[1]).then((t) => t && JSON.parse(t.slice(t.indexOf('\n') + 1)).forest);
   if (what === 'tab') await p.evaluate(() => { window.wmHold = true; });
   const cdp = await p.context().newCDPSession(p);
   const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x * K, y: y * K, id: 1 }] });
